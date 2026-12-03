@@ -591,14 +591,28 @@ jobs:
         env:
           JOB_STATUS: ${{ job.status }}
         run: |
-          case "$JOB_STATUS" in
-            success)
-              echo "BUILD_STATUS=PASSED" >> "$GITHUB_ENV"
-              echo "BUILD_EMOJI=🟢" >> "$GITHUB_ENV"
-              echo "BUILD_TEXT=✅ Validation Status: PASSED" >> "$GITHUB_ENV"
-              echo "BUILD_COLOR=good" >> "$GITHUB_ENV"
-              ;;
+          GATE_STATUS=$(node -e "
+            const fs = require('fs');
+            const data = JSON.parse(fs.readFileSync('quality-gates.json', 'utf8'));
+            console.log(data.status || 'UNAVAILABLE');
+          " 2>/dev/null || echo "UNAVAILABLE")
 
+          ENFORCEMENT_ENABLED=$(node -e "
+            const config = require('./.github/config/quality-gates.json');
+            console.log(
+              config.enabled === true &&
+              config.enforcement?.enabled !== false
+                ? 'true'
+                : 'false'
+            );
+          " 2>/dev/null || echo "true")
+
+          echo "QUALITY_GATE_STATUS=$GATE_STATUS" >> "$GITHUB_ENV"
+
+          echo "Quality Gate Status: $GATE_STATUS"
+          echo "Enforcement Enabled: $ENFORCEMENT_ENABLED"
+
+          case "$JOB_STATUS" in
             failure)
               echo "BUILD_STATUS=FAILED" >> "$GITHUB_ENV"
               echo "BUILD_EMOJI=🔴" >> "$GITHUB_ENV"
@@ -614,10 +628,20 @@ jobs:
               ;;
 
             *)
-              echo "BUILD_STATUS=UNKNOWN" >> "$GITHUB_ENV"
-              echo "BUILD_EMOJI=⚪" >> "$GITHUB_ENV"
-              echo "BUILD_TEXT=⚪ Validation Status: UNKNOWN" >> "$GITHUB_ENV"
-              echo "BUILD_COLOR=warning" >> "$GITHUB_ENV"
+              if [ "$ENFORCEMENT_ENABLED" = "true" ] &&
+                [ "$GATE_STATUS" != "PASSED" ]; then
+
+                echo "BUILD_STATUS=FAILED" >> "$GITHUB_ENV"
+                echo "BUILD_EMOJI=🔴" >> "$GITHUB_ENV"
+                echo "BUILD_TEXT=❌ Validation Status: QUALITY GATE FAILED" >> "$GITHUB_ENV"
+                echo "BUILD_COLOR=danger" >> "$GITHUB_ENV"
+
+              else
+                echo "BUILD_STATUS=PASSED" >> "$GITHUB_ENV"
+                echo "BUILD_EMOJI=🟢" >> "$GITHUB_ENV"
+                echo "BUILD_TEXT=✅ Validation Status: PASSED" >> "$GITHUB_ENV"
+                echo "BUILD_COLOR=good" >> "$GITHUB_ENV"
+              fi
               ;;
           esac
 
