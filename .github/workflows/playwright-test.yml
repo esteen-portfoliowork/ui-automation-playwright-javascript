@@ -373,6 +373,11 @@ jobs:
         run: |
           node .github/scripts/core/quality-gates.test.js
 
+      - name: 🧪 Validate Quality Gate Enforcement
+        if: always()
+        run: |
+          node .github/scripts/core/quality-gate-enforcement.test.js
+
       - name: 🔍 Validate Empty Report Sections
         if: always()
         run: |
