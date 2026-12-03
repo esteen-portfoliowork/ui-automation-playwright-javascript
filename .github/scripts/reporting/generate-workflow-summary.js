@@ -174,6 +174,7 @@ const reports = [
     ['🚦 Quality Gate Evaluation', 'quality-gates.md'],
     ['📊 Quality Scoring Dashboard', 'quality-scoring-dashboard.md'],
     ['🤖 Automated Release Recommendation', 'release-recommendations.md'],
+    ['🏛️ Release Governance', 'release-governance.md'],
     ['🖥️ Application Health', 'application-health-dashboard.md'],
     ['📦 Module Breakdown', 'module-breakdown.md'],
     ['🏷️ Test Tag Analytics', 'tag-execution-summary.md'],
