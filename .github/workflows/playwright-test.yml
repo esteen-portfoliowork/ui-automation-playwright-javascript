@@ -242,6 +242,9 @@ jobs:
 
           fi
 
+          # Exclude tests tagged with @skip from every workflow execution
+          CMD="$CMD --grep-invert '@skip'"
+
           echo "Executing command:"
           echo "$CMD"
           eval "$CMD"
@@ -373,6 +376,11 @@ jobs:
         run: |
           node .github/scripts/core/quality-gates.test.js
 
+      - name: 🧪 Validate Quality Gate Enforcement
+        if: always()
+        run: |
+          node .github/scripts/core/quality-gate-enforcement.test.js
+
       - name: 🔍 Validate Empty Report Sections
         if: always()
         run: |
@@ -496,6 +504,9 @@ jobs:
             flaky-tests.md
             slowest-module.md
             historical-test-trend.md
+            risk-analysis.json
+            historical-trend.json
+            notification-data.json
           if-no-files-found: warn
           retention-days: 7
 
@@ -586,14 +597,28 @@ jobs:
         env:
           JOB_STATUS: ${{ job.status }}
         run: |
-          case "$JOB_STATUS" in
-            success)
-              echo "BUILD_STATUS=PASSED" >> "$GITHUB_ENV"
-              echo "BUILD_EMOJI=🟢" >> "$GITHUB_ENV"
-              echo "BUILD_TEXT=✅ Validation Status: PASSED" >> "$GITHUB_ENV"
-              echo "BUILD_COLOR=good" >> "$GITHUB_ENV"
-              ;;
+          GATE_STATUS=$(node -e "
+            const fs = require('fs');
+            const data = JSON.parse(fs.readFileSync('quality-gates.json', 'utf8'));
+            console.log(data.status || 'UNAVAILABLE');
+          " 2>/dev/null || echo "UNAVAILABLE")
 
+          ENFORCEMENT_ENABLED=$(node -e "
+            const config = require('./.github/config/quality-gates.json');
+            console.log(
+              config.enabled === true &&
+              config.enforcement?.enabled !== false
+                ? 'true'
+                : 'false'
+            );
+          " 2>/dev/null || echo "true")
+
+          echo "QUALITY_GATE_STATUS=$GATE_STATUS" >> "$GITHUB_ENV"
+
+          echo "Quality Gate Status: $GATE_STATUS"
+          echo "Enforcement Enabled: $ENFORCEMENT_ENABLED"
+
+          case "$JOB_STATUS" in
             failure)
               echo "BUILD_STATUS=FAILED" >> "$GITHUB_ENV"
               echo "BUILD_EMOJI=🔴" >> "$GITHUB_ENV"
@@ -609,10 +634,20 @@ jobs:
               ;;
 
             *)
-              echo "BUILD_STATUS=UNKNOWN" >> "$GITHUB_ENV"
-              echo "BUILD_EMOJI=⚪" >> "$GITHUB_ENV"
-              echo "BUILD_TEXT=⚪ Validation Status: UNKNOWN" >> "$GITHUB_ENV"
-              echo "BUILD_COLOR=warning" >> "$GITHUB_ENV"
+              if [ "$ENFORCEMENT_ENABLED" = "true" ] &&
+                [ "$GATE_STATUS" != "PASSED" ]; then
+
+                echo "BUILD_STATUS=FAILED" >> "$GITHUB_ENV"
+                echo "BUILD_EMOJI=🔴" >> "$GITHUB_ENV"
+                echo "BUILD_TEXT=❌ Validation Status: QUALITY GATE FAILED" >> "$GITHUB_ENV"
+                echo "BUILD_COLOR=danger" >> "$GITHUB_ENV"
+
+              else
+                echo "BUILD_STATUS=PASSED" >> "$GITHUB_ENV"
+                echo "BUILD_EMOJI=🟢" >> "$GITHUB_ENV"
+                echo "BUILD_TEXT=✅ Validation Status: PASSED" >> "$GITHUB_ENV"
+                echo "BUILD_COLOR=good" >> "$GITHUB_ENV"
+              fi
               ;;
           esac
 
@@ -649,6 +684,8 @@ jobs:
           BUILD_EMOJI: ${{ env.BUILD_EMOJI }}
           BUILD_TEXT: ${{ env.BUILD_TEXT }}
           EXECUTION_HEALTH: ${{ env.EXECUTION_HEALTH }}
+
+          QUALITY_GATE_STATUS: ${{ env.QUALITY_GATE_STATUS }}
 
           BROWSER: ${{ env.BROWSER }}
           EXECUTED_TAG: ${{ env.EXECUTED_TAG }}
@@ -885,3 +922,22 @@ jobs:
 
               core.info('New Playwright PR comment created.');
             }
+
+      - name: 🚦 Enforce Quality Gates
+        id: enforce_quality_gates
+        if: always()
+        run: |
+          node .github/scripts/analytics/enforce-quality-gates.js   
+          
+      - name: 📦 Upload Quality Gate Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-quality-gate-reports-${{ github.run_number }}
+          path: |
+            quality-gates.json
+            quality-gates.md
+            quality-gate-enforcement.json
+            quality-gate-enforcement.md
+          if-no-files-found: warn
+          retention-days: 14

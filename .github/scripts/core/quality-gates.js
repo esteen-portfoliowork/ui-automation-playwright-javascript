@@ -294,14 +294,19 @@ function evaluateQualityGates({
         ? analysis.modules
         : [];
 
-    const validModuleScores = modules
-        .map(module => toNumber(module.healthScore))
-        .filter(score => score !== null);
+    const moduleHealthScores = modules.map(
+        module => toNumber(module.healthScore)
+    );
+
+    // Do not silently ignore modules with missing health scores.
+    const hasUnavailableModuleHealth =
+        modules.length === 0 ||
+        moduleHealthScores.some(score => score === null);
 
     const lowestModuleHealthScore =
-        validModuleScores.length > 0
-            ? Math.min(...validModuleScores)
-            : null;
+        hasUnavailableModuleHealth
+            ? null
+            : Math.min(...moduleHealthScores);
 
     addMinimum(
         'minimumModuleHealthScore',
@@ -344,7 +349,7 @@ function evaluateQualityGates({
             name: 'Critical Module Restriction',
             actual: null,
             operator: 'no critical modules',
-            expected: null,
+            expected: 0,
             status: 'UNAVAILABLE',
             explanation:
                 'Module data is unavailable; critical modules cannot be evaluated.'
@@ -353,23 +358,47 @@ function evaluateQualityGates({
         const criticalModules = modules.filter(module => {
             const score = toNumber(module.healthScore);
 
-            if (score === null) {
-                return false;
-            }
-
             return (
-                score < 50 ||
+                (score !== null && score < 50) ||
                 /critical/i.test(
                     String(module.healthStatus || '')
                 )
             );
         });
 
+        const modulesWithUnavailableHealth = modules.filter(
+            module => toNumber(module.healthScore) === null
+        );
+
         const allowed =
             criticalConfig.allowCriticalModules === true;
 
-        const passed =
-            allowed || criticalModules.length === 0;
+        let status;
+        let explanation;
+
+        if (criticalModules.length > 0 && !allowed) {
+            status = 'FAILED';
+
+            explanation =
+                `Critical modules detected: ${criticalModules.map(module =>
+                    `${module.application} / ${module.module}`
+                ).join(', ')}.`;
+        } else if (modulesWithUnavailableHealth.length > 0) {
+            status = 'UNAVAILABLE';
+
+            explanation =
+                `Cannot verify all modules. Missing health scores: ${
+                    modulesWithUnavailableHealth.map(module =>
+                        `${module.application} / ${module.module}`
+                    ).join(', ')
+                }.`;
+        } else {
+            status = 'PASSED';
+
+            explanation = allowed
+                ? 'Critical modules are permitted by configuration.'
+                : 'No Critical modules were detected.';
+        }
 
         results.push(createResult({
             id: 'criticalModuleRestriction',
@@ -379,14 +408,8 @@ function evaluateQualityGates({
                 ? 'critical modules allowed'
                 : '0 critical modules',
             expected: allowed ? 'Allowed' : 0,
-            status: passed ? 'PASSED' : 'FAILED',
-            explanation: passed
-                ? allowed
-                    ? 'Critical modules are permitted by configuration.'
-                    : 'No Critical modules were detected.'
-                : `Critical modules detected: ${criticalModules.map(module =>
-                    `${module.application} / ${module.module}`
-                ).join(', ')}.`
+            status,
+            explanation
         }));
     }
 

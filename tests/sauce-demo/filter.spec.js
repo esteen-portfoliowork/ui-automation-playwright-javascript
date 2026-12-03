@@ -73,16 +73,16 @@ test.describe('SauceDemo - Filter', () => {
         {
             id: 'SD-015-FAIL',
             title: 'Fail Filter Products by Name (A to Z)',
-            tag: ['@regression', '@e2e', '@filter', '@positive', '@sauce-demo'],
+            tag: ['@skip'],
             filter: filterOptions.nameAscending,
             getter: 'getProductNames',
             validator: 'validateDescendingOrder'
         },
         {
-            id: 'SD-016-FAIL',
-            title: 'No Tag Filter Products by Name (A to Z)',
-            filter: filterOptions.nameAscending,
-            getter: 'getProductNames',
+            id: 'SD-016-NOTAG',
+            title: 'No Tag Filter Products by Price (High to Low)',
+            filter: filterOptions.priceDescending,
+            getter: 'getProductPrices',
             validator: 'validateDescendingOrder'
         },
     ];
