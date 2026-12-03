@@ -242,6 +242,9 @@ jobs:
 
           fi
 
+          # Exclude tests tagged with @skip from every workflow execution
+          CMD="$CMD --grep-invert '@skip'"
+
           echo "Executing command:"
           echo "$CMD"
           eval "$CMD"
