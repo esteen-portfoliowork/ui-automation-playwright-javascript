@@ -398,6 +398,7 @@ const payload = {
     text:
         `Playwright ${eventTitle} | ` +
         `Validation: ${context.buildStatus || 'UNKNOWN'} | ` +
+        `Quality Gate: ${context.qualityGateStatus || 'UNKNOWN'} | ` +
         `Tests: ${metrics.totalTests ?? 0} | ` +
         `Failed: ${metrics.failedTests ?? 0}`,
     blocks
