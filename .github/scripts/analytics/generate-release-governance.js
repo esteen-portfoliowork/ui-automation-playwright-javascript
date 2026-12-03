@@ -87,16 +87,47 @@ const governance = evaluateReleaseGovernance(
 
 const report = {
     schemaVersion: '1.0.0',
+
     ...governance,
-    recommendation: recommendation?.status || 'UNAVAILABLE',
-    qualityGate: qualityGates?.status || 'UNAVAILABLE',
-    evidence,
+
+    // Existing automated evaluation results
+    recommendation:
+        recommendation?.status || 'UNAVAILABLE',
+
+    qualityGate:
+        qualityGates?.status || 'UNAVAILABLE',
+
+    // Release information
     releaseQualityScore:
         releaseReadiness?.qualityScore ?? null,
+
     totalModules:
         Array.isArray(riskAnalysis?.modules)
             ? riskAnalysis.modules.length
             : null,
+
+    // Governance information
+    governanceDecision:
+        governance.status || 'REVIEW REQUIRED',
+
+    releaseEligibility:
+        governance.eligible ? 'Eligible' : 'Blocked',
+
+    requiredApprovals:
+        Array.isArray(governance.requiredApprovals)
+            ? governance.requiredApprovals
+            : [],
+
+    // Preserve exception information if the evaluator provides it.
+    // Do not invent an exception when none has been recorded.
+    exceptionDetails:
+        governance.exceptionDetails ??
+        governance.exception ??
+        null,
+
+    evidence,
+
+    // This evaluator must never authorize deployment.
     deploymentAuthorization: false
 };
 
@@ -105,74 +136,144 @@ writeJson(
     report
 );
 
+// Helpers for readable Markdown table values.
+function formatValue(value) {
+    if (value === null || value === undefined || value === '') {
+        return 'N/A';
+    }
+
+    if (Array.isArray(value)) {
+        return value.length
+            ? value.join(', ')
+            : 'None';
+    }
+
+    if (typeof value === 'object') {
+        return JSON.stringify(value);
+    }
+
+    return String(value);
+}
+
+function formatTableValue(value) {
+    return formatValue(value)
+        .replace(/\|/g, '\\|')
+        .replace(/\r?\n/g, '<br>');
+}
+
+const evidenceEntries = Object.entries(report.evidence);
+
+const availableEvidence = evidenceEntries
+    .filter(([, available]) => available)
+    .map(([name]) => name);
+
+const missingEvidence = evidenceEntries
+    .filter(([, available]) => !available)
+    .map(([name]) => name);
+
+const governanceReasons =
+    Array.isArray(report.reasons)
+        ? report.reasons
+        : [];
+
+const requiredApprovals =
+    report.requiredApprovals.length
+        ? report.requiredApprovals
+        : ['None specified'];
+
+const exceptionDetails = report.exceptionDetails;
+
+const exceptionId =
+    exceptionDetails?.id ??
+    exceptionDetails?.exceptionId ??
+    'None recorded';
+
+const exceptionRisk =
+    exceptionDetails?.risk ??
+    exceptionDetails?.riskInformation ??
+    'None recorded';
+
 const lines = [
     '# 🏛️ Release Governance Report',
     '',
-    `**Governance Decision:** ${report.status}`,
+    '## Governance Overview',
     '',
-    `**Release Recommendation:** ${report.recommendation}`,
-    '',
-    `**Quality Gate Status:** ${report.qualityGate}`,
-    '',
-    `**Release Quality Score:** ${report.releaseQualityScore ?? 'N/A'}`,
-    '',
-    `**Eligible:** ${report.eligible ? 'Yes' : 'No'}`,
-    '',
-    `**Blocked:** ${report.blocked ? 'Yes' : 'No'}`,
+    '| Section | Information |',
+    '|---|---|',
+    `| Governance Decision | ${formatTableValue(report.governanceDecision)} |`,
+    `| Release Recommendation | ${formatTableValue(report.recommendation)} |`,
+    `| Quality Gate Status | ${formatTableValue(report.qualityGate)} |`,
+    `| Release Eligibility | ${formatTableValue(report.releaseEligibility)} |`,
+    `| Release Quality Score | ${formatTableValue(report.releaseQualityScore)} |`,
+    `| Total Modules | ${formatTableValue(report.totalModules)} |`,
     '',
     '## 📋 Required Approvals',
     '',
-    ...(report.requiredApprovals.length
-        ? report.requiredApprovals.map(
-            approval => `- ${approval}`
-        )
-        : ['- None']),
+    '| Section | Information |',
+    '|---|---|',
+    `| Approval Roles | ${formatTableValue(requiredApprovals)} |`,
     '',
     '## 📁 Release Evidence',
     '',
-    '| Evidence | Available |',
+    '| Section | Information |',
     '|---|---|',
-    ...Object.entries(report.evidence).map(
+    `| Evidence Status | ${evidenceEntries.length ? 'Evaluated' : 'Unavailable'} |`,
+    `| Available Evidence | ${formatTableValue(availableEvidence)} |`,
+    `| Missing Evidence | ${formatTableValue(missingEvidence)} |`,
+    '',
+    '### Evidence Details',
+    '',
+    '| Evidence | Status |',
+    '|---|---|',
+    ...evidenceEntries.map(
         ([name, available]) =>
-            `| ${name} | ${available ? '✅ Yes' : '❌ No'} |`
+            `| ${formatTableValue(name)} | ${available ? '✅ Available' : '❌ Missing'} |`
     ),
     '',
-    '## ⚠️ Governance Reasons',
+    '## ⚠️ Exception Details',
     '',
-    ...report.reasons.map(
-        reason => `- ${reason}`
-    ),
+    '| Section | Information |',
+    '|---|---|',
+    `| Exception ID | ${formatTableValue(exceptionId)} |`,
+    `| Risk Information | ${formatTableValue(exceptionRisk)} |`,
     '',
-    '## 📦 Missing Evidence',
+    '## 📝 Governance Reasons',
     '',
-    ...(report.missingEvidence.length
-        ? report.missingEvidence.map(
-            item => `- ${item}`
+    ...(governanceReasons.length
+        ? governanceReasons.map(
+            reason => `- ${formatTableValue(reason)}`
         )
-        : ['- None']),
+        : ['- No governance reasons recorded.']),
     '',
     '## 🚀 Deployment Authorization',
     '',
+    '| Section | Information |',
+    '|---|---|',
+    '| Deployment Authorization | **No** |',
+    '| Automatic Deployment | **No** |',
+    '',
     'Deployment is not automatically authorized by this governance evaluation.',
     '',
-    `**Automatic Deployment:** ${report.automaticDeployment ? 'Yes' : 'No'}`,
-    '',
-    `**Deployment Authorization:** ${report.deploymentAuthorization ? 'Yes' : 'No'}`,
-    '',
-    `**Generated At:** ${report.generatedAt}`,
+    `**Generated At:** ${formatTableValue(report.generatedAt)}`,
     ''
 ];
 
 fs.writeFileSync(
     'release-governance.md',
-    lines.join('\n')
+    lines.join('\n'),
+    'utf8'
 );
 
 console.log('🏛️ Release Governance Evaluation');
 console.log('--------------------------------');
-console.log(`Decision: ${report.status}`);
+console.log(`Decision: ${report.governanceDecision}`);
+console.log(`Recommendation: ${report.recommendation}`);
+console.log(`Quality Gate: ${report.qualityGate}`);
 console.log(`Eligible: ${report.eligible}`);
 console.log(`Blocked: ${report.blocked}`);
-console.log(`Missing Evidence: ${report.missingEvidence.length}`);
+console.log(`Required Approvals: ${report.requiredApprovals.length}`);
+console.log(`Available Evidence: ${availableEvidence.length}`);
+console.log(`Missing Evidence: ${missingEvidence.length}`);
+console.log('Deployment Authorization: false');
 console.log('--------------------------------');
 console.log('✅ Release Governance reports generated.');
