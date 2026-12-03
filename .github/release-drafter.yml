@@ -80,7 +80,7 @@ categories:
 
   - title: '🚀 Release Management'
     labels:
-      - release
+      - release-management
 
 exclude-labels:
   - ignore
@@ -246,7 +246,7 @@ version-resolver:
       - bugfix
       - maintenance
       - documentation
-      - release
+      - release-management
 
   default: patch
 

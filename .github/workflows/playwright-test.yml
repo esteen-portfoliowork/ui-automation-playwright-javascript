@@ -216,6 +216,11 @@ jobs:
           echo "START_TIME=$(date +%s)" >> $GITHUB_ENV
           echo "START_DATE=$(date)" >> $GITHUB_ENV
 
+      - name: 🧪 Run Release Governance Unit Tests
+        id: release_governance_unit_tests
+        run: |
+          node .github/scripts/core/release-governance.test.js
+
       - name: 🧪 Execute Playwright Tests
         run: |
           CMD="npx playwright test"
@@ -928,6 +933,18 @@ jobs:
         if: always()
         run: |
           node .github/scripts/analytics/enforce-quality-gates.js   
+
+      - name: 🏛️ Generate Release Governance Report
+        id: release_governance
+        if: always()
+        run: |
+          node .github/scripts/analytics/generate-release-governance.js
+
+      - name: 🧪 Validate Release Governance Reports
+        id: release_governance_report_tests
+        if: always()
+        run: |
+          node .github/scripts/analytics/release-governance-report.test.js
           
       - name: 📦 Upload Quality Gate Reports
         if: always()
