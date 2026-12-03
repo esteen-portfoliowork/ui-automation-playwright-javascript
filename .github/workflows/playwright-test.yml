@@ -501,6 +501,9 @@ jobs:
             flaky-tests.md
             slowest-module.md
             historical-test-trend.md
+            risk-analysis.json
+            historical-trend.json
+            notification-data.json
           if-no-files-found: warn
           retention-days: 7
 
