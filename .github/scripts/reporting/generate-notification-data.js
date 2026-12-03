@@ -202,6 +202,8 @@ const notificationData = {
         buildText: process.env.BUILD_TEXT || 'Build status unavailable.',
         executionHealth: process.env.EXECUTION_HEALTH || 'Unknown',
 
+        qualityGateStatus: process.env.QUALITY_GATE_STATUS || 'UNKNOWN',
+
         browser: process.env.BROWSER || 'N/A',
         executedTag: process.env.EXECUTED_TAG || 'N/A',
         environment: process.env.ENVIRONMENT || 'N/A',
