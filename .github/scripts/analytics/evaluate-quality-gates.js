@@ -9,19 +9,41 @@ const {
     generateReleaseRecommendation
 } = require('../core/release-recommendations');
 
-const CONFIG_PATH =
-    '.github/config/quality-gates.json';
+// ---------- Repository Root ----------
 
-const RISK_PATH = 'risk-analysis.json';
+const ROOT_DIR = path.resolve(__dirname, '../../..');
 
-const GATE_JSON_PATH = 'quality-gates.json';
-const GATE_MD_PATH = 'quality-gates.md';
+// ---------- File Paths ----------
 
-const RECOMMENDATION_JSON_PATH =
-    'release-recommendations.json';
+const CONFIG_PATH = path.join(
+    ROOT_DIR,
+    '.github/config/quality-gates.json'
+);
 
-const RECOMMENDATION_MD_PATH =
-    'release-recommendations.md';
+const RISK_PATH = path.join(
+    ROOT_DIR,
+    'risk-analysis.json'
+);
+
+const GATE_JSON_PATH = path.join(
+    ROOT_DIR,
+    'quality-gates.json'
+);
+
+const GATE_MD_PATH = path.join(
+    ROOT_DIR,
+    'quality-gates.md'
+);
+
+const RECOMMENDATION_JSON_PATH = path.join(
+    ROOT_DIR,
+    'release-recommendations.json'
+);
+
+const RECOMMENDATION_MD_PATH = path.join(
+    ROOT_DIR,
+    'release-recommendations.md'
+);
 
 // ---------- Helpers ----------
 
@@ -58,7 +80,11 @@ function getReportingFileStatus(files) {
 
     for (const file of files) {
         try {
-            const data = readJson(file);
+            const filePath = path.isAbsolute(file)
+                ? file
+                : path.join(ROOT_DIR, file);
+
+            const data = readJson(filePath);
 
             status[file] =
                 Boolean(
