@@ -916,3 +916,10 @@ jobs:
 
               core.info('New Playwright PR comment created.');
             }
+
+      - name: 🚦 Enforce Quality Gates
+        id: enforce_quality_gates
+        if: always()
+        run: |
+          node .github/scripts/analytics/enforce-quality-gates.js      
+        
