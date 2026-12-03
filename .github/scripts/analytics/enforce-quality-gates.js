@@ -5,11 +5,27 @@ const {
     evaluateQualityGateEnforcement
 } = require('../core/quality-gate-enforcement');
 
-const CONFIG_PATH = '.github/config/quality-gates.json';
-const GATES_PATH = 'quality-gates.json';
+const ROOT_DIR = path.resolve(__dirname, '../../..');
 
-const JSON_OUTPUT = 'quality-gate-enforcement.json';
-const MARKDOWN_OUTPUT = 'quality-gate-enforcement.md';
+const CONFIG_PATH = path.join(
+    ROOT_DIR,
+    '.github/config/quality-gates.json'
+);
+
+const GATES_PATH = path.join(
+    ROOT_DIR,
+    'quality-gates.json'
+);
+
+const JSON_OUTPUT = path.join(
+    ROOT_DIR,
+    'quality-gate-enforcement.json'
+);
+
+const MARKDOWN_OUTPUT = path.join(
+    ROOT_DIR,
+    'quality-gate-enforcement.md'
+);
 
 function readJson(file) {
     if (!fs.existsSync(file)) {
@@ -147,23 +163,44 @@ function main() {
 
     const report = {
         schemaVersion: '1.0.0',
+
+        // Execution information
         generatedAt: new Date().toISOString(),
 
+        // Enforcement decision
         enforced: enforcement.enforced,
         status: enforcement.status,
         exitCode: enforcement.exitCode,
         reason: enforcement.reason,
 
-        summary: gates.summary || null,
+        // Evaluation summary
+        summary: gates.summary || {
+            total: results.length,
+            passed: results.filter(
+                result => result.status === 'PASSED'
+            ).length,
+            failed: results.filter(
+                result => result.status === 'FAILED'
+            ).length,
+            unavailable: results.filter(
+                result => result.status === 'UNAVAILABLE'
+            ).length,
+            skipped: results.filter(
+                result => result.status === 'SKIPPED'
+            ).length
+        },
 
+        // Failed criteria
         failedCriteria: results.filter(
             result => result.status === 'FAILED'
         ),
 
+        // Unavailable criteria
         unavailableCriteria: results.filter(
             result => result.status === 'UNAVAILABLE'
         ),
 
+        // Complete evaluation details
         results
     };
 
