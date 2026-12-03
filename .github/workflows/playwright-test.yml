@@ -921,5 +921,17 @@ jobs:
         id: enforce_quality_gates
         if: always()
         run: |
-          node .github/scripts/analytics/enforce-quality-gates.js      
-        
+          node .github/scripts/analytics/enforce-quality-gates.js   
+          
+      - name: 📦 Upload Quality Gate Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-quality-gate-reports-${{ github.run_number }}
+          path: |
+            quality-gates.json
+            quality-gates.md
+            quality-gate-enforcement.json
+            quality-gate-enforcement.md
+          if-no-files-found: warn
+          retention-days: 14
