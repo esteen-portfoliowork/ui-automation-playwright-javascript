@@ -679,6 +679,8 @@ jobs:
           BUILD_TEXT: ${{ env.BUILD_TEXT }}
           EXECUTION_HEALTH: ${{ env.EXECUTION_HEALTH }}
 
+          QUALITY_GATE_STATUS: ${{ env.QUALITY_GATE_STATUS }}
+
           BROWSER: ${{ env.BROWSER }}
           EXECUTED_TAG: ${{ env.EXECUTED_TAG }}
           ENVIRONMENT: ${{ env.ENVIRONMENT }}
