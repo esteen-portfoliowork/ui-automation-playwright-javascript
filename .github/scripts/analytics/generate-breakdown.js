@@ -121,6 +121,69 @@ writeMarkdown(
     moduleLines.join('\n')
 );
 
+// ---------- Failed Modules ----------
+
+const failedModules = riskAnalysis.failedModules || [];
+
+const failedModuleLines = [
+    '# ❌ Failed Modules',
+    ''
+];
+
+if (failedModules.length === 0) {
+
+    failedModuleLines.push(
+        '✅ No failed modules found.',
+        '',
+        '## 🏥 Module Health',
+        '',
+        '| Application | Module | Module Health Score | Module Health Status |',
+        '|:-------------:|:-------------:|:-------------------:|:-------------------:|',
+        '| N/A | N/A | N/A | ⚪ Unknown |'
+    );
+
+} else {
+
+    failedModuleLines.push(
+        '| Application | Module | Failed Tests | Module Risk Score | Module Health Score | Module Health Status |',
+        '|:-------------:|:-------------:|:-------------:|:----------------:|:-------------------:|:-------------------:|'
+    );
+
+    for (const module of failedModules) {
+
+        const riskModule = riskModuleMap.get(
+            `${module.application}::${module.module}`
+        );
+
+        const riskScore = Number.isFinite(riskModule?.riskScore)
+            ? `${riskModule.riskScore.toFixed(2)}%`
+            : 'N/A';
+
+        const healthScore = Number.isFinite(riskModule?.healthScore)
+            ? `${riskModule.healthScore.toFixed(2)}%`
+            : 'N/A';
+
+        const healthStatus =
+            riskModule?.healthStatus || '⚪ Unknown';
+
+        failedModuleLines.push(
+            `| ${escapeMarkdown(module.application)} | ` +
+            `${escapeMarkdown(module.module)} | ` +
+            `${module.failedTests ?? module.failed ?? 'N/A'} | ` +
+            `${riskScore} | ` +
+            `${healthScore} | ` +
+            `${healthStatus} |`
+        );
+    }
+}
+
+writeMarkdown(
+    'failed-modules.md',
+    failedModuleLines.join('\n')
+);
+
+// ---------- ----------
+
 const groupedModules = {};
 
 for (const module of analytics.modules) {
