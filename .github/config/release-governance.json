@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "1.0.0",
+  "enabled": true,
+  "approvalPolicy": {
+    "GO": {
+      "requiredApprovals": [
+        "RELEASE_MANAGER"
+      ]
+    },
+    "CONDITIONAL_GO": {
+      "requiredApprovals": [
+        "QA_LEAD",
+        "RELEASE_MANAGER",
+        "RISK_OWNER"
+      ],
+      "requiresDocumentedException": true
+    },
+    "NO_GO": {
+      "blocked": true,
+      "allowNormalOverride": false
+    },
+    "REVIEW_REQUIRED": {
+      "blocked": true,
+      "requiredApprovals": [
+        "QA_LEAD",
+        "RELEASE_MANAGER"
+      ]
+    }
+  },
+  "evidencePolicy": {
+    "required": [
+      "playwright-results",
+      "analytics",
+      "risk-analysis",
+      "release-readiness",
+      "quality-gates",
+      "release-recommendations"
+    ]
+  },
+  "exceptionPolicy": {
+    "requireDescription": true,
+    "requireJustification": true,
+    "requireRiskOwner": true,
+    "requireMitigationPlan": true,
+    "requireExpirationDate": true,
+    "requireApproval": true
+  },
+  "deploymentPolicy": {
+    "automaticDeployment": false,
+    "requireProtectedEnvironment": true
+  }
+}
