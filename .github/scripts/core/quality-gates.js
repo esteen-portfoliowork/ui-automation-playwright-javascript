@@ -294,14 +294,19 @@ function evaluateQualityGates({
         ? analysis.modules
         : [];
 
-    const validModuleScores = modules
-        .map(module => toNumber(module.healthScore))
-        .filter(score => score !== null);
+    const moduleHealthScores = modules.map(
+        module => toNumber(module.healthScore)
+    );
+
+    // Do not silently ignore modules with missing health scores.
+    const hasUnavailableModuleHealth =
+        modules.length === 0 ||
+        moduleHealthScores.some(score => score === null);
 
     const lowestModuleHealthScore =
-        validModuleScores.length > 0
-            ? Math.min(...validModuleScores)
-            : null;
+        hasUnavailableModuleHealth
+            ? null
+            : Math.min(...moduleHealthScores);
 
     addMinimum(
         'minimumModuleHealthScore',
