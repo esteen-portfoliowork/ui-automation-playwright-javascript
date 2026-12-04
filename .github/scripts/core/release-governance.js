@@ -5,10 +5,8 @@ const VALID_DECISIONS = [
     'REVIEW REQUIRED'
 ];
 
-const REQUIRED_APPROVALS = {
-    'GO': [
-        'RELEASE_MANAGER'
-    ],
+const REQUIRED_APPROVALS = Object.freeze({
+    'GO': ['RELEASE_MANAGER'],
     'CONDITIONAL GO': [
         'QA_LEAD',
         'RELEASE_MANAGER',
@@ -19,9 +17,99 @@ const REQUIRED_APPROVALS = {
         'QA_LEAD',
         'RELEASE_MANAGER'
     ]
-};
+});
+
+const DEFAULT_REQUIRED_EVIDENCE = [
+    'playwright-results',
+    'analytics',
+    'risk-analysis',
+    'release-readiness',
+    'quality-gates',
+    'release-recommendations'
+];
+
+function getRequiredApprovals(status, config) {
+    const configured =
+        config?.approvalPolicy?.[status]?.requiredApprovals;
+
+    if (Array.isArray(configured)) {
+        return configured;
+    }
+
+    return REQUIRED_APPROVALS[status] || [];
+}
+
+function validateException(exception, config, now) {
+    const requiredFields =
+        config?.exceptionPolicy?.requiredFields ||
+        [
+            'id',
+            'description',
+            'justification',
+            'riskOwner',
+            'riskLevel',
+            'mitigationPlan',
+            'expirationDate'
+        ];
+
+    if (
+        !exception ||
+        typeof exception !== 'object' ||
+        Array.isArray(exception)
+    ) {
+        return {
+            valid: false,
+            reason: 'A documented release exception is required.'
+        };
+    }
+
+    for (const field of requiredFields) {
+        const value = exception[field];
+
+        if (
+            typeof value !== 'string' ||
+            value.trim().length === 0
+        ) {
+            return {
+                valid: false,
+                reason: `Release exception field "${field}" is missing or invalid.`
+            };
+        }
+    }
+
+    if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(
+            exception.expirationDate
+        )
+    ) {
+        return {
+            valid: false,
+            reason: 'Exception expiration date must use YYYY-MM-DD.'
+        };
+    }
+
+    const expiration = new Date(
+        `${exception.expirationDate}T23:59:59.999Z`
+    );
+
+    if (
+        !Number.isFinite(expiration.getTime()) ||
+        expiration < new Date(now)
+    ) {
+        return {
+            valid: false,
+            reason: 'The release exception is expired or has an invalid expiration date.'
+        };
+    }
+
+    return {
+        valid: true,
+        reason: null
+    };
+}
 
 function evaluateReleaseGovernance(input, config = {}) {
+    const now = input?.now || new Date().toISOString();
 
     const recommendation =
         input?.recommendation?.status;
@@ -29,71 +117,47 @@ function evaluateReleaseGovernance(input, config = {}) {
     const qualityGate =
         input?.qualityGate?.status;
 
-    const evidence =
-        input?.evidence || {};
-
-    const exception =
-        input?.exception || null;
+    const evidence = input?.evidence || {};
+    const exception = input?.exception || null;
 
     const reasons = [];
-    const missingEvidence = [];
-    const requiredApprovals = [];
-
-    const defaultEvidence = [
-        'playwright-results',
-        'analytics',
-        'risk-analysis',
-        'release-readiness',
-        'quality-gates',
-        'release-recommendations'
-    ];
 
     const requiredEvidence =
-        config.evidencePolicy?.required ||
-        defaultEvidence;
+        config?.evidencePolicy?.required ||
+        DEFAULT_REQUIRED_EVIDENCE;
 
-    const approvalPolicy =
-        config.approvalPolicy || {};
+    const missingEvidence = requiredEvidence.filter(
+        item => evidence[item] !== true
+    );
 
-    const enabled =
-        config.enabled !== false;
+    const enabled = config.enabled !== false;
 
     if (!enabled) {
-        return {
+        return createResult({
             status: 'REVIEW REQUIRED',
-            eligible: false,
-            blocked: true,
-            requiredApprovals: [],
-            reasons: [
-                'Release governance is disabled.'
-            ],
-            missingEvidence: [],
+            reasons: ['Release governance is disabled.'],
+            missingEvidence,
+            config,
             exception: null,
-            automaticDeployment: false
-        };
+            generatedAt: now
+        });
     }
 
-    // Validate recommendation.
     if (!VALID_DECISIONS.includes(recommendation)) {
         reasons.push(
             'Release recommendation is missing or invalid.'
         );
     }
 
-    // Validate required Quality Gate result.
+    // A Quality Gate must pass for a release to be
+    // considered GO or CONDITIONAL GO.
+    // Exceptions must never bypass this requirement.
     if (qualityGate !== 'PASSED') {
         reasons.push(
             qualityGate === 'FAILED'
-                ? 'Quality Gates have failed.'
+                ? 'Quality Gates have failed. A release exception cannot override this result.'
                 : 'Quality Gate results are unavailable or incomplete.'
         );
-    }
-
-    // Validate required evidence.
-    for (const item of requiredEvidence) {
-        if (evidence[item] !== true) {
-            missingEvidence.push(item);
-        }
     }
 
     if (missingEvidence.length > 0) {
@@ -102,141 +166,142 @@ function evaluateReleaseGovernance(input, config = {}) {
         );
     }
 
-    // Determine the decision.
-    let status = recommendation;
+    // NO-GO is an unconditional block in the normal
+    // release process. An exception cannot convert it.
+    if (recommendation === 'NO-GO') {
+        return createResult({
+            status: 'NO-GO',
+            reasons: [
+                ...reasons,
+                'Release is blocked by NO-GO policy.'
+            ],
+            missingEvidence,
+            config,
+            exception: null,
+            generatedAt: now
+        });
+    }
 
+    // Missing or invalid inputs fail closed.
     if (
         !VALID_DECISIONS.includes(recommendation) ||
         qualityGate !== 'PASSED' ||
         missingEvidence.length > 0
     ) {
-        status = 'REVIEW REQUIRED';
+        return createResult({
+            status: 'REVIEW REQUIRED',
+            reasons: [
+                ...reasons,
+                'Release requires further review.'
+            ],
+            missingEvidence,
+            config,
+            exception: null,
+            generatedAt: now
+        });
     }
 
-    // NO-GO is always blocked.
-    if (recommendation === 'NO-GO') {
-        status = 'NO-GO';
-    }
+    let status = recommendation;
+    let acceptedException = null;
 
-    // Apply approval requirements.
-    const approvalConfig =
-        approvalPolicy[status] || {};
-
-    const approvals =
-        approvalConfig.requiredApprovals ||
-        REQUIRED_APPROVALS[status] ||
-        [];
-
-    requiredApprovals.push(...approvals);
-
-    // Validate conditional release exception.
     if (status === 'CONDITIONAL GO') {
-
-        const exceptionPolicy =
-            config.exceptionPolicy || {};
-
-        const requiredFields = [
-            'id',
-            'description',
-            'justification',
-            'riskOwner',
-            'mitigationPlan',
-            'expirationDate'
-        ];
-
-        const invalidException =
-            !exception ||
-            requiredFields.some(field => {
-                const value = exception[field];
-
-                return typeof value !== 'string' ||
-                    value.trim().length === 0;
-            });
-
-        if (
-            invalidException &&
-            approvalConfig.requiresDocumentedException !== false
-        ) {
-            status = 'REVIEW REQUIRED';
-
-            reasons.push(
-                'A complete documented exception is required.'
-            );
-        }
-
-        if (
-            exception &&
-            exception.expirationDate
-        ) {
-            const expiration = new Date(
-                `${exception.expirationDate}T23:59:59Z`
-            );
-
-            if (
-                !Number.isFinite(expiration.getTime()) ||
-                expiration < new Date()
-            ) {
-                status = 'REVIEW REQUIRED';
-
-                reasons.push(
-                    'The exception expiration date is invalid or expired.'
-                );
-            }
-        }
-    }
-
-    // Recalculate approvals if status changed.
-    const finalApprovalConfig =
-        approvalPolicy[status] || {};
-
-    const finalApprovals =
-        finalApprovalConfig.requiredApprovals ||
-        REQUIRED_APPROVALS[status] ||
-        [];
-
-    const blocked = [
-        'NO-GO',
-        'REVIEW REQUIRED'
-    ].includes(status);
-
-    if (blocked) {
-        reasons.push(
-            status === 'NO-GO'
-                ? 'Release is blocked by NO-GO policy.'
-                : 'Release requires further review.'
+        const validation = validateException(
+            exception,
+            config,
+            now
         );
-    }
 
-    if (status === 'GO' && reasons.length === 0) {
+        if (!validation.valid) {
+            return createResult({
+                status: 'REVIEW REQUIRED',
+                reasons: [
+                    validation.reason,
+                    'Conditional release approval cannot proceed without a valid exception.'
+                ],
+                missingEvidence,
+                config,
+                exception: null,
+                generatedAt: now
+            });
+        }
+
+        acceptedException = exception;
+        reasons.push(
+            'A valid documented release exception is available.'
+        );
+        reasons.push(
+            'Required conditional release approvals must still be obtained.'
+        );
+    } else {
         reasons.push(
             'Release meets the standard governance requirements.'
         );
     }
 
-    if (status === 'CONDITIONAL GO' && reasons.length === 0) {
-        reasons.push(
-            'Release is conditionally eligible after required approvals.'
-        );
-    }
+    return createResult({
+        status,
+        reasons,
+        missingEvidence,
+        config,
+        exception: acceptedException,
+        generatedAt: now
+    });
+}
+
+function createResult({
+    status,
+    reasons,
+    missingEvidence,
+    config,
+    exception,
+    generatedAt
+}) {
+    const blocked = [
+        'NO-GO',
+        'REVIEW REQUIRED'
+    ].includes(status);
+
+    const conditionallyEligible =
+        status === 'CONDITIONAL GO';
 
     return {
         status,
+
+        // Policy eligibility does not mean that approval
+        // has been granted or deployment is authorized.
         eligible: !blocked,
+
+        conditionallyEligible,
+
         blocked,
-        requiredApprovals: finalApprovals,
+
+        approvalRequired:
+            getRequiredApprovals(status, config),
+
+        requiredApprovals:
+            getRequiredApprovals(status, config),
+
         reasons,
+
         missingEvidence,
-        exception: status === 'CONDITIONAL GO'
-            ? exception
-            : null,
-        automaticDeployment: false,
+
+        exception,
+
+        qualityGateOverrideAllowed: false,
+
         deploymentAuthorization: false,
-        generatedAt: new Date().toISOString()
+
+        automaticDeployment: false,
+
+        generatedAt
     };
 }
 
 module.exports = {
     evaluateReleaseGovernance,
+    validateException,
+    getRequiredApprovals,
     VALID_DECISIONS,
-    REQUIRED_APPROVALS
+    REQUIRED_APPROVALS,
+    DEFAULT_REQUIRED_EVIDENCE
 };
