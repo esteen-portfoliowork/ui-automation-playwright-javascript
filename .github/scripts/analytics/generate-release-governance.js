@@ -55,6 +55,10 @@ const releaseReadiness = readJson(
     'release-readiness.json'
 );
 
+const exception = readJson(
+    'release-exception.json'
+);
+
 const evidence = {
     'playwright-results':
         fs.existsSync('playwright-report/results.json'),
@@ -73,14 +77,13 @@ const evidence = {
 const governance = evaluateReleaseGovernance(
     {
         recommendation: {
-            status: recommendation?.status
+            status: recommendation?.recommendation
         },
-
         qualityGate: {
             status: qualityGates?.status
         },
-
-        evidence
+        evidence,
+        exception
     },
     config
 );
@@ -90,45 +93,37 @@ const report = {
 
     ...governance,
 
-    // Existing automated evaluation results
     recommendation:
-        recommendation?.status || 'UNAVAILABLE',
+        recommendation?.recommendation || 'UNAVAILABLE',
 
     qualityGate:
         qualityGates?.status || 'UNAVAILABLE',
 
-    // Release information
-    releaseQualityScore:
-        releaseReadiness?.qualityScore ?? null,
-
-    totalModules:
-        Array.isArray(riskAnalysis?.modules)
-            ? riskAnalysis.modules.length
-            : null,
-
-    // Governance information
     governanceDecision:
-        governance.status || 'REVIEW REQUIRED',
+        governance.status,
 
     releaseEligibility:
-        governance.eligible ? 'Eligible' : 'Blocked',
+        governance.blocked
+            ? 'Blocked'
+            : governance.conditionallyEligible
+                ? 'Pending Required Approvals'
+                : 'Eligible',
 
     requiredApprovals:
-        Array.isArray(governance.requiredApprovals)
-            ? governance.requiredApprovals
-            : [],
+        governance.requiredApprovals,
 
-    // Preserve exception information if the evaluator provides it.
-    // Do not invent an exception when none has been recorded.
     exceptionDetails:
-        governance.exceptionDetails ??
-        governance.exception ??
-        null,
+        governance.exception,
 
     evidence,
 
-    // This evaluator must never authorize deployment.
-    deploymentAuthorization: false
+    missingEvidence:
+        governance.missingEvidence,
+
+    qualityGateOverrideAllowed: false,
+
+    deploymentAuthorization: false,
+    automaticDeployment: false
 };
 
 writeJson(
