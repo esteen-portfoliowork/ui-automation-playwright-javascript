@@ -79,10 +79,13 @@ const governance = evaluateReleaseGovernance(
         recommendation: {
             status: recommendation?.recommendation
         },
+
         qualityGate: {
             status: qualityGates?.status
         },
+
         evidence,
+
         exception
     },
     config
@@ -162,9 +165,10 @@ const availableEvidence = evidenceEntries
     .filter(([, available]) => available)
     .map(([name]) => name);
 
-const missingEvidence = evidenceEntries
-    .filter(([, available]) => !available)
-    .map(([name]) => name);
+// const missingEvidence = evidenceEntries
+//     .filter(([, available]) => !available)
+//     .map(([name]) => name);
+const missingEvidence = report.missingEvidence || [];
 
 const governanceReasons =
     Array.isArray(report.reasons)
@@ -201,6 +205,9 @@ const lines = [
     `| Release Eligibility | ${formatTableValue(report.releaseEligibility)} |`,
     `| Release Quality Score | ${formatTableValue(report.releaseQualityScore)} |`,
     `| Total Modules | ${formatTableValue(report.totalModules)} |`,
+    `| Conditional Eligibility | ${formatTableValue(report.conditionallyEligible ? 'Pending Required Approvals' : 'No')} |`,
+    `| Quality Gate Override | ${formatTableValue('Not Allowed')} |`,
+    `| Approval Required | ${formatTableValue(report.requiredApprovals.join(', ') || 'None')} |`,
     '',
     '## 📋 Required Approvals',
     '',
