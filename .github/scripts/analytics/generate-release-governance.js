@@ -55,9 +55,14 @@ const releaseReadiness = readJson(
     'release-readiness.json'
 );
 
-const exception = readJson(
-    'release-exception.json'
-);
+// const exception = readJson(
+//     'release-exception.json'
+// );
+
+const EXCEPTION_PATH =
+    '.github/config/release-exception.json';
+
+const exception = readJson(EXCEPTION_PATH);
 
 const evidence = {
     'playwright-results':
