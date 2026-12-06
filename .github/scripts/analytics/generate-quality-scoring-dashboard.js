@@ -79,6 +79,7 @@ function buildDashboard({
     riskAnalysis,
     releaseRecommendation,
     qualityGateEvaluation,
+    releaseGovernance,
     context = {},
     generatedAt = new Date().toISOString()
 }) {
@@ -219,6 +220,55 @@ function buildDashboard({
         VALID_RECOMMENDATIONS.includes(
             recommendation.recommendation
         );
+    
+    // ---------- Release Governance ----------
+
+    const governance =
+        releaseGovernance &&
+        typeof releaseGovernance === 'object'
+            ? releaseGovernance
+            : {};
+
+    const validGovernanceStatus =
+        VALID_RECOMMENDATIONS.includes(
+            governance.status
+        );
+
+    const governanceAvailable =
+        validGovernanceStatus &&
+        typeof governance.eligible === 'boolean';
+
+    const governanceStatus =
+        governanceAvailable
+            ? governance.status
+            : 'UNAVAILABLE';
+
+    const governanceRequiredApprovals =
+        Array.isArray(governance.requiredApprovals)
+            ? governance.requiredApprovals
+            : [];
+
+    const governanceMissingEvidence =
+        Array.isArray(governance.missingEvidence)
+            ? governance.missingEvidence
+            : [];
+
+    const governanceReasons =
+        Array.isArray(governance.reasons)
+            ? governance.reasons
+            : [];
+
+    const governanceEligibility =
+        governanceAvailable
+            ? governanceStatus === 'NO-GO' ||
+            governanceStatus === 'REVIEW REQUIRED'
+                ? 'Blocked'
+                : governanceStatus === 'CONDITIONAL GO'
+                    ? 'Pending Required Approvals'
+                    : governance.eligible
+                        ? 'Eligible'
+                        : 'Blocked'
+            : 'Unavailable';
 
     // ---------- Component Breakdown ----------
 
@@ -376,7 +426,8 @@ function buildDashboard({
             moduleHealth: moduleHealthAvailable,
             releaseQualityScore: releaseQualityAvailable,
             qualityGate: gateStatus !== 'UNKNOWN',
-            releaseRecommendation: recommendationAvailable
+            releaseRecommendation: recommendationAvailable,
+            releaseGovernance: governanceAvailable
         },
 
         execution: {
@@ -519,6 +570,54 @@ function buildDashboard({
             actions: Array.isArray(recommendation.actions)
                 ? recommendation.actions
                 : []
+        },
+
+        releaseGovernance: {
+            available: governanceAvailable,
+
+            status: governanceStatus,
+
+            recommendation:
+                governanceAvailable
+                    ? governance.recommendation || 'UNAVAILABLE'
+                    : 'UNAVAILABLE',
+
+            qualityGate:
+                governanceAvailable
+                    ? governance.qualityGate || 'UNAVAILABLE'
+                    : 'UNAVAILABLE',
+
+            eligible:
+                governanceAvailable &&
+                governance.eligible === true,
+
+            blocked:
+                governanceAvailable &&
+                governance.blocked === true,
+
+            eligibility: governanceEligibility,
+
+            requiredApprovals:
+                governanceRequiredApprovals,
+
+            missingEvidence:
+                governanceMissingEvidence,
+
+            reasons:
+                governanceReasons,
+
+            exceptionAccepted:
+                governanceAvailable &&
+                governance.exceptionAccepted === true,
+
+            exceptionDetails:
+                governanceAvailable
+                    ? governance.exceptionDetails || null
+                    : null,
+
+            deploymentAuthorization: false,
+
+            automaticDeployment: false
         },
 
         risks,
