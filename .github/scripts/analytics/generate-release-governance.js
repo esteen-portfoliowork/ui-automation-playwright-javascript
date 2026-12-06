@@ -96,10 +96,15 @@ const acceptedException =
         ? governance.exception
         : null;
 
+// const requiredApprovals =
+//     Array.isArray(governance.requiredApprovals)
+//         ? governance.requiredApprovals
+//         : [];
+
 const requiredApprovals =
-    Array.isArray(governance.requiredApprovals)
-        ? governance.requiredApprovals
-        : [];
+    report.requiredApprovals.length > 0
+        ? report.requiredApprovals
+        : ['None specified'];
 
 const missingEvidence =
     Array.isArray(governance.missingEvidence)
@@ -268,10 +273,20 @@ const lines = [
     '',
     '## ⚠️ Exception Details',
     '',
-    '| Section | Information |',
+
+    `| Exception Submitted | ${report.exceptionDetails ? 'Yes' : 'No'} |`,
+    `| Exception Accepted | ${report.exceptionAccepted ? 'Yes' : 'No'} |`,
+    '',
+
+    '| Exception Field | Information |',
     '|---|---|',
-    `| Exception ID | ${formatTableValue(exceptionId)} |`,
-    `| Risk Information | ${formatTableValue(exceptionRisk)} |`,
+    `| Exception ID | ${formatTableValue(report.exceptionDetails?.id || 'None recorded')} |`,
+    `| Description | ${formatTableValue(report.exceptionDetails?.description || 'N/A')} |`,
+    `| Justification | ${formatTableValue(report.exceptionDetails?.justification || 'N/A')} |`,
+    `| Risk Owner | ${formatTableValue(report.exceptionDetails?.riskOwner || 'N/A')} |`,
+    `| Risk Level | ${formatTableValue(report.exceptionDetails?.riskLevel || 'N/A')} |`,
+    `| Mitigation Plan | ${formatTableValue(report.exceptionDetails?.mitigationPlan || 'N/A')} |`,
+    `| Expiration Date | ${formatTableValue(report.exceptionDetails?.expirationDate || 'N/A')} |`,
     '',
     '## 📝 Governance Reasons',
     '',
