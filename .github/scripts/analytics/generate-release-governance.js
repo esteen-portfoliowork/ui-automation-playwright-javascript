@@ -13,7 +13,10 @@ function readJson(file) {
         return JSON.parse(
             fs.readFileSync(file, 'utf8')
         );
-    } catch {
+    } catch (error) {
+        console.warn(
+            `⚠️ Unable to read optional JSON file "${file}": ${error.message}`
+        );
         return null;
     }
 }
@@ -55,9 +58,16 @@ const releaseReadiness = readJson(
     'release-readiness.json'
 );
 
-const exception = readJson(
-    'release-exception.json'
-);
+// const exception = readJson(
+//     'release-exception.json'
+// );
+
+// Release-specific exception records are stored with the governance
+// configuration. Do not read a similarly named repository-root file.
+const EXCEPTION_PATH =
+    '.github/config/release-exception.json';
+
+const exception = readJson(EXCEPTION_PATH);
 
 const evidence = {
     'playwright-results':

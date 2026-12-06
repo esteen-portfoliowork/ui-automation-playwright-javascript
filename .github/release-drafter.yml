@@ -135,6 +135,10 @@ template: |
   | Supported Browsers | 3 |
   | Reporting Channels | 3 |
   | Release Assets | 7 |
+  | Historical Analytics | ✅ |
+  | Quality Dashboard | ✅ |
+  | Release Recommendations | ✅ |
+  | Quality Gates | ✅ |
 
   ---
 
