@@ -79,6 +79,7 @@ function buildDashboard({
     riskAnalysis,
     releaseRecommendation,
     qualityGateEvaluation,
+    releaseGovernance,
     context = {},
     generatedAt = new Date().toISOString()
 }) {
@@ -219,6 +220,55 @@ function buildDashboard({
         VALID_RECOMMENDATIONS.includes(
             recommendation.recommendation
         );
+    
+    // ---------- Release Governance ----------
+
+    const governance =
+        releaseGovernance &&
+        typeof releaseGovernance === 'object'
+            ? releaseGovernance
+            : {};
+
+    const validGovernanceStatus =
+        VALID_RECOMMENDATIONS.includes(
+            governance.status
+        );
+
+    const governanceAvailable =
+        validGovernanceStatus &&
+        typeof governance.eligible === 'boolean';
+
+    const governanceStatus =
+        governanceAvailable
+            ? governance.status
+            : 'UNAVAILABLE';
+
+    const governanceRequiredApprovals =
+        Array.isArray(governance.requiredApprovals)
+            ? governance.requiredApprovals
+            : [];
+
+    const governanceMissingEvidence =
+        Array.isArray(governance.missingEvidence)
+            ? governance.missingEvidence
+            : [];
+
+    const governanceReasons =
+        Array.isArray(governance.reasons)
+            ? governance.reasons
+            : [];
+
+    const governanceEligibility =
+        governanceAvailable
+            ? governanceStatus === 'NO-GO' ||
+            governanceStatus === 'REVIEW REQUIRED'
+                ? 'Blocked'
+                : governanceStatus === 'CONDITIONAL GO'
+                    ? 'Pending Required Approvals'
+                    : governance.eligible
+                        ? 'Eligible'
+                        : 'Blocked'
+            : 'Unavailable';
 
     // ---------- Component Breakdown ----------
 
@@ -376,7 +426,8 @@ function buildDashboard({
             moduleHealth: moduleHealthAvailable,
             releaseQualityScore: releaseQualityAvailable,
             qualityGate: gateStatus !== 'UNKNOWN',
-            releaseRecommendation: recommendationAvailable
+            releaseRecommendation: recommendationAvailable,
+            releaseGovernance: governanceAvailable
         },
 
         execution: {
@@ -519,6 +570,54 @@ function buildDashboard({
             actions: Array.isArray(recommendation.actions)
                 ? recommendation.actions
                 : []
+        },
+
+        releaseGovernance: {
+            available: governanceAvailable,
+
+            status: governanceStatus,
+
+            recommendation:
+                governanceAvailable
+                    ? governance.recommendation || 'UNAVAILABLE'
+                    : 'UNAVAILABLE',
+
+            qualityGate:
+                governanceAvailable
+                    ? governance.qualityGate || 'UNAVAILABLE'
+                    : 'UNAVAILABLE',
+
+            eligible:
+                governanceAvailable &&
+                governance.eligible === true,
+
+            blocked:
+                governanceAvailable &&
+                governance.blocked === true,
+
+            eligibility: governanceEligibility,
+
+            requiredApprovals:
+                governanceRequiredApprovals,
+
+            missingEvidence:
+                governanceMissingEvidence,
+
+            reasons:
+                governanceReasons,
+
+            exceptionAccepted:
+                governanceAvailable &&
+                governance.exceptionAccepted === true,
+
+            exceptionDetails:
+                governanceAvailable
+                    ? governance.exceptionDetails || null
+                    : null,
+
+            deploymentAuthorization: false,
+
+            automaticDeployment: false
         },
 
         risks,
@@ -731,6 +830,63 @@ function renderMarkdown(dashboard) {
             )
             : ['- No recommended actions available.']),
         '',
+    );
+
+    const governance = dashboard.releaseGovernance;
+
+    lines.push(
+        '',
+        '## 🏛️ Release Governance',
+        '',
+        '| Governance Indicator | Result |',
+        '|---|---|',
+        `| Governance Decision | ${escapeMarkdown(governance.status)} |`,
+        `| Release Recommendation | ${escapeMarkdown(governance.recommendation)} |`,
+        `| Quality Gate Status | ${escapeMarkdown(governance.qualityGate)} |`,
+        `| Release Eligibility | ${escapeMarkdown(governance.eligibility)} |`,
+        `| Required Approvals | ${escapeMarkdown(governance.requiredApprovals.length ? governance.requiredApprovals.join(', ') : 'None specified')} |`,
+        `| Missing Evidence | ${formatCount(governance.missingEvidence.length)} |`,
+        `| Exception Accepted | ${governance.exceptionAccepted ? 'Yes' : 'No'} |`,
+        '| Quality Gate Override | **Not Allowed** |',
+        '| Deployment Authorization | **No** |',
+        '| Automatic Deployment | **No** |',
+        ''
+    );
+
+    lines.push(
+        '### Governance Reasons',
+        '',
+
+        ...(governance.reasons.length
+            ? governance.reasons.map(
+                reason => `- ${escapeMarkdown(reason)}`
+            )
+            : ['- No governance reasons recorded.']),
+
+        ''
+    );
+
+    if (governance.missingEvidence.length > 0) {
+        lines.push(
+            '### Missing Release Evidence',
+            '',
+
+            ...governance.missingEvidence.map(
+                item => `- ${escapeMarkdown(item)}`
+            ),
+
+            ''
+        );
+    }
+
+    if (!governance.available) {
+        lines.push(
+            '> Release Governance report is unavailable. No governance decision has been confirmed.',
+            ''
+        );
+    }
+
+    lines.push(
         '## ⚠️ Quality Risks Requiring Attention',
         ''
     );
@@ -767,6 +923,7 @@ function generateDashboard({
     riskAnalysis,
     releaseRecommendation,
     qualityGateEvaluation,
+    releaseGovernance,
     context = {},
     outputDir = process.cwd(),
     generatedAt
@@ -775,6 +932,7 @@ function generateDashboard({
         riskAnalysis,
         releaseRecommendation,
         qualityGateEvaluation,
+        releaseGovernance,
         context,
         generatedAt
     });
@@ -841,7 +999,9 @@ function main() {
     );
 
     const qualityGateEvaluation =
-        readJson('quality-gates.json', false);
+        readJson(
+            'quality-gates.json', 
+            false);
 
     const recommendation =
         readJson(
@@ -850,12 +1010,20 @@ function main() {
         ) ||
         riskAnalysis.releaseRecommendation;
 
+    const releaseGovernance =
+        readJson(
+            'release-governance.json',
+            false
+        );
+
     generateDashboard({
         riskAnalysis,
 
         releaseRecommendation: recommendation,
 
         qualityGateEvaluation,
+
+        releaseGovernance,
 
         context: {
             eventName:

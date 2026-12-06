@@ -102,6 +102,14 @@ const recommendationResult = readJsonResult(
         Array.isArray(data.actions)
 );
 
+const governanceResult = readJsonResult(
+    'release-governance.json',
+    data =>
+        typeof data.status === 'string' &&
+        typeof data.eligible === 'boolean' &&
+        typeof data.deploymentAuthorization === 'boolean'
+);
+
 const historicalResult = readJsonResult(
     'historical-trend.json'
 );
@@ -150,6 +158,21 @@ const releaseRecommendation =
         evaluatedAt: null
     };
 
+const releaseGovernance =
+    governanceResult.data || {
+        status: 'REVIEW REQUIRED',
+        eligible: false,
+        conditionallyEligible: false,
+        blocked: true,
+        requiredApprovals: [],
+        missingEvidence: [],
+        reasons: [
+            governanceResult.reason ||
+            'Release Governance data is unavailable.'
+        ],
+        deploymentAuthorization: false
+    };
+    
 const historical = historicalResult.available
     ? historicalResult.data
     : null;
@@ -288,9 +311,26 @@ const notificationData = {
         markdownReports: process.env.MARKDOWN_REPORT_URL || ''
     },
 
+    // Release Governance
+    governance: {
+        available: governanceResult.available,
+        status: releaseGovernance.status,
+        eligible: releaseGovernance.eligible,
+        conditionallyEligible:
+            releaseGovernance.conditionallyEligible,
+        blocked: releaseGovernance.blocked,
+        requiredApprovals:
+            releaseGovernance.requiredApprovals,
+        missingEvidence:
+            releaseGovernance.missingEvidence,
+        reasons: releaseGovernance.reasons,
+        deploymentAuthorization: false
+    },
+
     // Notification Configuration
     notification: {
-        slackChannel: process.env.SLACK_CHANNEL || ''
+        slackChannel: 
+            process.env.SLACK_CHANNEL || null
     }
 };
 // ---------- ----------

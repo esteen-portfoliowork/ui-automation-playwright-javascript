@@ -55,6 +55,10 @@ const releaseReadiness = readJson(
     'release-readiness.json'
 );
 
+const exception = readJson(
+    'release-exception.json'
+);
+
 const evidence = {
     'playwright-results':
         fs.existsSync('playwright-report/results.json'),
@@ -73,62 +77,90 @@ const evidence = {
 const governance = evaluateReleaseGovernance(
     {
         recommendation: {
-            status: recommendation?.status
+            status: recommendation?.recommendation
         },
 
         qualityGate: {
             status: qualityGates?.status
         },
 
-        evidence
+        evidence,
+
+        exception
     },
     config
 );
+
+const acceptedException =
+    governance.status === 'CONDITIONAL GO'
+        ? governance.exception
+        : null;
+
+const requiredApprovals =
+    Array.isArray(governance.requiredApprovals)
+        ? governance.requiredApprovals
+        : [];
+
+const missingEvidence =
+    Array.isArray(governance.missingEvidence)
+        ? governance.missingEvidence
+        : [];
 
 const report = {
     schemaVersion: '1.0.0',
 
     ...governance,
 
-    // Existing automated evaluation results
     recommendation:
-        recommendation?.status || 'UNAVAILABLE',
+        recommendation?.recommendation || 'UNAVAILABLE',
 
     qualityGate:
         qualityGates?.status || 'UNAVAILABLE',
 
-    // Release information
     releaseQualityScore:
-        releaseReadiness?.qualityScore ?? null,
+        releaseReadiness?.qualityScore ??
+        releaseReadiness?.score ??
+        riskAnalysis?.releaseReadiness?.qualityScore ??
+        null,
 
     totalModules:
         Array.isArray(riskAnalysis?.modules)
             ? riskAnalysis.modules.length
             : null,
 
-    // Governance information
     governanceDecision:
         governance.status || 'REVIEW REQUIRED',
 
     releaseEligibility:
-        governance.eligible ? 'Eligible' : 'Blocked',
+        governance.status === 'NO-GO' ||
+        governance.status === 'REVIEW REQUIRED'
+            ? 'Blocked'
+            : governance.status === 'CONDITIONAL GO'
+                ? 'Pending Required Approvals'
+                : governance.eligible === true
+                    ? 'Eligible'
+                    : 'Blocked',
 
-    requiredApprovals:
-        Array.isArray(governance.requiredApprovals)
-            ? governance.requiredApprovals
-            : [],
+    requiredApprovals,
 
-    // Preserve exception information if the evaluator provides it.
-    // Do not invent an exception when none has been recorded.
-    exceptionDetails:
-        governance.exceptionDetails ??
-        governance.exception ??
-        null,
+    // The submitted record is retained for reporting.
+    exceptionDetails: exception,
+
+    // Only a valid exception accepted by the evaluator
+    // is treated as an accepted conditional exception.
+    exceptionAccepted: Boolean(acceptedException),
+
+    acceptedExceptionDetails: acceptedException,
 
     evidence,
 
-    // This evaluator must never authorize deployment.
-    deploymentAuthorization: false
+    missingEvidence,
+
+    qualityGateOverrideAllowed: false,
+
+    deploymentAuthorization: false,
+
+    automaticDeployment: false
 };
 
 writeJson(
@@ -167,17 +199,18 @@ const availableEvidence = evidenceEntries
     .filter(([, available]) => available)
     .map(([name]) => name);
 
-const missingEvidence = evidenceEntries
-    .filter(([, available]) => !available)
-    .map(([name]) => name);
+// const missingEvidence = evidenceEntries
+//     .filter(([, available]) => !available)
+//     .map(([name]) => name);
+// const missingEvidence = report.missingEvidence || [];
 
 const governanceReasons =
     Array.isArray(report.reasons)
         ? report.reasons
         : [];
 
-const requiredApprovals =
-    report.requiredApprovals.length
+const approvalDisplay =
+    report.requiredApprovals.length > 0
         ? report.requiredApprovals
         : ['None specified'];
 
@@ -206,12 +239,15 @@ const lines = [
     `| Release Eligibility | ${formatTableValue(report.releaseEligibility)} |`,
     `| Release Quality Score | ${formatTableValue(report.releaseQualityScore)} |`,
     `| Total Modules | ${formatTableValue(report.totalModules)} |`,
+    `| Conditional Eligibility | ${formatTableValue(report.conditionallyEligible ? 'Pending Required Approvals' : 'No')} |`,
+    `| Quality Gate Override | ${formatTableValue('Not Allowed')} |`,
+    `| Approval Required | ${formatTableValue(approvalDisplay)} |`,
     '',
     '## 📋 Required Approvals',
     '',
     '| Section | Information |',
     '|---|---|',
-    `| Approval Roles | ${formatTableValue(requiredApprovals)} |`,
+    `| Approval Roles | ${formatTableValue(approvalDisplay)} |`,
     '',
     '## 📁 Release Evidence',
     '',
@@ -232,10 +268,20 @@ const lines = [
     '',
     '## ⚠️ Exception Details',
     '',
-    '| Section | Information |',
+
+    `| Exception Submitted | ${report.exceptionDetails ? 'Yes' : 'No'} |`,
+    `| Exception Accepted | ${report.exceptionAccepted ? 'Yes' : 'No'} |`,
+    '',
+
+    '| Exception Field | Information |',
     '|---|---|',
-    `| Exception ID | ${formatTableValue(exceptionId)} |`,
-    `| Risk Information | ${formatTableValue(exceptionRisk)} |`,
+    `| Exception ID | ${formatTableValue(report.exceptionDetails?.id || 'None recorded')} |`,
+    `| Description | ${formatTableValue(report.exceptionDetails?.description || 'N/A')} |`,
+    `| Justification | ${formatTableValue(report.exceptionDetails?.justification || 'N/A')} |`,
+    `| Risk Owner | ${formatTableValue(report.exceptionDetails?.riskOwner || 'N/A')} |`,
+    `| Risk Level | ${formatTableValue(report.exceptionDetails?.riskLevel || 'N/A')} |`,
+    `| Mitigation Plan | ${formatTableValue(report.exceptionDetails?.mitigationPlan || 'N/A')} |`,
+    `| Expiration Date | ${formatTableValue(report.exceptionDetails?.expirationDate || 'N/A')} |`,
     '',
     '## 📝 Governance Reasons',
     '',

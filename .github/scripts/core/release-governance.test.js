@@ -1,42 +1,17 @@
-const assert = require('assert');
+const test = require('node:test');
+const assert = require('node:assert/strict');
 
 const {
     evaluateReleaseGovernance
 } = require('./release-governance');
 
-let passed = 0;
-let failed = 0;
-
-function test(description, callback) {
-    try {
-        callback();
-        console.log(`✅ ${description}`);
-        passed++;
-    } catch (error) {
-        console.error(`❌ ${description}`);
-        console.error(error.message);
-        failed++;
-    }
-}
+const NOW = '2026-12-04T00:00:00.000Z';
 
 const config = {
     enabled: true,
 
-    approvalPolicy: {
-        GO: {
-            requiredApprovals: [
-                'RELEASE_MANAGER'
-            ]
-        },
-
-        'CONDITIONAL GO': {
-            requiredApprovals: [
-                'QA_LEAD',
-                'RELEASE_MANAGER',
-                'RISK_OWNER'
-            ],
-            requiresDocumentedException: true
-        }
+    policy: {
+        allowQualityGateOverride: false
     },
 
     evidencePolicy: {
@@ -48,13 +23,59 @@ const config = {
             'quality-gates',
             'release-recommendations'
         ]
+    },
+
+    approvalPolicy: {
+        GO: {
+            requiredApprovals: ['RELEASE_MANAGER']
+        },
+
+        'CONDITIONAL GO': {
+            requiredApprovals: [
+                'QA_LEAD',
+                'RELEASE_MANAGER',
+                'RISK_OWNER'
+            ]
+        },
+
+        'NO-GO': {
+            requiredApprovals: []
+        },
+
+        'REVIEW REQUIRED': {
+            requiredApprovals: [
+                'QA_LEAD',
+                'RELEASE_MANAGER'
+            ]
+        }
     }
 };
 
-function createInput(recommendation = 'GO') {
+const completeEvidence = {
+    'playwright-results': true,
+    analytics: true,
+    'risk-analysis': true,
+    'release-readiness': true,
+    'quality-gates': true,
+    'release-recommendations': true
+};
+
+const validException = {
+    id: 'EXC-2026-001',
+    description: 'Known non-critical test instability.',
+    justification: 'The risk is understood and accepted for review.',
+    riskOwner: 'QA_LEAD',
+    riskLevel: 'LOW',
+    mitigationPlan: 'Monitor the issue and resolve it before expiry.',
+    expirationDate: '2026-12-31'
+};
+
+function createInput(overrides = {}) {
     return {
+        now: NOW,
+
         recommendation: {
-            status: recommendation
+            status: 'GO'
         },
 
         qualityGate: {
@@ -62,280 +83,225 @@ function createInput(recommendation = 'GO') {
         },
 
         evidence: {
-            'playwright-results': true,
-            analytics: true,
-            'risk-analysis': true,
-            'release-readiness': true,
-            'quality-gates': true,
-            'release-recommendations': true
-        }
+            ...completeEvidence
+        },
+
+        ...overrides
     };
 }
 
-function createException() {
-    return {
-        id: 'EX-001',
-        description: 'Known non-critical issue',
-        justification: 'Documented business justification',
-        riskOwner: 'Development Lead',
-        mitigationPlan: 'Monitor and fix in next release',
-        expirationDate: '2099-12-31'
-    };
-}
-
-console.log('\n🏛️ Release Governance Tests\n');
-
-// GO
-test('GO release is eligible', () => {
+test('GO when recommendation, Quality Gate, and evidence are valid', () => {
     const result = evaluateReleaseGovernance(
-        createInput('GO'),
+        createInput(),
         config
     );
 
-    assert.strictEqual(result.status, 'GO');
-    assert.strictEqual(result.eligible, true);
-    assert.strictEqual(result.blocked, false);
-});
-
-test('GO requires Release Manager approval', () => {
-    const result = evaluateReleaseGovernance(
-        createInput('GO'),
-        config
-    );
-
-    assert.deepStrictEqual(
+    assert.equal(result.status, 'GO');
+    assert.equal(result.eligible, true);
+    assert.equal(result.blocked, false);
+    assert.deepEqual(
         result.requiredApprovals,
         ['RELEASE_MANAGER']
     );
+    assert.equal(result.deploymentAuthorization, false);
+    assert.equal(result.automaticDeployment, false);
 });
 
-// CONDITIONAL GO
-test('Conditional GO without exception requires review', () => {
+test('CONDITIONAL GO requires a valid documented exception', () => {
     const result = evaluateReleaseGovernance(
-        createInput('CONDITIONAL GO'),
+        createInput({
+            recommendation: {
+                status: 'CONDITIONAL GO'
+            },
+            exception: validException
+        }),
         config
     );
 
-    assert.strictEqual(
-        result.status,
-        'REVIEW REQUIRED'
-    );
-
-    assert.strictEqual(result.blocked, true);
-});
-
-test('Conditional GO with valid exception is eligible', () => {
-    const input = createInput('CONDITIONAL GO');
-    input.exception = createException();
-
-    const result = evaluateReleaseGovernance(
-        input,
-        config
-    );
-
-    assert.strictEqual(
-        result.status,
-        'CONDITIONAL GO'
-    );
-
-    assert.strictEqual(result.eligible, true);
-
-    assert.deepStrictEqual(
+    assert.equal(result.status, 'CONDITIONAL GO');
+    assert.equal(result.eligible, true);
+    assert.equal(result.conditionallyEligible, true);
+    assert.equal(result.blocked, false);
+    assert.deepEqual(
         result.requiredApprovals,
-        [
-            'QA_LEAD',
-            'RELEASE_MANAGER',
-            'RISK_OWNER'
-        ]
+        ['QA_LEAD', 'RELEASE_MANAGER', 'RISK_OWNER']
     );
+    assert.equal(result.deploymentAuthorization, false);
 });
 
-test('Conditional GO requires all exception fields', () => {
-    const input = createInput('CONDITIONAL GO');
-
-    input.exception = {
-        id: 'EX-001',
-        description: 'Known issue'
-    };
-
+test('CONDITIONAL GO without exception becomes REVIEW REQUIRED', () => {
     const result = evaluateReleaseGovernance(
-        input,
+        createInput({
+            recommendation: {
+                status: 'CONDITIONAL GO'
+            }
+        }),
         config
     );
 
-    assert.strictEqual(
-        result.status,
-        'REVIEW REQUIRED'
-    );
+    assert.equal(result.status, 'REVIEW REQUIRED');
+    assert.equal(result.blocked, true);
 });
 
-test('Expired exception requires review', () => {
-    const input = createInput('CONDITIONAL GO');
-
-    input.exception = {
-        ...createException(),
-        expirationDate: '2000-01-01'
-    };
-
+test('CONDITIONAL GO with incomplete exception becomes REVIEW REQUIRED', () => {
     const result = evaluateReleaseGovernance(
-        input,
+        createInput({
+            recommendation: {
+                status: 'CONDITIONAL GO'
+            },
+            exception: {
+                ...validException,
+                mitigationPlan: ''
+            }
+        }),
         config
     );
 
-    assert.strictEqual(
-        result.status,
-        'REVIEW REQUIRED'
-    );
-});
-
-// NO-GO
-test('NO-GO release is blocked', () => {
-    const result = evaluateReleaseGovernance(
-        createInput('NO-GO'),
-        config
-    );
-
-    assert.strictEqual(result.status, 'NO-GO');
-    assert.strictEqual(result.eligible, false);
-    assert.strictEqual(result.blocked, true);
-});
-
-test('NO-GO cannot be overridden by an exception', () => {
-    const input = createInput('NO-GO');
-    input.exception = createException();
-
-    const result = evaluateReleaseGovernance(
-        input,
-        config
-    );
-
-    assert.strictEqual(result.status, 'NO-GO');
-    assert.strictEqual(result.blocked, true);
-});
-
-// REVIEW REQUIRED
-test('REVIEW REQUIRED release is blocked', () => {
-    const result = evaluateReleaseGovernance(
-        createInput('REVIEW REQUIRED'),
-        config
-    );
-
-    assert.strictEqual(
-        result.status,
-        'REVIEW REQUIRED'
-    );
-
-    assert.strictEqual(result.blocked, true);
-});
-
-// Quality Gates
-test('Failed Quality Gates prevent release eligibility', () => {
-    const input = createInput('GO');
-    input.qualityGate.status = 'FAILED';
-
-    const result = evaluateReleaseGovernance(
-        input,
-        config
-    );
-
-    assert.strictEqual(
-        result.status,
-        'REVIEW REQUIRED'
-    );
-
-    assert.strictEqual(result.blocked, true);
-});
-
-test('Unavailable Quality Gates prevent release eligibility', () => {
-    const input = createInput('GO');
-    input.qualityGate.status = 'UNAVAILABLE';
-
-    const result = evaluateReleaseGovernance(
-        input,
-        config
-    );
-
-    assert.strictEqual(
-        result.status,
-        'REVIEW REQUIRED'
-    );
-});
-
-// Evidence
-test('Missing evidence prevents release eligibility', () => {
-    const input = createInput('GO');
-
-    input.evidence.analytics = false;
-
-    const result = evaluateReleaseGovernance(
-        input,
-        config
-    );
-
-    assert.strictEqual(
-        result.status,
-        'REVIEW REQUIRED'
-    );
-
+    assert.equal(result.status, 'REVIEW REQUIRED');
     assert.ok(
-        result.missingEvidence.includes('analytics')
+        result.reasons.some(reason =>
+            reason.includes('mitigationPlan')
+        )
     );
 });
 
-test('Missing recommendation prevents release eligibility', () => {
-    const input = createInput();
-    input.recommendation.status = undefined;
-
+test('CONDITIONAL GO with expired exception becomes REVIEW REQUIRED', () => {
     const result = evaluateReleaseGovernance(
-        input,
+        createInput({
+            recommendation: {
+                status: 'CONDITIONAL GO'
+            },
+            exception: {
+                ...validException,
+                expirationDate: '2026-12-01'
+            }
+        }),
         config
     );
 
-    assert.strictEqual(
-        result.status,
-        'REVIEW REQUIRED'
+    assert.equal(result.status, 'REVIEW REQUIRED');
+    assert.ok(
+        result.reasons.some(reason =>
+            reason.includes('expired')
+        )
     );
 });
 
-// Governance boundaries
-test('Governance does not authorize automatic deployment', () => {
+test('Failed Quality Gate cannot be overridden by an exception', () => {
     const result = evaluateReleaseGovernance(
-        createInput('GO'),
+        createInput({
+            recommendation: {
+                status: 'CONDITIONAL GO'
+            },
+            qualityGate: {
+                status: 'FAILED'
+            },
+            exception: validException
+        }),
         config
     );
 
-    assert.strictEqual(
-        result.automaticDeployment,
-        false
-    );
-
-    assert.strictEqual(
-        result.deploymentAuthorization,
-        false
-    );
+    assert.equal(result.status, 'REVIEW REQUIRED');
+    assert.equal(result.blocked, true);
+    assert.equal(result.qualityGateOverrideAllowed, false);
 });
 
-test('Disabled governance prevents release eligibility', () => {
+test('Unavailable Quality Gate results in REVIEW REQUIRED', () => {
     const result = evaluateReleaseGovernance(
-        createInput('GO'),
-        { enabled: false }
+        createInput({
+            qualityGate: {
+                status: 'UNAVAILABLE'
+            }
+        }),
+        config
     );
 
-    assert.strictEqual(
-        result.status,
-        'REVIEW REQUIRED'
-    );
-
-    assert.strictEqual(result.blocked, true);
+    assert.equal(result.status, 'REVIEW REQUIRED');
+    assert.equal(result.blocked, true);
 });
 
-console.log('\n--------------------------------');
-console.log(`Passed: ${passed}`);
-console.log(`Failed: ${failed}`);
-console.log('--------------------------------');
+test('Missing required evidence results in REVIEW REQUIRED', () => {
+    const evidence = {
+        ...completeEvidence,
+        analytics: false
+    };
 
-if (failed > 0) {
-    process.exitCode = 1;
-} else {
-    console.log('\n✅ All Release Governance tests passed.');
-}
+    const result = evaluateReleaseGovernance(
+        createInput({ evidence }),
+        config
+    );
+
+    assert.equal(result.status, 'REVIEW REQUIRED');
+    assert.deepEqual(
+        result.missingEvidence,
+        ['analytics']
+    );
+});
+
+test('NO-GO cannot be overridden by a valid exception', () => {
+    const result = evaluateReleaseGovernance(
+        createInput({
+            recommendation: {
+                status: 'NO-GO'
+            },
+            exception: validException
+        }),
+        config
+    );
+
+    assert.equal(result.status, 'NO-GO');
+    assert.equal(result.eligible, false);
+    assert.equal(result.blocked, true);
+    assert.equal(result.deploymentAuthorization, false);
+});
+
+test('Invalid recommendation results in REVIEW REQUIRED', () => {
+    const result = evaluateReleaseGovernance(
+        createInput({
+            recommendation: {
+                status: 'UNKNOWN'
+            }
+        }),
+        config
+    );
+
+    assert.equal(result.status, 'REVIEW REQUIRED');
+    assert.equal(result.blocked, true);
+});
+
+test('Disabled governance results in REVIEW REQUIRED', () => {
+    const result = evaluateReleaseGovernance(
+        createInput(),
+        {
+            ...config,
+            enabled: false
+        }
+    );
+
+    assert.equal(result.status, 'REVIEW REQUIRED');
+    assert.equal(result.blocked, true);
+});
+
+test('Quality Gate override remains prohibited by the evaluator', () => {
+    const result = evaluateReleaseGovernance(
+        createInput({
+            recommendation: {
+                status: 'CONDITIONAL GO'
+            },
+            qualityGate: {
+                status: 'FAILED'
+            },
+            exception: validException
+        }),
+        {
+            ...config,
+            policy: {
+                allowQualityGateOverride: true
+            }
+        }
+    );
+
+    assert.equal(result.status, 'REVIEW REQUIRED');
+    assert.equal(result.qualityGateOverrideAllowed, false);
+    assert.equal(result.deploymentAuthorization, false);
+});

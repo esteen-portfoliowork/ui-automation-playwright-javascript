@@ -1,31 +1,8 @@
 {
   "schemaVersion": "1.0.0",
   "enabled": true,
-  "approvalPolicy": {
-    "GO": {
-      "requiredApprovals": [
-        "RELEASE_MANAGER"
-      ]
-    },
-    "CONDITIONAL_GO": {
-      "requiredApprovals": [
-        "QA_LEAD",
-        "RELEASE_MANAGER",
-        "RISK_OWNER"
-      ],
-      "requiresDocumentedException": true
-    },
-    "NO_GO": {
-      "blocked": true,
-      "allowNormalOverride": false
-    },
-    "REVIEW_REQUIRED": {
-      "blocked": true,
-      "requiredApprovals": [
-        "QA_LEAD",
-        "RELEASE_MANAGER"
-      ]
-    }
+  "policy": {
+    "allowQualityGateOverride": false
   },
   "evidencePolicy": {
     "required": [
@@ -37,16 +14,38 @@
       "release-recommendations"
     ]
   },
-  "exceptionPolicy": {
-    "requireDescription": true,
-    "requireJustification": true,
-    "requireRiskOwner": true,
-    "requireMitigationPlan": true,
-    "requireExpirationDate": true,
-    "requireApproval": true
+  "approvalPolicy": {
+    "GO": {
+      "requiredApprovals": [
+        "RELEASE_MANAGER"
+      ]
+    },
+    "CONDITIONAL GO": {
+      "requiredApprovals": [
+        "QA_LEAD",
+        "RELEASE_MANAGER",
+        "RISK_OWNER"
+      ]
+    },
+    "NO-GO": {
+      "requiredApprovals": []
+    },
+    "REVIEW REQUIRED": {
+      "requiredApprovals": [
+        "QA_LEAD",
+        "RELEASE_MANAGER"
+      ]
+    }
   },
-  "deploymentPolicy": {
-    "automaticDeployment": false,
-    "requireProtectedEnvironment": true
+  "exceptionPolicy": {
+    "requiredFields": [
+      "id",
+      "description",
+      "justification",
+      "riskOwner",
+      "riskLevel",
+      "mitigationPlan",
+      "expirationDate"
+    ]
   }
 }
