@@ -391,6 +391,22 @@ jobs:
         run: |
           node .github/scripts/analytics/test-empty-report-sections.js
 
+      - name: 🏛️ Generate Release Governance
+        id: release_governance
+        if: always()
+        run: |
+          node .github/scripts/analytics/generate-release-governance.js
+
+      - name: 🔒 Enforce Release Governance
+        if: always()
+        run: node .github/scripts/analytics/enforce-release-governance.js
+
+      - name: 🧪 Validate Release Governance Reports
+        id: release_governance_report_tests
+        if: always()
+        run: |
+          node .github/scripts/analytics/release-governance-report.test.js
+
       - name: 🏆 Generate Quality Scoring Dashboard
         id: quality_dashboard
         if: always()
@@ -935,22 +951,6 @@ jobs:
         if: always()
         run: |
           node .github/scripts/analytics/enforce-quality-gates.js   
-
-      - name: 🏛️ Generate Release Governance Report
-        id: release_governance
-        if: always()
-        run: |
-          node .github/scripts/analytics/generate-release-governance.js
-
-      - name: 🔒 Enforce Release Governance
-        if: always()
-        run: node .github/scripts/analytics/enforce-release-governance.js
-
-      - name: 🧪 Validate Release Governance Reports
-        id: release_governance_report_tests
-        if: always()
-        run: |
-          node .github/scripts/analytics/release-governance-report.test.js
           
       - name: 📦 Upload Quality Gate Reports
         if: always()
