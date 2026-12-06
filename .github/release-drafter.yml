@@ -50,6 +50,10 @@ categories:
     labels:
       - intelligence
 
+  - title: '🏛 Governance'
+    labels:
+      - governance
+
   - title: '🔒 Security'
     labels:
       - security
@@ -73,6 +77,10 @@ categories:
   - title: '🔧 Maintenance'
     labels:
       - maintenance
+
+  - title: '🎨 User Experience'
+    labels:
+      - ux
 
   - title: '📚 Documentation'
     labels:
@@ -236,6 +244,7 @@ version-resolver:
       - performance
       - quality
       - intelligence
+      - governance
 
   patch:
     labels:
@@ -245,6 +254,7 @@ version-resolver:
       - code
       - bugfix
       - maintenance
+      - ux
       - documentation
       - release-management
 
