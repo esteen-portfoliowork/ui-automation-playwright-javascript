@@ -96,15 +96,10 @@ const acceptedException =
         ? governance.exception
         : null;
 
-// const requiredApprovals =
-//     Array.isArray(governance.requiredApprovals)
-//         ? governance.requiredApprovals
-//         : [];
-
 const requiredApprovals =
-    report.requiredApprovals.length > 0
-        ? report.requiredApprovals
-        : ['None specified'];
+    Array.isArray(governance.requiredApprovals)
+        ? governance.requiredApprovals
+        : [];
 
 const missingEvidence =
     Array.isArray(governance.missingEvidence)
@@ -214,10 +209,10 @@ const governanceReasons =
         ? report.reasons
         : [];
 
-// const requiredApprovals =
-//     report.requiredApprovals.length
-//         ? report.requiredApprovals
-//         : ['None specified'];
+const approvalDisplay =
+    report.requiredApprovals.length > 0
+        ? report.requiredApprovals
+        : ['None specified'];
 
 const exceptionDetails = report.exceptionDetails;
 
@@ -246,13 +241,13 @@ const lines = [
     `| Total Modules | ${formatTableValue(report.totalModules)} |`,
     `| Conditional Eligibility | ${formatTableValue(report.conditionallyEligible ? 'Pending Required Approvals' : 'No')} |`,
     `| Quality Gate Override | ${formatTableValue('Not Allowed')} |`,
-    `| Approval Required | ${formatTableValue(report.requiredApprovals.join(', ') || 'None')} |`,
+    `| Approval Required | ${formatTableValue(approvalDisplay)} |`,
     '',
     '## 📋 Required Approvals',
     '',
     '| Section | Information |',
     '|---|---|',
-    `| Approval Roles | ${formatTableValue(requiredApprovals)} |`,
+    `| Approval Roles | ${formatTableValue(approvalDisplay)} |`,
     '',
     '## 📁 Release Evidence',
     '',
