@@ -1,40 +1,37 @@
 # Roadmap
 
-## v0.7.0
+## Delivered in v0.7.0
 
-### Advanced Reporting Intelligence
+### Quality Intelligence
 
 - Quality Scoring Dashboard
-- Test Stability Index
+- Test Stability Index (TSI)
 - Module Health Scoring
+- Tag Execution Health
 - Release Quality Score
 
-### Historical Analytics
+### Release Intelligence
 
-- Multi-Run Trend Analysis
-- Pass Rate Trending
-- Failure Pattern Detection
-- Flaky Test Trend Tracking
+- Automated Release Recommendations
+- Recommendation Reasoning
+- Recommendation Actions
+- Release Evaluation Framework
 
-### Intelligent Reporting
+### Quality Governance
 
-- Automated Risk Scoring
-- Release Recommendations
-- Failure Classification
-- Predictive Quality Indicators
+- Quality Gate Framework
+- CI/CD Quality Gate Enforcement
+- Release Governance Framework
 
-### Notification Enhancements
+### Reporting Enhancements
 
-- Microsoft Teams Notifications
-- Executive Summary Notifications
-- Stakeholder-Focused Reports
+- Dashboard Quality Visibility
+- Cross-Report Score Consistency
+- Module Health Reporting
+- Tag Health Reporting
+- Quality Scoring Assets
 
-### Reporting Experience
-
-- Visual Charts in Workflow Summary
-- Enhanced Slack Dashboards
-- Rich Release Assets
-- Consolidated Reporting Hub
+---
 
 ## Delivered in v0.6.0
 
@@ -56,3 +53,51 @@
 - Improved Report Readability
 - Clear Empty-State Messaging
 - Better Execution Summary Presentation
+
+---
+
+## Delivered in v0.5.0
+
+### Unified Reporting Platform
+
+- Shared Analytics Dataset
+- Shared Aggregation Layer
+- Workflow Summary Dashboard
+- Pull Request Dashboard
+- Slack Dashboard
+- Historical Trend Reporting
+- Application Health Reporting
+- Risk Analysis Reporting
+- Release Readiness Reporting
+
+---
+
+## v0.8.0
+
+### Multi-Run Historical Analytics
+
+- Quality Score Trends
+- Release Quality Trends
+- Module Health Trends
+- Test Stability Trends
+- Historical Dashboard Views
+
+### Predictive Quality
+
+- Failure Pattern Analysis
+- Stability Forecasting
+- Risk Prediction
+- Quality Degradation Detection
+
+### Reporting Experience
+
+- Visual Dashboard Charts
+- Enhanced Slack Dashboards
+- Executive Quality Reporting
+- Rich Trend Visualizations
+
+### Notification Enhancements
+
+- Microsoft Teams Notifications
+- Executive Summary Notifications
+- Stakeholder-Focused Reports

@@ -1,30 +1,270 @@
 # Architecture
 
-Document Version: v0.6.1
+Document Version: v0.7.0
 
 ## Overview
 
-UI Playwright - JavaScript is built using the Page Object Model (POM) design pattern and integrated with multiple applications.
+UI Playwright - JavaScript is built using the Page Object Model (POM) design pattern and integrated with multiple applications to support scalable test automation, analytics-driven reporting, quality evaluation, and release governance.
+
+The architecture has evolved through three major phases:
+
+| Version | Focus |
+|--------|--------------|
+| v0.5.0 | Unified Reporting Platform |
+| v0.6.0 | Reporting Quality & Validation |
+| v0.7.0 | Quality Intelligence & Release Governance |
 
 ## Architecture Components
 
+### Testing Platform
 - Playwright
 - Node.js
+
+### CI/CD Platform
+- GitHub
 - GitHub Actions
-- Allure Reports
+- Jenkins
+
+### Reporting Platform (v0.5.0)
+- Workflow Summary
+- Pull Request Comments
 - Slack Notifications
+- Release Assets
+- Allure Reports
 - GitHub Pages
 
-## Design Pattern
+### Reporting Quality Platform (v0.6.0)
+- Overall Test Result Summary
+- Analytics Availability Validation
+- Empty-State Handling
+- Reporting Completeness Validation
+- Missing Section Detection
+- Report Consistency Validation
 
+### Quality Intelligence Platform (v0.7.0)
+- Quality Scoring Dashboard
+- Test Stability Index (TSI)
+- Module Health Scoring
+- Tag Execution Health
+- Release Quality Score
+- Automated Release Recommendations
+- Quality Gate Framework
+
+### Governance Platform (v0.7.0)
+- Release Governance Policy
+- Approval Framework
+- Quality Gate Enforcement
+- Release Decision Support
+
+## Design Patterns
+
+### Automation
 - Page Object Model (POM)
 - Data-Driven Testing
+
+### Reporting
+- Shared Analytics Dataset
+- Shared Aggregation Layer
+- Unified Reporting Architecture
+
+### Quality Intelligence
+- Centralized Scoring Engine
+- Rule-Based Recommendation Engine
+- Configurable Policy Evaluation
 
 ## Supported Browsers
 
 - Chromium
 - Firefox
 - WebKit
+
+## Evolution of the Reporting Platform
+
+### v0.5.0 Unified Reporting Architecture
+
+Introduced a centralized reporting architecture to eliminate duplicated reporting logic and provide consistent reporting across all communication channels.
+
+Core Components
+- Analytics Dataset
+- Risk Report Dataset
+- Historical Trend Dataset
+- Shared Aggregation Layer
+- Shared Reporting Generators
+- GitHub Reporting Adapter
+- Slack Reporting Adapter
+
+Reporting Channels
+- Workflow Summary
+- Pull Request Comments
+- Slack Notifications
+- Release Assets
+
+Benefits
+- Consistent execution metrics
+- Shared reporting logic
+- Reduced maintenance effort
+- Scalable reporting architecture
+
+### v0.6.0 Reporting Quality Layer
+
+Introduced reporting-quality controls to guarantee completeness, consistency, and user-friendly outputs.
+
+Capabilities
+- Overall Test Result Summary
+- Analytics Availability Validation
+- Empty-State Messaging
+- Reporting Completeness Validation
+- Missing Section Detection
+- Report Consistency Validation
+
+Benefits
+- Improved reporting accuracy
+- Better user experience
+- Reduction of incomplete reports
+- Reliable dashboard generation
+
+### v0.7.0 Quality Intelligence Layer
+
+Introduced advanced quality evaluation and release decision support capabilities.
+
+New Capabilities
+- Quality Scoring Dashboard
+- Test Stability Index
+- Module Health Scoring
+- Tag Execution Health
+- Release Quality Score
+- Release Recommendations
+- Quality Gates
+- Release Governance
+
+Generated Assets
+`quality-scoring-dashboard.json`
+`quality-scoring-dashboard.md`
+`release-recommendations.json`
+`release-recommendations.md`
+`quality-gates.json`
+`quality-gates.md`
+
+## End-to-End Architecture
+
+GitHub Actions
+        │
+        ▼
+Playwright Execution
+        │
+        ▼
+Playwright JSON Results
+        │
+        ▼
+Analytics Dataset
+        │
+        ├── Historical Analytics
+        ├── Risk Analysis
+        ├── Application Analytics
+        ├── Module Analytics
+        └── Tag Analytics
+        │
+        ▼
+Shared Aggregation Layer
+        │
+        ▼
+Reporting Quality Layer
+        │
+        ├── Analytics Validation
+        ├── Empty-State Validation
+        ├── Completeness Validation
+        └── Consistency Validation
+        │
+        ▼
+Quality Intelligence Engine
+        │
+        ├── Test Stability Index
+        ├── Module Health Score
+        ├── Tag Health Score
+        ├── Release Quality Score
+        ├── Recommendation Engine
+        └── Quality Gates
+        │
+        ▼
+Dashboard View Model
+        │
+        ├── Workflow Summary
+        ├── Pull Request Comment
+        ├── Slack Notification
+        └── Release Assets
+        │
+        ▼
+Stakeholder Visibility
+
+## Deployment Architecture
+
+GitHub
+   │
+   ▼
+GitHub Actions
+   │
+   ▼
+Playwright Execution
+   │
+   ▼
+Allure Results
+   │
+   ▼
+Allure Report
+   │
+   ▼
+GitHub Pages
+   │
+   ▼
+Workflow Summary
+
+Pull Request Comment
+
+Slack Notification
+
+Release Assets
+
+## Reporting Components
+
+### Execution Reporting
+- Overall Test Result Summary
+- Historical Trend Reporting
+- Application Health
+- Module Reporting
+- Tag Reporting
+
+### Risk & Quality Reporting
+- Risk Analysis Reporting
+- Failed Module Analysis
+- Failed Test Analysis
+- Flaky Test Analysis
+- Module Health Dashboard
+- Tag Health Dashboard
+
+### Quality Intelligence Reporting
+- Quality Scoring Dashboard
+- Test Stability Dashboard
+- Release Quality Dashboard
+- Automated Release Recommendations
+- Quality Gate Reporting
+
+### Supporting Components
+- Analytics Availability Validation
+- Empty-State Handling
+- Report Completeness Validation
+-  Navigation Links
+- Release Asset Packaging
+
+## Test Types
+
+- Smoke
+- Regression
+- End-to-End
+- Positive
+- Negative
+- Authentication
+- Inventory
+- Filter
 
 ## Deployment Architecture
 
@@ -41,17 +281,6 @@ Allure Report
 GitHub Pages
 ↓
 Slack Notification
-
-## Test Types
-
-- Smoke
-- Regression
-- End-to-End
-- Positive
-- Negative
-- Authentication
-- Inventory
-- Filter
 
 ## Reporting Architecture
 
@@ -160,7 +389,7 @@ Displays meaningful messages when no reportable data exists.
 
 Verifies required report sections before publication.
 
-## v0.6.1 Release Asset Improvements
+## v0.6.0 Release Asset Improvements
 
 ### Report Links Asset Publication
 
@@ -178,6 +407,56 @@ Benefits:
 - Consistent release asset packaging
 - Improved report navigation availability
 - Reduced risk of missing documentation assets
+
+## v0.7.0 Quality Intelligence Platform
+
+v0.7.0 introduces a Quality Intelligence layer that transforms execution analytics into actionable quality insights and release decision support.
+
+### New Components
+
+- Quality Scoring Dashboard
+- Test Stability Index (TSI)
+- Module Health Score
+- Tag Execution Health
+- Release Quality Score
+- Automated Release Recommendations
+- Quality Gate Framework
+- Release Governance Framework
+
+### Quality Intelligence Flow
+
+Playwright Execution
+ ↓
+Analytics Dataset
+ ↓
+Risk Analysis
+ ↓
+Historical Analytics
+ ↓
+Quality Intelligence Engine
+    ├─ Test Stability Index
+    ├─ Module Health Score
+    ├─ Tag Health Score
+    ├─ Release Quality Score
+    └─ Recommendation Engine
+ ↓
+Quality Scoring Dashboard
+ ↓
+Workflow Summary
+Pull Request Comment
+Slack Notification
+Release Assets
+
+### Generated Outputs
+
+quality-scoring-dashboard.json
+quality-scoring-dashboard.md
+
+release-recommendations.json
+release-recommendations.md
+
+quality-gates.json
+quality-gates.md
 
 ## Execution Flow
 
@@ -197,6 +476,6 @@ Slack Notification
 
 | Item | Value |
 |--------|--------|
-| Release Version | v0.6.1 |
-| Release Date | 2026-11-24 |
+| Release Version | v0.7.0 |
+| Release Date | 2026-12-06 |
 | Repository | UI Playwright - JavaScript |
