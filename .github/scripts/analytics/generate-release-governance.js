@@ -91,6 +91,21 @@ const governance = evaluateReleaseGovernance(
     config
 );
 
+const acceptedException =
+    governance.status === 'CONDITIONAL GO'
+        ? governance.exception
+        : null;
+
+const requiredApprovals =
+    Array.isArray(governance.requiredApprovals)
+        ? governance.requiredApprovals
+        : [];
+
+const missingEvidence =
+    Array.isArray(governance.missingEvidence)
+        ? governance.missingEvidence
+        : [];
+
 const report = {
     schemaVersion: '1.0.0',
 
@@ -102,30 +117,49 @@ const report = {
     qualityGate:
         qualityGates?.status || 'UNAVAILABLE',
 
+    releaseQualityScore:
+        releaseReadiness?.qualityScore ??
+        releaseReadiness?.score ??
+        riskAnalysis?.releaseReadiness?.qualityScore ??
+        null,
+
+    totalModules:
+        Array.isArray(riskAnalysis?.modules)
+            ? riskAnalysis.modules.length
+            : null,
+
     governanceDecision:
-        governance.status,
+        governance.status || 'REVIEW REQUIRED',
 
     releaseEligibility:
-        governance.blocked
+        governance.status === 'NO-GO' ||
+        governance.status === 'REVIEW REQUIRED'
             ? 'Blocked'
-            : governance.conditionallyEligible
+            : governance.status === 'CONDITIONAL GO'
                 ? 'Pending Required Approvals'
-                : 'Eligible',
+                : governance.eligible === true
+                    ? 'Eligible'
+                    : 'Blocked',
 
-    requiredApprovals:
-        governance.requiredApprovals,
+    requiredApprovals,
 
-    exceptionDetails:
-        governance.exception,
+    // The submitted record is retained for reporting.
+    exceptionDetails: exception,
+
+    // Only a valid exception accepted by the evaluator
+    // is treated as an accepted conditional exception.
+    exceptionAccepted: Boolean(acceptedException),
+
+    acceptedExceptionDetails: acceptedException,
 
     evidence,
 
-    missingEvidence:
-        governance.missingEvidence,
+    missingEvidence,
 
     qualityGateOverrideAllowed: false,
 
     deploymentAuthorization: false,
+
     automaticDeployment: false
 };
 
@@ -168,17 +202,17 @@ const availableEvidence = evidenceEntries
 // const missingEvidence = evidenceEntries
 //     .filter(([, available]) => !available)
 //     .map(([name]) => name);
-const missingEvidence = report.missingEvidence || [];
+// const missingEvidence = report.missingEvidence || [];
 
 const governanceReasons =
     Array.isArray(report.reasons)
         ? report.reasons
         : [];
 
-const requiredApprovals =
-    report.requiredApprovals.length
-        ? report.requiredApprovals
-        : ['None specified'];
+// const requiredApprovals =
+//     report.requiredApprovals.length
+//         ? report.requiredApprovals
+//         : ['None specified'];
 
 const exceptionDetails = report.exceptionDetails;
 
