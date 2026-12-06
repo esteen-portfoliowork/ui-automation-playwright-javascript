@@ -923,6 +923,7 @@ function generateDashboard({
     riskAnalysis,
     releaseRecommendation,
     qualityGateEvaluation,
+    releaseGovernance,
     context = {},
     outputDir = process.cwd(),
     generatedAt
@@ -931,6 +932,7 @@ function generateDashboard({
         riskAnalysis,
         releaseRecommendation,
         qualityGateEvaluation,
+        releaseGovernance,
         context,
         generatedAt
     });
@@ -997,7 +999,9 @@ function main() {
     );
 
     const qualityGateEvaluation =
-        readJson('quality-gates.json', false);
+        readJson(
+            'quality-gates.json', 
+            false);
 
     const recommendation =
         readJson(
@@ -1006,12 +1010,20 @@ function main() {
         ) ||
         riskAnalysis.releaseRecommendation;
 
+    const releaseGovernance =
+        readJson(
+            'release-governance.json',
+            false
+        );
+
     generateDashboard({
         riskAnalysis,
 
         releaseRecommendation: recommendation,
 
         qualityGateEvaluation,
+
+        releaseGovernance,
 
         context: {
             eventName:
