@@ -406,7 +406,7 @@ jobs:
         if: always()
         run: |
           node .github/scripts/analytics/release-governance-report.test.js
-          node .github/scripts/core/generate-release-governance.test.js
+          node .github/scripts/analytics/generate-release-governance.test.js
 
       - name: 🏆 Generate Quality Scoring Dashboard
         id: quality_dashboard
