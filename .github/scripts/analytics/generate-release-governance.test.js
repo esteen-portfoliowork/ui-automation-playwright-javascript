@@ -67,6 +67,7 @@ function createWorkspace(exceptionContent) {
     return cwd;
 }
 
+// VALID CONDITIONAL GO + valid exception
 test('generator reads the exception from .github/config', () => {
     const cwd = createWorkspace(JSON.stringify(validException));
 
@@ -97,6 +98,40 @@ test('generator reads the exception from .github/config', () => {
     }
 });
 
+// 
+test('missing configured exception fails closed to REVIEW REQUIRED', () => {
+  const cwd = createWorkspace(JSON.stringify(validException));
+
+  try {
+    fs.rmSync(
+      path.join(cwd, '.github/config/release-exception.json'),
+      { force: true }
+    );
+
+    const result = spawnSync(
+      process.execPath,
+      [SCRIPT],
+      { cwd, encoding: 'utf8' }
+    );
+
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+
+    const report = JSON.parse(
+      fs.readFileSync(
+        path.join(cwd, 'release-governance.json'),
+        'utf8'
+      )
+    );
+
+    assert.equal(report.status, 'REVIEW REQUIRED');
+    assert.equal(report.exceptionAccepted, false);
+    assert.equal(report.acceptedExceptionDetails, null);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+// CONDITIONAL GO + malformed exception
 test('malformed configured exception fails closed to REVIEW REQUIRED', () => {
     const cwd = createWorkspace('{ invalid json');
 
