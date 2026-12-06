@@ -13,7 +13,10 @@ function readJson(file) {
         return JSON.parse(
             fs.readFileSync(file, 'utf8')
         );
-    } catch {
+    } catch (error) {
+        console.warn(
+            `⚠️ Unable to read optional JSON file "${file}": ${error.message}`
+        );
         return null;
     }
 }
