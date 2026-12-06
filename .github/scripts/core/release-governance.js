@@ -41,13 +41,11 @@ function getRequiredApprovals(status, config) {
 
 function validateException(exception, config, now) {
     const requiredFields =
-        config?.exceptionPolicy?.requiredFields ||
-        [
+        exceptionPolicy.requiredFields || [
             'id',
             'description',
             'justification',
             'riskOwner',
-            'riskLevel',
             'mitigationPlan',
             'expirationDate'
         ];
