@@ -67,6 +67,7 @@ function createWorkspace(exceptionContent) {
     return cwd;
 }
 
+// VALID CONDITIONAL GO + valid exception
 test('generator reads the exception from .github/config', () => {
     const cwd = createWorkspace(JSON.stringify(validException));
 
@@ -97,6 +98,40 @@ test('generator reads the exception from .github/config', () => {
     }
 });
 
+// CONDITIONAL GO + Missing Exception → REVIEW REQUIRED
+test('missing configured exception fails closed to REVIEW REQUIRED', () => {
+  const cwd = createWorkspace(JSON.stringify(validException));
+
+  try {
+    fs.rmSync(
+      path.join(cwd, '.github/config/release-exception.json'),
+      { force: true }
+    );
+
+    const result = spawnSync(
+      process.execPath,
+      [SCRIPT],
+      { cwd, encoding: 'utf8' }
+    );
+
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+
+    const report = JSON.parse(
+      fs.readFileSync(
+        path.join(cwd, 'release-governance.json'),
+        'utf8'
+      )
+    );
+
+    assert.equal(report.status, 'REVIEW REQUIRED');
+    assert.equal(report.exceptionAccepted, false);
+    assert.equal(report.acceptedExceptionDetails, null);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+// CONDITIONAL GO + malformed exception
 test('malformed configured exception fails closed to REVIEW REQUIRED', () => {
     const cwd = createWorkspace('{ invalid json');
 
@@ -123,4 +158,70 @@ test('malformed configured exception fails closed to REVIEW REQUIRED', () => {
     } finally {
         fs.rmSync(cwd, { recursive: true, force: true });
     }
+});
+
+// CONDITIONAL GO + Expired Exception → REVIEW REQUIRED
+test('expired exception fails closed to REVIEW REQUIRED', () => {
+  const cwd = createWorkspace(
+    JSON.stringify({
+      ...validException,
+      expirationDate: '2020-01-01'
+    })
+  );
+
+  try {
+    const result = spawnSync(
+      process.execPath,
+      [SCRIPT],
+      { cwd, encoding: 'utf8' }
+    );
+
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+
+    const report = JSON.parse(
+      fs.readFileSync(
+        path.join(cwd, 'release-governance.json'),
+        'utf8'
+      )
+    );
+
+    assert.equal(report.status, 'REVIEW REQUIRED');
+    assert.equal(report.exceptionAccepted, false);
+    assert.equal(report.acceptedExceptionDetails, null);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+// NO-GO + Valid Exception → NO-GO
+test('valid exception cannot override NO-GO recommendation', () => {
+  const cwd = createWorkspace(JSON.stringify(validException));
+
+  try {
+    fs.writeFileSync(
+      path.join(cwd, 'release-recommendations.json'),
+      JSON.stringify({
+        recommendation: 'NO-GO'
+      })
+    );
+
+    const result = spawnSync(
+      process.execPath,
+      [SCRIPT],
+      { cwd, encoding: 'utf8' }
+    );
+
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+
+    const report = JSON.parse(
+      fs.readFileSync(
+        path.join(cwd, 'release-governance.json'),
+        'utf8'
+      )
+    );
+
+    assert.equal(report.status, 'NO-GO');
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
 });
