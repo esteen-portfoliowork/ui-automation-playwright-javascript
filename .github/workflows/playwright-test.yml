@@ -401,11 +401,12 @@ jobs:
         if: always()
         run: node .github/scripts/analytics/enforce-release-governance.js
 
-      - name: 🧪 Validate Release Governance Reports
+      - name: 🧪 Run Release Governance Unit Tests
         id: release_governance_report_tests
         if: always()
         run: |
           node .github/scripts/analytics/release-governance-report.test.js
+          node .github/scripts/core/generate-release-governance.test.js
 
       - name: 🏆 Generate Quality Scoring Dashboard
         id: quality_dashboard
