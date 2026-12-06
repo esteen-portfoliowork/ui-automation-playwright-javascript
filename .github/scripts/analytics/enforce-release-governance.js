@@ -1,11 +1,20 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const {
+    evaluateGovernanceEnforcement
+} = require('../core/release-governance-enforcement');
+
 const ROOT_DIR = path.resolve(__dirname, '../../..');
 
 const REPORT_PATH = path.join(
     ROOT_DIR,
     'release-governance.json'
+);
+
+const CONFIG_PATH = path.join(
+    ROOT_DIR,
+    '.github/config/release-governance.json'
 );
 
 function main() {
