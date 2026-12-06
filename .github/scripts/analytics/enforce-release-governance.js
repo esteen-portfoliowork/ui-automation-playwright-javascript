@@ -32,68 +32,53 @@ function readJson(filePath, description) {
 }
 
 function main() {
-    if (!fs.existsSync(REPORT_PATH)) {
-        console.error(
-            '❌ Release Governance report is missing.'
-        );
-        process.exitCode = 1;
-        return;
-    }
-
     let report;
+    let config;
 
     try {
-        report = JSON.parse(
-            fs.readFileSync(REPORT_PATH, 'utf8')
-        );
+        report = readJson(REPORT_PATH, 'Release Governance report');
+        config = readJson(CONFIG_PATH, 'Release Governance configuration');
     } catch (error) {
-        console.error(
-            `❌ Unable to read Release Governance report: ${error.message}`
-        );
+        console.error(`❌ ${error.message}`);
         process.exitCode = 1;
         return;
     }
 
-    const validDecisions = [
-        'GO',
-        'CONDITIONAL GO',
-        'NO-GO',
-        'REVIEW REQUIRED'
-    ];
-
-    if (!validDecisions.includes(report.status)) {
-        console.error(
-            '❌ Release Governance decision is missing or invalid.'
-        );
-        process.exitCode = 1;
-        return;
-    }
+    const result = evaluateGovernanceEnforcement(
+        report,
+        config,
+        new Date().toISOString()
+    );
 
     console.log('\n🏛️ Release Governance Enforcement');
     console.log('--------------------------------');
-    console.log(`Decision: ${report.status}`);
+    console.log(`Decision: ${report.status || 'UNKNOWN'}`);
     console.log(`Eligible: ${report.eligible}`);
     console.log(
-        `Required Approvals: ${(report.requiredApprovals || []).join(', ') || 'None'}`
+        `Required Approvals: ${
+            Array.isArray(report.requiredApprovals)
+                ? report.requiredApprovals.join(', ') || 'None'
+                : 'Invalid'
+        }`
     );
-    console.log('Deployment Authorization: false');
-    console.log('--------------------------------');
 
-    if (
-        report.deploymentAuthorization !== false ||
-        report.automaticDeployment !== false
-    ) {
-        console.error(
-            '❌ Governance report contains an invalid deployment authorization state.'
-        );
+    if (!result.valid) {
+        console.error('❌ Governance report validation failed.');
+
+        for (const error of result.errors) {
+            console.error(`- ${error}`);
+        }
+
         process.exitCode = 1;
         return;
     }
 
-    if (
-        report.status === 'NO-GO' ||
-        report.status === 'REVIEW REQUIRED'
-    ) {
+    console.log('Governance report consistency: VALID');
+    console.log('Deployment Authorization: false');
+    console.log('Automatic Deployment: false');
+    console.log('--------------------------------');
+
+    if (result.blocked) {
         console.error(
             `❌ Release blocked by governance decision: ${report.status}`
         );
@@ -103,7 +88,7 @@ function main() {
 
     if (report.status === 'CONDITIONAL GO') {
         console.log(
-            '⚠️ Conditional release: required approvals must be completed through the protected deployment environment.'
+            '⚠️ Conditional release: required approvals must still be completed through the protected deployment environment.'
         );
     } else {
         console.log(
