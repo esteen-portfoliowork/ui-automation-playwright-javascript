@@ -62,6 +62,8 @@ const releaseReadiness = readJson(
 //     'release-exception.json'
 // );
 
+// Release-specific exception records are stored with the governance
+// configuration. Do not read a similarly named repository-root file.
 const EXCEPTION_PATH =
     '.github/config/release-exception.json';
 
