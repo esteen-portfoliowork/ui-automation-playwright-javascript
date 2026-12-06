@@ -289,13 +289,85 @@ function renderSection(section) {
         .trim();
 }
 
- // ---------- Build Slack Blocks ----------
+// ---------- Build Slack Blocks ----------
 
 const blocks = [];
 
 const MAX_SLACK_BLOCKS = 50;
 const TARGET_SLACK_BLOCKS = 45;
 const MAX_SECTION_TEXT = 2800;
+
+// Combine multiple report sections into fewer Slack blocks.
+let currentBlockText = '';
+
+function flushCurrentBlock() {
+    if (!currentBlockText.trim()) {
+        return;
+    }
+
+    blocks.push({
+        type: 'section',
+        text: {
+            type: 'mrkdwn',
+            text: currentBlockText.trim()
+        }
+    });
+
+    currentBlockText = '';
+}
+
+function addToSlackBlocks(text) {
+    if (!text || !text.trim()) {
+        return;
+    }
+
+    const normalizedText = text.trim();
+
+    // Add content to the current block if it fits.
+    const combinedText = currentBlockText
+        ? `${currentBlockText}\n\n${normalizedText}`
+        : normalizedText;
+
+    if (combinedText.length <= MAX_SECTION_TEXT) {
+        currentBlockText = combinedText;
+        return;
+    }
+
+    // Current block is full. Save it before adding more content.
+    flushCurrentBlock();
+
+    // Split exceptionally long content into smaller chunks.
+    let remaining = normalizedText;
+
+    while (remaining.length > MAX_SECTION_TEXT) {
+        let splitAt = remaining.lastIndexOf(
+            '\n',
+            MAX_SECTION_TEXT
+        );
+
+        if (splitAt < 1000) {
+            splitAt = MAX_SECTION_TEXT;
+        }
+
+        const chunk = remaining.slice(0, splitAt).trim();
+
+        if (chunk) {
+            blocks.push({
+                type: 'section',
+                text: {
+                    type: 'mrkdwn',
+                    text: chunk
+                }
+            });
+        }
+
+        remaining = remaining.slice(splitAt).trim();
+    }
+
+    // Keep the final remaining content available for combining
+    // with the next report section.
+    currentBlockText = remaining;
+}
 
 for (const item of sections) {
 
@@ -320,51 +392,15 @@ for (const item of sections) {
         continue;
     }
 
-    // Split content to respect Slack section text limits.
-    const chunks = [];
+    // Include the section title and content together.
+    const sectionText =
+        `*${convertInlineMarkdown(title)}*\n${content}`;
 
-    let remaining = content;
-
-    while (remaining.length > MAX_SECTION_TEXT) {
-
-        let splitAt = remaining.lastIndexOf(
-            '\n',
-            MAX_SECTION_TEXT
-        );
-
-        if (splitAt < 1000) {
-            splitAt = MAX_SECTION_TEXT;
-        }
-
-        chunks.push(
-            remaining.slice(0, splitAt)
-        );
-
-        remaining = remaining
-            .slice(splitAt)
-            .trim();
-    }
-
-    if (remaining) {
-        chunks.push(remaining);
-    }
-
-    // Combine title and content into one Slack section block.
-    chunks.forEach((chunk, index) => {
-
-        const blockText = index === 0
-            ? `*${convertInlineMarkdown(title)}*\n${chunk}`
-            : chunk;
-
-        blocks.push({
-            type: 'section',
-            text: {
-                type: 'mrkdwn',
-                text: blockText
-            }
-        });
-    });
+    addToSlackBlocks(sectionText);
 }
+
+// Add the final block.
+flushCurrentBlock();
 
 // ---------- Validate Slack Block Limits ----------
 

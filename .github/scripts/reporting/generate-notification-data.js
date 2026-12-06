@@ -329,7 +329,8 @@ const notificationData = {
 
     // Notification Configuration
     notification: {
-        slackChannel: process.env.SLACK_CHANNEL || ''
+        slackChannel: 
+            process.env.SLACK_CHANNEL || null
     }
 };
 // ---------- ----------
