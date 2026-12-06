@@ -830,6 +830,63 @@ function renderMarkdown(dashboard) {
             )
             : ['- No recommended actions available.']),
         '',
+    );
+
+    const governance = dashboard.releaseGovernance;
+
+    lines.push(
+        '',
+        '## 🏛️ Release Governance',
+        '',
+        '| Governance Indicator | Result |',
+        '|---|---|',
+        `| Governance Decision | ${escapeMarkdown(governance.status)} |`,
+        `| Release Recommendation | ${escapeMarkdown(governance.recommendation)} |`,
+        `| Quality Gate Status | ${escapeMarkdown(governance.qualityGate)} |`,
+        `| Release Eligibility | ${escapeMarkdown(governance.eligibility)} |`,
+        `| Required Approvals | ${escapeMarkdown(governance.requiredApprovals.length ? governance.requiredApprovals.join(', ') : 'None specified')} |`,
+        `| Missing Evidence | ${formatCount(governance.missingEvidence.length)} |`,
+        `| Exception Accepted | ${governance.exceptionAccepted ? 'Yes' : 'No'} |`,
+        '| Quality Gate Override | **Not Allowed** |',
+        '| Deployment Authorization | **No** |',
+        '| Automatic Deployment | **No** |',
+        ''
+    );
+
+    lines.push(
+        '### Governance Reasons',
+        '',
+
+        ...(governance.reasons.length
+            ? governance.reasons.map(
+                reason => `- ${escapeMarkdown(reason)}`
+            )
+            : ['- No governance reasons recorded.']),
+
+        ''
+    );
+
+    if (governance.missingEvidence.length > 0) {
+        lines.push(
+            '### Missing Release Evidence',
+            '',
+
+            ...governance.missingEvidence.map(
+                item => `- ${escapeMarkdown(item)}`
+            ),
+
+            ''
+        );
+    }
+
+    if (!governance.available) {
+        lines.push(
+            '> Release Governance report is unavailable. No governance decision has been confirmed.',
+            ''
+        );
+    }
+
+    lines.push(
         '## ⚠️ Quality Risks Requiring Attention',
         ''
     );
