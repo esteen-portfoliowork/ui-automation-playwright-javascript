@@ -17,6 +17,20 @@ const CONFIG_PATH = path.join(
     '.github/config/release-governance.json'
 );
 
+function readJson(filePath, description) {
+    if (!fs.existsSync(filePath)) {
+        throw new Error(`${description} is missing: ${filePath}`);
+    }
+
+    try {
+        return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    } catch (error) {
+        throw new Error(
+            `${description} contains invalid JSON: ${error.message}`
+        );
+    }
+}
+
 function main() {
     if (!fs.existsSync(REPORT_PATH)) {
         console.error(
