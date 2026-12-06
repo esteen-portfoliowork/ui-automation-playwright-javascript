@@ -8,6 +8,7 @@
 
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Version-v0.7.0-brightgreen">
   <img src="https://img.shields.io/badge/Playwright_Framework-green">
   <img src="https://img.shields.io/badge/JavaScript-ES6-yellow">
   <img src="https://img.shields.io/badge/CI/CD-GitHub_Actions-blue">
@@ -106,8 +107,9 @@ npx playwright test --grep @filter
 - Release Quality Score
 - Release Quality Score Breakdown
 - Automated Release Recommendations
-- Quality Gate Evaluation
+- Quality Gate Framework
 - Release Governance Support
+- Automated Release Governance
 
 ### 📢 Notifications
 
@@ -454,8 +456,8 @@ The framework supports tag-based execution.
 | quality-scoring-dashboard.json | Dashboard source data |
 | release-recommendations.md | Release recommendation report |
 | release-recommendations.json | Recommendation source data |
-| quality-gates.md | Quality gate evaluation report |
-| quality-gates.json | Quality gate evaluation data |
+| quality-gates.md | Quality Gate Framework report |
+| quality-gates.json | Quality Gate Framework data |
 
 ## Generated Artifacts
 
@@ -464,6 +466,8 @@ The framework supports tag-based execution.
 analytics.json
 historical-trends.json
 risk-analysis.json
+notification-data.json
+application-health.json
 
 ### Quality Intelligence
 
@@ -592,6 +596,9 @@ Slack notifications include:
 - Historical execution trends
 - Release readiness assessment
 - Report links
+- Quality scoring dashboard
+- Release recommendations
+- Quality gate status
 
 ## Execution Reporting
 
@@ -615,7 +622,7 @@ The framework provides visibility through:
 
 ## Future Enhancements
 
-- Implement Jenkins every PR merge
+- Automated Jenkins Validation Workflows
 - Auto-merge PR
 - Multi-Run Historical Analytics
 - Quality Trend Dashboards
