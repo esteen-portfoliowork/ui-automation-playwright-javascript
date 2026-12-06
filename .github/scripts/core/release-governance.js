@@ -39,16 +39,21 @@ function getRequiredApprovals(status, config) {
     return REQUIRED_APPROVALS[status] || [];
 }
 
-function validateException(exception, config, now) {
+function validateException(exception, config = {}, now = new Date().toISOString()) {
+    const exceptionPolicy = config.exceptionPolicy || {};
+
     const requiredFields =
-        exceptionPolicy.requiredFields || [
-            'id',
-            'description',
-            'justification',
-            'riskOwner',
-            'mitigationPlan',
-            'expirationDate'
-        ];
+        Array.isArray(exceptionPolicy.requiredFields)
+            ? exceptionPolicy.requiredFields
+            : [
+                'id',
+                'description',
+                'justification',
+                'riskOwner',
+                'riskLevel',
+                'mitigationPlan',
+                'expirationDate'
+            ];
 
     if (
         !exception ||
@@ -75,7 +80,9 @@ function validateException(exception, config, now) {
         }
     }
 
+    // Validate the date format.
     if (
+        typeof exception.expirationDate !== 'string' ||
         !/^\d{4}-\d{2}-\d{2}$/.test(
             exception.expirationDate
         )
@@ -86,13 +93,36 @@ function validateException(exception, config, now) {
         };
     }
 
+    // Validate that the date is a real calendar date.
+    const [year, month, day] =
+        exception.expirationDate.split('-').map(Number);
+
+    const calendarDate = new Date(
+        Date.UTC(year, month - 1, day)
+    );
+
+    const validCalendarDate =
+        calendarDate.getUTCFullYear() === year &&
+        calendarDate.getUTCMonth() === month - 1 &&
+        calendarDate.getUTCDate() === day;
+
+    if (!validCalendarDate) {
+        return {
+            valid: false,
+            reason: 'Exception expiration date is invalid.'
+        };
+    }
+
     const expiration = new Date(
         `${exception.expirationDate}T23:59:59.999Z`
     );
 
+    const currentTime = new Date(now);
+
     if (
+        !Number.isFinite(currentTime.getTime()) ||
         !Number.isFinite(expiration.getTime()) ||
-        expiration < new Date(now)
+        expiration < currentTime
     ) {
         return {
             valid: false,
