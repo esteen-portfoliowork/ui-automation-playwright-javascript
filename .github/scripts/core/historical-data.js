@@ -1,0 +1,144 @@
+const fs = require('node:fs');
+
+function validateHistoricalRun(run, index) {
+    if (
+        !run ||
+        typeof run !== 'object' ||
+        Array.isArray(run)
+    ) {
+        return `Historical run ${index + 1} must be an object.`;
+    }
+
+    const requiredCounts = [
+        'total',
+        'passed',
+        'failed',
+        'flaky'
+    ];
+
+    for (const field of requiredCounts) {
+        if (
+            typeof run[field] !== 'number' ||
+            !Number.isFinite(run[field]) ||
+            !Number.isInteger(run[field]) ||
+            run[field] < 0
+        ) {
+            return `Historical run ${index + 1} has an invalid "${field}" value.`;
+        }
+    }
+
+    if (run.total === 0) {
+        return `Historical run ${index + 1} has no tests.`;
+    }
+
+    const executed =
+        run.passed + run.failed + run.flaky;
+
+    if (executed > run.total) {
+        return `Historical run ${index + 1} has executed counts greater than its total.`;
+    }
+
+    if (run.skipped !== undefined) {
+        if (
+            typeof run.skipped !== 'number' ||
+            !Number.isFinite(run.skipped) ||
+            !Number.isInteger(run.skipped) ||
+            run.skipped < 0 ||
+            executed + run.skipped > run.total
+        ) {
+            return `Historical run ${index + 1} has an invalid "skipped" value.`;
+        }
+    }
+
+    if (
+        run.durationSeconds !== undefined &&
+        (
+            typeof run.durationSeconds !== 'number' ||
+            !Number.isFinite(run.durationSeconds) ||
+            run.durationSeconds < 0
+        )
+    ) {
+        return `Historical run ${index + 1} has an invalid "durationSeconds" value.`;
+    }
+
+    if (
+        run.successful !== undefined &&
+        typeof run.successful !== 'boolean'
+    ) {
+        return `Historical run ${index + 1} has an invalid "successful" value.`;
+    }
+
+    return null;
+}
+
+function readHistoricalData(filePath) {
+    if (!fs.existsSync(filePath)) {
+        return {
+            valid: true,
+            exists: false,
+            runs: [],
+            reason: null
+        };
+    }
+
+    let history;
+
+    try {
+        history = JSON.parse(
+            fs.readFileSync(filePath, 'utf8')
+        );
+    } catch (error) {
+        return {
+            valid: false,
+            exists: true,
+            runs: [],
+            reason: `Historical JSON could not be parsed: ${error.message}`
+        };
+    }
+
+    if (
+        !history ||
+        typeof history !== 'object' ||
+        Array.isArray(history) ||
+        !Array.isArray(history.runs)
+    ) {
+        return {
+            valid: false,
+            exists: true,
+            runs: [],
+            reason: 'Historical data must contain a "runs" array.'
+        };
+    }
+
+    for (
+        let index = 0;
+        index < history.runs.length;
+        index++
+    ) {
+        const validationError = validateHistoricalRun(
+            history.runs[index],
+            index
+        );
+
+        if (validationError) {
+            return {
+                valid: false,
+                exists: true,
+                runs: [],
+                reason: validationError
+            };
+        }
+    }
+
+    return {
+        valid: true,
+        exists: true,
+        runs: history.runs,
+        reason: null
+    };
+}
+
+module.exports = {
+    readHistoricalData,
+    validateHistoricalRun
+};
