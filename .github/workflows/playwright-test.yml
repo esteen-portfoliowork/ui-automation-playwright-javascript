@@ -453,6 +453,12 @@ jobs:
         run: |
           node .github/scripts/analytics/quality-scoring-dashboard.test.js
 
+      
+      - name: 🧪 Validate Quality Scoring Dashboard Governance
+        if: always()
+        run: |
+          node --test .github/scripts/analytics/quality-scoring-dashboard-governance.test.js
+
       - name: 📋 Generate Breakdown Reports
         id: breakdown
         if: always()
