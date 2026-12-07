@@ -1,6 +1,6 @@
 # Dependency Versions
 
-Document Version: v0.6.1
+Document Version: v0.7.1
 
 ## Dependencies
 
@@ -21,18 +21,56 @@ Document Version: v0.6.1
 | WebKit | 27.2 | `npx playwright install --dry-run` |
 | Firefox | 157.0 | `npx playwright install --dry-run` |
 
+## v0.7.1 Dependency Review
+
+### Dependency Changes
+
+No dependency upgrades are documented as part of the v0.7.1 release.
+
+The existing dependency baseline is retained while the release focuses on bug fixes, regression coverage, and CI/CD validation.
+
+### Dependency Management
+
+The framework continues to use:
+
+- Node.js for JavaScript execution
+- npm for package management
+- Playwright for browser automation
+- GitHub Actions for automated CI/CD validation
+- Allure for test execution reporting
+- Slack integration for execution notifications
+
+### Release Validation Focus
+
+The v0.7.1 dependency review focuses on maintaining compatibility with the existing automation and reporting environment.
+
+Validation areas include:
+
+- JavaScript syntax validation
+- Automated unit-test execution
+- Integration-test execution
+- GitHub Actions workflow validation
+- Existing Playwright and reporting compatibility
+
 ## Release Metadata
 
 | Item | Value |
 |--------|--------|
-| Release Version | v0.6.1 |
-| Release Date | 2026-11-24 |
+| Release Version | v0.7.1 |
+| Release Date | 2026-12-08 |
+| Release Focus | Dependency Baseline Maintenance |
+| Dependency Upgrades | None documented |
+| Previous Release | v0.7.0 |
 | Repository | UI Playwright - JavaScript |
+
+### Verification Status
+
+Dependency versions are carried forward from the existing v0.6.1 documentation. Actual installed versions should be confirmed against the release environment before publishing the release.
 
 ## Verification Information
 
 | Item | Value |
 |--------|--------|
 | Verified By | GitHub Release Process |
-| Verification Date | 2026-11-24 |
-| Release Version | v0.6.1 |
+| Verification Date | 2026-12-08 |
+| Release Version | v0.7.1 |
