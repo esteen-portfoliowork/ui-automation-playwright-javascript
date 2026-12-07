@@ -175,7 +175,7 @@ test('pull request event generates pr-slack.json', () => {
     }
 });
 
-test('missing notification-data.json exits without generating payload', () => {
+test('missing notification-data.json causes generation failure', () => {
 
     const cwd = fs.mkdtempSync(
         path.join(os.tmpdir(), 'slack-missing-data-')
@@ -192,7 +192,7 @@ test('missing notification-data.json exits without generating payload', () => {
             }
         );
 
-        assert.equal(result.status, 0);
+        assert.equal(result.status, 1);
 
         assert.equal(
         fs.existsSync(path.join(cwd, 'manual-slack.json')),
@@ -215,7 +215,7 @@ test('missing notification-data.json exits without generating payload', () => {
 
 });
 
-test('malformed notification-data.json exits without generating payload', () => {
+test('malformed notification-data.json causes generation failure', () => {
 
     const cwd = fs.mkdtempSync(
         path.join(os.tmpdir(), 'slack-invalid-data-')
@@ -237,7 +237,7 @@ test('malformed notification-data.json exits without generating payload', () => 
             }
         );
 
-        assert.equal(result.status, 0);
+        assert.equal(result.status, 1);
 
         assert.equal(
         fs.existsSync(path.join(cwd, 'manual-slack.json')),
