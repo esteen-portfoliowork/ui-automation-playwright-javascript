@@ -130,3 +130,37 @@ test('valid history is used as baseline and current run is appended', () => {
         fs.rmSync(cwd, { recursive: true, force: true });
     }
 });
+
+test('missing history file initializes a new baseline', () => {
+
+    const cwd = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'historical-trend-empty-')
+    );
+
+    fs.mkdirSync(
+        path.join(cwd, 'history'),
+        { recursive: true }
+    );
+
+    try {
+
+        const result = runGenerator(cwd);
+
+        assert.equal(result.status, 0);
+
+        const trend = JSON.parse(
+            fs.readFileSync(
+            path.join(cwd, 'historical-trend.json'),
+            'utf8'
+            )
+        );
+
+        assert.equal(trend.baseline, null);
+
+        } finally {
+        fs.rmSync(cwd, {
+            recursive: true,
+            force: true
+        });
+    }
+});

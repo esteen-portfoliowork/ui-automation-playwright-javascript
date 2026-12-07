@@ -83,3 +83,19 @@ test('risk report completes with malformed history and marks TSI unavailable', (
         fs.rmSync(cwd, { recursive: true, force: true });
     }
 });
+
+test('risk report calculates TSI when valid history exists', () => {
+
+ // valid historical dataset
+
+ assert.equal(
+   risk.testStabilityIndex.available,
+   true
+ );
+
+ assert.notEqual(
+   risk.testStabilityIndex.score,
+   null
+ );
+
+});

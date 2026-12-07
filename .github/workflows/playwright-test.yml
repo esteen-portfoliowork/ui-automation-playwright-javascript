@@ -361,9 +361,17 @@ jobs:
         if: always()
         run: node .github/scripts/analytics/generate-historical-trend.js
 
+      - name: 🧪 Validate Historical Trend Generator
+        if: always()
+        run: node .github/scripts/analytics/generate-historical-trend.test.js
+
       - name: 🚩 Generate Risk Analysis
         if: always()
         run: node .github/scripts/analytics/generate-risk-report.js
+
+      - name: 🧪 Validate Risk Analysis Generator
+        if: always()
+        run: node .github/scripts/analytics/generate-risk-report.test.js
 
       - name: 🚦 Evaluate Configurable Quality Gates
         id: quality_gates
