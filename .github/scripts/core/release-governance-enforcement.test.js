@@ -320,3 +320,159 @@ test('Null, array, and primitive governance reports are rejected safely', () => 
         assert.ok(result.errors.length > 0);
     }
 });
+
+
+test('valid GO report passes governance enforcement', () => {
+    const report = createReport('GO');
+
+    const result = evaluateGovernanceEnforcement(
+        report,
+        config,
+        NOW
+    );
+
+    assert.equal(result.valid, true);
+    assert.equal(result.blocked, false);
+    assert.equal(result.deploymentAuthorization, false);
+    assert.equal(result.automaticDeployment, false);
+});
+
+test('valid CONDITIONAL GO passes enforcement but remains pending approvals', () => {
+    const report = createReport('CONDITIONAL GO');
+
+    const result = evaluateGovernanceEnforcement(
+        report,
+        config,
+        NOW
+    );
+
+    assert.equal(result.valid, true);
+    assert.equal(result.blocked, false);
+
+    assert.deepEqual(
+        report.requiredApprovals,
+        ['QA_LEAD', 'RELEASE_MANAGER', 'RISK_OWNER']
+    );
+
+    assert.equal(result.deploymentAuthorization, false);
+    assert.equal(result.automaticDeployment, false);
+});
+
+test('NO-GO report is blocked by governance enforcement', () => {
+    const result = evaluateGovernanceEnforcement(
+        createReport('NO-GO'),
+        config,
+        NOW
+    );
+
+    assert.equal(result.valid, true);
+    assert.equal(result.blocked, true);
+});
+
+test('REVIEW REQUIRED report is blocked by governance enforcement', () => {
+    const result = evaluateGovernanceEnforcement(
+        createReport('REVIEW REQUIRED', {
+            qualityGate: 'UNAVAILABLE'
+        }),
+        config,
+        NOW
+    );
+
+    assert.equal(result.valid, true);
+    assert.equal(result.blocked, true);
+});
+
+test('invalid governance status is rejected', () => {
+    const result = validateGovernanceReport(
+        createReport('INVALID'),
+        config,
+        NOW
+    );
+
+    assert.equal(result.valid, false);
+});
+
+test('GO with failed Quality Gate is rejected', () => {
+    const result = validateGovernanceReport(
+        createReport('GO', {
+            qualityGate: 'FAILED'
+        }),
+        config,
+        NOW
+    );
+
+    assert.equal(result.valid, false);
+});
+
+test('CONDITIONAL GO with missing required evidence is rejected', () => {
+    const result = validateGovernanceReport(
+        createReport('CONDITIONAL GO', {
+            evidence: {
+                ...evidence,
+                analytics: false
+            },
+            missingEvidence: ['analytics']
+        }),
+        config,
+        NOW
+    );
+
+    assert.equal(result.valid, false);
+});
+
+test('inconsistent eligibility and blocked flags are rejected', () => {
+    const result = validateGovernanceReport(
+        createReport('GO', {
+            eligible: true,
+            blocked: true
+        }),
+        config,
+        NOW
+    );
+
+    assert.equal(result.valid, false);
+});
+
+test('deployment authorization true is rejected', () => {
+    const result = validateGovernanceReport(
+        createReport('GO', {
+            deploymentAuthorization: true
+        }),
+        config,
+        NOW
+    );
+
+    assert.equal(result.valid, false);
+});
+
+test('automatic deployment true is rejected', () => {
+    const result = validateGovernanceReport(
+        createReport('GO', {
+            automaticDeployment: true
+        }),
+        config,
+        NOW
+    );
+
+    assert.equal(result.valid, false);
+});
+
+test('invalid governance report array is rejected', () => {
+    const result = validateGovernanceReport(
+        [],
+        config,
+        NOW
+    );
+
+    assert.equal(result.valid, false);
+});
+
+test('invalid governance report primitive is rejected', () => {
+    const result = validateGovernanceReport(
+        'INVALID',
+        config,
+        NOW
+    );
+
+    assert.equal(result.valid, false);
+});
