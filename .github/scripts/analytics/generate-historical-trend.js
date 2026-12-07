@@ -11,17 +11,26 @@ const {
     writeMarkdown
 } = require('../reporting/report-utils');
 
+const {
+    readHistoricalData
+} = require('../core/historical-data');
+
 // ---------- read historical execution data ----------
 const historyPath = 'history/previous-summary.json';
 
-const history = JSON.parse(
-    fs.existsSync(historyPath)
-        ? fs.readFileSync(historyPath, 'utf8')
-        : '{"runs":[]}'
-);
+const historyData = readHistoricalData(historyPath);
 
-const runs = Array.isArray(history.runs) 
-    ? history.runs 
+if (!historyData.valid) {
+    console.warn(
+        `⚠️ Historical trend data is unavailable: ${historyData.reason}`
+    );
+    console.warn(
+        'The existing history file will be preserved and will not be overwritten.'
+    );
+}
+
+const runs = historyData.valid
+    ? historyData.runs
     : [];
 // ---------- ----------
 
@@ -189,6 +198,12 @@ const metrics = [
 const historicalTrend = {
     generatedAt: new Date().toISOString(),
 
+    history: {
+        available: historyData.valid,
+        status: historyData.valid ? 'AVAILABLE' : 'UNAVAILABLE',
+        reason: historyData.reason
+    },
+
     baseline: previous
         ? {
             runNumber: previous.runNumber || null,
@@ -238,9 +253,11 @@ const markdownRows = metrics.map(metric => {
 });
 
 // check for previous run
-const heading = previous
-    ? `Compared with successful main run #${previous.runNumber || 'N/A'}`
-    : 'No previous successful main run is available yet.';
+const heading = !historyData.valid
+    ? `Historical data is unavailable: ${historyData.reason}`
+    : previous
+        ? `Compared with successful main run #${previous.runNumber || 'N/A'}`
+        : 'No previous successful main run is available yet.';
 
 // markdown for the change
 const markdown = [
@@ -286,7 +303,7 @@ const currentRun = {
 
 // Save every valid execution for stability analysis.
 // Keep the successful flag for existing historical comparisons.
-if (currentRun.total > 0) {
+if (currentRun.total > 0 && historyData.valid) {
     const updatedRuns = [
         ...runs,
         currentRun
@@ -306,6 +323,10 @@ if (currentRun.total > 0) {
 
     console.log(
         `Historical execution #${currentRun.runNumber} saved.`
+    );
+} else if (!historyData.valid) {
+    console.warn(
+        'Historical execution not saved because existing history is invalid.'
     );
 } else {
     console.log(
