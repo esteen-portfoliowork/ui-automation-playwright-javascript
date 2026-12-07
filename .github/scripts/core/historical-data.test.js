@@ -148,10 +148,30 @@ test('invalid successful flag is rejected', () => {
 
 test('multiple valid runs are accepted', () => {
     withTempFile({
-        runs: [ validRun, { ...validRun, total: 20, passed: 20 }]
+        runs: [
+            validRun,
+            {
+                total: 20,
+                passed: 19,
+                failed: 0,
+                flaky: 1,
+                skipped: 0,
+                durationSeconds: 20,
+                successful: false
+            }
+        ]
     }, file => {
         const result = readHistoricalData(file);
         assert.equal(result.valid, true);
         assert.equal(result.runs.length, 2);
+    });
+});
+
+test('successful run with failures is rejected', () => {
+    withTempFile({
+        runs: [{ ...validRun, successful: true, failed: 1 }]
+    }, file => {
+        const result = readHistoricalData(file);
+        assert.equal(result.valid, false);
     });
 });
