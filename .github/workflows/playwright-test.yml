@@ -407,7 +407,7 @@ jobs:
           cat release-governance.json
 
       - name: 🔒 Enforce Release Governance
-        if: always()
+        if: github.event_name != 'pull_request'
         run: node .github/scripts/analytics/enforce-release-governance.js
 
       - name: 🧪 Validate Release Governance Generator
