@@ -117,3 +117,41 @@ test('invalid optional duration is rejected', () => {
         assert.match(result.reason, /durationSeconds/i);
     });
 });
+
+test('negative counts are rejected', () => {
+    withTempFile({
+        runs: [{ ...validRun, failed: -1 }]
+    }, file => {
+        const result = readHistoricalData(file);
+        assert.equal(result.valid, false);
+        assert.match(result.reason, /failed/i);
+    });
+});
+
+test('missing required run properties are rejected', () => {
+    withTempFile({
+        runs: [{ total: 10, passed: 10 }]
+    }, file => {
+        const result = readHistoricalData(file);
+        assert.equal(result.valid, false);
+    });
+});
+
+test('invalid successful flag is rejected', () => {
+    withTempFile({
+        runs: [{ ...validRun, successful: 'yes' }]
+    }, file => {
+        const result = readHistoricalData(file);
+        assert.equal(result.valid, false);
+    });
+});
+
+test('multiple valid runs are accepted', () => {
+    withTempFile({
+        runs: [ validRun, { ...validRun, total: 20, passed: 20 }]
+    }, file => {
+        const result = readHistoricalData(file);
+        assert.equal(result.valid, true);
+        assert.equal(result.runs.length, 2);
+    });
+});
