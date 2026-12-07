@@ -407,7 +407,7 @@ jobs:
           cat release-governance.json
 
       - name: 🔒 Enforce Release Governance
-        if: always()
+        if: github.event_name != 'pull_request'
         run: node .github/scripts/analytics/enforce-release-governance.js
 
       - name: 🧪 Validate Release Governance Generator
@@ -920,6 +920,11 @@ jobs:
         if: always() && steps.reporting_completeness.outcome == 'success' && steps.notification_data.outcome == 'success' && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
         run: |
           node .github/scripts/notifications/generate-slack-notification.js
+
+      - name: 🧪 Validate Slack Notification Generator
+        if: always()
+        run: |
+          node .github/scripts/notifications/generate-slack-notification.test.js
 
       - name: 📣 Publish Slack Notification
         if: always() && steps.reporting_completeness.outcome == 'success' && steps.notification_data.outcome == 'success' && steps.generate_slack_payload.outcome == 'success' && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')

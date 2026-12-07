@@ -3,6 +3,26 @@ const fs = require('fs');
 const REPORT_FILE = 'execution-summary.md';
 const DATA_FILE = 'notification-data.json';
 
+// Resolve the GitHub event before reading notification inputs.
+// Unsupported events (including push) must exit without requiring
+// notification-data.json, a report, or a Slack channel.
+const environmentEventName = process.env.GITHUB_EVENT_NAME;
+
+const supportedEvents = [
+    'pull_request',
+    'workflow_dispatch'
+];
+
+if (
+    environmentEventName &&
+    !supportedEvents.includes(environmentEventName)
+) {
+    console.log(
+        `${environmentEventName} validation does not require a Slack payload.`
+    );
+    process.exit(0);
+}
+
 const data = JSON.parse(
     fs.readFileSync(DATA_FILE, 'utf8')
 );
@@ -11,9 +31,16 @@ const context = data.context || {};
 const metrics = data.metrics || {};
 
 const eventName =
+    environmentEventName ||
     data.context?.eventName ||
-    data.eventName ||
-    process.env.GITHUB_EVENT_NAME;
+    data.eventName;
+
+if (!supportedEvents.includes(eventName)) {
+    console.log(
+        `Unsupported event "${eventName || 'UNKNOWN'}": Slack payload generation skipped.`
+    );
+    process.exit(0);
+}
 
 const eventTitle = {
     pull_request: 'Pull Request Validation',
@@ -23,25 +50,6 @@ const eventTitle = {
 const channel = data.notification?.slackChannel;
 
 // ---------- Validate Inputs ----------
-
-if (!eventTitle) {
-    switch (eventName) {
-        case 'pull_request':
-            generatePRSlack();
-            break;
-
-        case 'workflow_dispatch':
-            generateManualSlack();
-            break;
-
-        case 'push':
-            console.log('Push validation does not require Slack payload.');
-            break;
-
-        default:
-            console.log(`Unsupported event: ${eventName}`);
-    }
-}
 
 if (!channel) {
     throw new Error('Slack channel is missing.');
