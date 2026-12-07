@@ -8,8 +8,13 @@ const {
     calculateTestStabilityIndex,
     calculateModuleHealthScore,
     getModuleHealthStatus,
+    getModuleRiskLevel,
     calculateReleaseQualityScore
 } = require('../core/quality-scoring');
+
+const {
+    readHistoricalData
+} = require('../core/historical-data');
 
 // Import functions from test-data.js
 const {
@@ -55,13 +60,17 @@ const moduleRiskCounts = {};
 
 const historyPath = 'history/previous-summary.json';
 
-const historyData = fs.existsSync(historyPath)
-    ? JSON.parse(fs.readFileSync(historyPath, 'utf8'))
-    : { runs: [] };
+const historyData = readHistoricalData(historyPath);
+
+if (!historyData.valid) {
+    console.warn(
+        `⚠️ Test Stability Index unavailable: ${historyData.reason}`
+    );
+}
 
 const testStabilityIndex =
     calculateTestStabilityIndex(
-        historyData.runs || []
+        historyData.valid ? historyData.runs : []
     );
 // ---------- ----------
 
@@ -174,17 +183,7 @@ const riskModules = Object.values(moduleRiskCounts).map(item => {
         item.executed
     );
 
-    let riskLevel = '🟢 Healthy';
-
-    if (riskScore > 50) {
-        riskLevel = '🔴 Critical';
-    } else if (riskScore >= 25) {
-        riskLevel = '🟠 High';
-    } else if (riskScore >= 10) {
-        riskLevel = '🟡 Moderate';
-    } else if (riskScore > 0) {
-        riskLevel = '🔵 Low';
-    }
+    const riskLevel = getModuleRiskLevel(riskScore);
 
     return {
         ...item,
@@ -220,7 +219,7 @@ const highRiskModuleCount = riskModules.filter(
 ).length;
 
 const criticalRiskModuleCount = riskModules.filter(
-    item => item.riskScore >= 50
+    item => item.riskLevel === '🔴 Critical'
 ).length;
 
 console.log('Module Risk Analysis:');
