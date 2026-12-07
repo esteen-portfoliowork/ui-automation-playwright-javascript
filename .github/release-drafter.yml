@@ -109,6 +109,8 @@ template: |
   ---
 
   ## 📌 Release Information
+
+  > Update before publishing.
   
   | Item | Value |
   |------|--------|
@@ -128,6 +130,8 @@ template: |
   ---
 
   ## 📈 Framework Statistics
+
+  > Update before publishing.
 
   | Metric | Value |
   |---------|---------|
