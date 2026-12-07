@@ -174,3 +174,118 @@ test('pull request event generates pr-slack.json', () => {
         fs.rmSync(cwd, { recursive: true, force: true });
     }
 });
+
+test('missing notification-data.json fails gracefully', () => {
+
+    const cwd = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'slack-missing-data-')
+    );
+
+    try {
+
+        const result = spawnSync(
+            process.execPath,
+            [SCRIPT],
+            {
+            cwd,
+            encoding: 'utf8'
+            }
+        );
+
+        assert.notEqual(result.status, 0);
+
+    } finally {
+
+    fs.rmSync(cwd, {
+        recursive: true,
+        force: true
+    });
+
+    }
+
+});
+
+test('malformed notification-data.json is rejected', () => {
+
+    const cwd = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'slack-invalid-data-')
+    );
+
+    fs.writeFileSync(
+        path.join(cwd, 'notification-data.json'),
+        '{ invalid json'
+    );
+
+    try {
+
+        const result = spawnSync(
+            process.execPath,
+            [SCRIPT],
+            {
+            cwd,
+            encoding: 'utf8'
+            }
+        );
+
+        assert.notEqual(result.status, 0);
+
+    } finally {
+
+    fs.rmSync(cwd, {
+        recursive: true,
+        force: true
+    });
+
+    }
+
+});
+
+test('missing slack channel is rejected', () => {
+
+    const cwd = createWorkspace(
+        'workflow_dispatch'
+    );
+
+    const data = JSON.parse(
+        fs.readFileSync(
+            path.join(cwd, 'notification-data.json'),
+            'utf8'
+        )
+    );
+
+    delete data.notification.slackChannel;
+
+    fs.writeFileSync(
+        path.join(cwd, 'notification-data.json'),
+        JSON.stringify(data)
+    );
+
+    try {
+
+        const result = spawnSync(
+            process.execPath,
+            [SCRIPT],
+            {
+            cwd,
+            encoding: 'utf8',
+            env: {
+                ...process.env,
+                GITHUB_EVENT_NAME: 'workflow_dispatch'
+            }
+            }
+        );
+
+        assert.notEqual(result.status, 0);
+
+    } finally {
+
+    fs.rmSync(
+        cwd,
+        {
+        recursive: true,
+        force: true
+        }
+    );
+    }
+
+});
