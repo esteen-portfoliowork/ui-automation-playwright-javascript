@@ -27,8 +27,17 @@ test('Module Risk Score of 10 is Moderate', () => {
     assert.equal(getModuleRiskLevel(10), '🟡 Moderate');
 });
 
+test('Module Risk Score immediately below 25 is Moderate', () => {
+  assert.equal(getModuleRiskLevel(24.99), '🟡 Moderate');
+});
+
+
 test('Positive Module Risk Score below 10 is Low', () => {
     assert.equal(getModuleRiskLevel(0.01), '🔵 Low');
+});
+
+test('Module Risk Score immediately below 10 is Low', () => {
+  assert.equal(getModuleRiskLevel(9.99), '🔵 Low');
 });
 
 test('Zero Module Risk Score is Healthy', () => {
