@@ -260,3 +260,43 @@ test('incomplete exception fails closed to REVIEW REQUIRED', () => {
     });
   }
 });
+
+// REVIEW REQUIRED Recommendation Preservation
+test('REVIEW REQUIRED recommendation remains REVIEW REQUIRED', () => {
+  const cwd = createWorkspace(JSON.stringify(validException));
+
+  try {
+    fs.writeFileSync(
+      path.join(cwd, 'release-recommendations.json'),
+      JSON.stringify({
+        recommendation: 'REVIEW REQUIRED'
+      })
+    );
+
+    const result = spawnSync(
+      process.execPath,
+      [SCRIPT],
+      { cwd, encoding: 'utf8'
+      }
+    );
+
+    assert.equal(result.status, 0);
+
+    const report = JSON.parse(
+      fs.readFileSync(
+        path.join(cwd, 'release-governance.json'),
+        'utf8'
+      )
+    );
+
+    assert.equal(
+      report.status,
+      'REVIEW REQUIRED'
+    );
+  } finally {
+    fs.rmSync(cwd, {
+      recursive: true,
+      force: true
+    });
+  }
+});
