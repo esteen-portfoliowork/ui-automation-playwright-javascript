@@ -225,3 +225,38 @@ test('valid exception cannot override NO-GO recommendation', () => {
     fs.rmSync(cwd, { recursive: true, force: true });
   }
 });
+
+// CONDITIONAL GO + Exception exists + Missing required fields -> REVIEW REQUIRED
+test('incomplete exception fails closed to REVIEW REQUIRED', () => {
+  const cwd = createWorkspace(
+    JSON.stringify({
+      id: 'EXC-2099-001'
+    })
+  );
+
+  try {
+    const result = spawnSync(
+      process.execPath,
+      [SCRIPT],
+      { cwd, encoding: 'utf8' }
+    );
+
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+
+    const report = JSON.parse(
+      fs.readFileSync(
+        path.join(cwd, 'release-governance.json'),
+        'utf8'
+      )
+    );
+
+    assert.equal(report.status, 'REVIEW REQUIRED');
+    assert.equal(report.exceptionAccepted, false);
+    assert.equal(report.acceptedExceptionDetails, null);
+  } finally {
+    fs.rmSync(cwd, {
+      recursive: true,
+      force: true
+    });
+  }
+});
