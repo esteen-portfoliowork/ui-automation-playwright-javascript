@@ -298,3 +298,23 @@ test('missing approvalRequired array is rejected', () => {
 
   assert.equal(result.valid, false);
 });
+
+test('Null, array, and primitive governance reports are rejected safely', () => {
+    const invalidReports = [
+        null,
+        [],
+        'INVALID',
+        123
+    ];
+
+    for (const report of invalidReports) {
+        const result = validateGovernanceReport(
+            report,
+            config,
+            NOW
+        );
+
+        assert.equal(result.valid, false);
+        assert.ok(result.errors.length > 0);
+    }
+});

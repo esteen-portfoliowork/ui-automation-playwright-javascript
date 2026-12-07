@@ -216,6 +216,18 @@ jobs:
           echo "START_TIME=$(date +%s)" >> $GITHUB_ENV
           echo "START_DATE=$(date)" >> $GITHUB_ENV
 
+      - name: 🧪 Validate Core Metrics
+        if: always()
+        run: node --test .github/scripts/core/metrics.test.js
+
+      - name: 🧪 Validate Test Aggregation
+        if: always()
+        run: node --test .github/scripts/core/test-aggregation.test.js
+
+      - name: 🧪 Validate Playwright Test Data
+        if: always()
+        run: node --test .github/scripts/core/test-data.test.js
+
       - name: 🧪 Execute Playwright Tests
         run: |
           CMD="npx playwright test"
@@ -428,7 +440,7 @@ jobs:
       - name: 🧪 Validate Release Governance Reports
         if: always()
         run: |
-          node .github/scripts/analytics/release-governance-report.test.js
+          node .github/scripts/analytics/release-governance-report.integration.js
 
       - name: 🏆 Generate Quality Scoring Dashboard
         id: quality_dashboard
@@ -440,6 +452,12 @@ jobs:
         if: always()
         run: |
           node .github/scripts/analytics/quality-scoring-dashboard.test.js
+
+      
+      - name: 🧪 Validate Quality Scoring Dashboard Governance
+        if: always()
+        run: |
+          node --test .github/scripts/analytics/quality-scoring-dashboard-governance.test.js
 
       - name: 📋 Generate Breakdown Reports
         id: breakdown
@@ -781,7 +799,7 @@ jobs:
 
       - name: 🧪 Validate Module Health Scoring
         if: always() && steps.notification_data.outcome == 'success'
-        run: node .github/scripts/core/module-health.test.js
+        run: node .github/scripts/core/module-health.integration.js
 
       - name: 🧪 Validate Test Stability Index
         if: always() && steps.notification_data.outcome == 'success'

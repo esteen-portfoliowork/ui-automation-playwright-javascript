@@ -305,3 +305,41 @@ test('Quality Gate override remains prohibited by the evaluator', () => {
     assert.equal(result.qualityGateOverrideAllowed, false);
     assert.equal(result.deploymentAuthorization, false);
 });
+
+
+test('CONDITIONAL GO with an impossible calendar date becomes REVIEW REQUIRED', () => {
+    const result = evaluateReleaseGovernance(
+        createInput({
+            recommendation: {
+                status: 'CONDITIONAL GO'
+            },
+            exception: {
+                ...validException,
+                expirationDate: '2026-02-30'
+            }
+        }),
+        config
+    );
+
+    // Invalid exception must prevent conditional approval.
+    assert.equal(result.status, 'REVIEW REQUIRED');
+
+    // The evaluator must not accept the invalid exception.
+    assert.equal(result.exception, null);
+
+    // Release must remain ineligible.
+    assert.equal(result.eligible, false);
+    assert.equal(result.conditionallyEligible, false);
+    assert.equal(result.blocked, true);
+
+    // Confirm that the actual validation reason is returned.
+    assert.ok(
+        result.reasons.some(reason =>
+            reason.includes('expiration date is invalid')
+        )
+    );
+
+    // Deployment must never be authorized.
+    assert.equal(result.deploymentAuthorization, false);
+    assert.equal(result.automaticDeployment, false);
+});
