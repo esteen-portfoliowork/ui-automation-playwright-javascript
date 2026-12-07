@@ -400,6 +400,12 @@ jobs:
         run: |
           node .github/scripts/analytics/generate-release-governance.js
 
+      # remove
+      - name: 🔍 Debug Governance Report
+        if: always()
+        run: |
+          cat release-governance.json
+
       - name: 🔒 Enforce Release Governance
         if: always()
         run: node .github/scripts/analytics/enforce-release-governance.js
