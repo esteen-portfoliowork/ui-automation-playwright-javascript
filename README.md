@@ -1,14 +1,7 @@
 # UI Playwright - JavaScript
 
-<!-- ![Playwright](https://img.shields.io/badge/Playwright-Automation-green)
-![JavaScript](https://img.shields.io/badge/JavaScript-ES6-yellow)
-![GitHub Actions](https://img.shields.io/badge/CI/CD-GitHub_Actions-blue)
-![Allure](https://img.shields.io/badge/Reporting-Allure-orange)
-![Release Drafter](https://img.shields.io/badge/Releases-Automated-purple) -->
-
-
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v0.7.0-brightgreen">
+  <img src="https://img.shields.io/badge/Version-v0.7.1-brightgreen">
   <img src="https://img.shields.io/badge/Playwright_Framework-green">
   <img src="https://img.shields.io/badge/JavaScript-ES6-yellow">
   <img src="https://img.shields.io/badge/CI/CD-GitHub_Actions-blue">
@@ -24,13 +17,14 @@ UI Playwright - JavaScript is an enterprise-ready UI automation framework design
 
 The framework leverages Playwright, Page Object Model (POM), GitHub Actions, Allure Reporting, Slack Notifications, Pull Request Validation Dashboards, and a Unified Reporting Architecture powered by shared analytics datasets to support modern quality engineering practices.
 
-The platform has evolved through three major capability releases:
+The platform has evolved through the following capability and reliability releases:
 
-- v0.5.0 Unified Reporting Platform
-- v0.6.0 Reporting Quality & Validation
-- v0.7.0 Quality Intelligence & Release Governance
+- **v0.5.0 — Unified Reporting Platform**
+- **v0.6.0 — Reporting Quality & Validation**
+- **v0.7.0 — Quality Intelligence & Release Governance**
+- **v0.7.1 — Stability, Bug Fixes & Regression Validation**
 
-Together these capabilities provide test execution reporting, reporting validation, historical analytics, quality scoring, release recommendations, quality gates, and governance-driven release decision support.
+Together, these capabilities provide test execution reporting, reporting validation, historical analytics, quality scoring, release recommendations, quality gates, release governance, and improved regression protection.
 
 ## Quick Start
 
@@ -72,6 +66,8 @@ npx playwright test --grep @filter
 - Environment Selection
 - Automated Release Notes
 - Automated Asset Publishing
+- Automated Regression Test Validation
+- Unit-Test and Integration-Test Organization
 
 ### 📊 Unified Reporting Platform (v0.5.0)
 
@@ -109,9 +105,24 @@ npx playwright test --grep @filter
 - Automated Release Recommendations
 - Quality Gate Framework
 - Release Governance Support
-- Automated Release Governance
+- Release Governance Evaluation
+- Approval Requirements
+- Release Exception and Risk Acceptance Validation
 
-### 📢 Notifications
+### 🛡️ Stability & Reliability Improvements (v0.7.1)
+
+- Release Exception File Resolution and Validation
+- Release Governance Enforcement Hardening
+- Invalid Governance Report Handling
+- Module Risk Classification Consistency
+- Historical Execution Data Validation
+- Slack Event Handling Improvements
+- Prevention of Slack Payload Generation for Push Events
+- Expanded Unit-Test Coverage
+- Report-Dependent Integration-Test Separation
+- GitHub Actions Regression Validation
+
+## 📢 Notifications
 
 - Slack Dashboards
 - Pull Request Validation Comments
@@ -121,6 +132,9 @@ npx playwright test --grep @filter
 - Quality Score Reporting
 - Release Recommendation Reporting
 - Quality Gate Visibility
+- Release Governance Indicators
+- Historical Execution Trends
+- Report Navigation Links
 
 ## Validation Reporting
 
@@ -160,28 +174,125 @@ npx playwright test --grep @filter
 - Automated Release Recommendations
 - Quality Gate Visibility
 - Module Health Classification
+- Release Governance Evaluation
+
+### Stability & Reliability Validation
+
+- Release Exception Validation
+- Governance Enforcement Validation
+- Invalid Governance Report Handling
+- Module Risk Classification Validation
+- Historical Data Validation
+- Slack Event Validation
+- Core Metrics Unit Tests
+- Test Aggregation Unit Tests
+- Playwright Test Data Validation
+- Quality Scoring Dashboard Governance Tests
+- Report-Dependent Integration Tests
 
 ## Platform Evolution
 
-### v0.5.0 Unified Reporting Platform
+### v0.5.0 — Unified Reporting Platform
 
 Introduced centralized reporting services and shared analytics datasets to ensure reporting consistency across all communication channels.
 
-### v0.6.0 Reporting Quality & Validation
+Key capabilities:
+
+- Shared Analytics Dataset
+- Shared Test Aggregation Engine
+- Historical Trend Reporting
+- Application Health Reporting
+- Risk Analysis Reporting
+- Workflow Summary
+- Pull Request Comments
+- Slack Notifications
+- Release Asset Publishing
+
+### v0.6.0 — Reporting Quality & Validation
 
 Introduced validation controls that verify reporting completeness, accuracy, availability, and consistency prior to publication.
 
-### v0.7.0 Quality Intelligence & Release Governance
+Key capabilities:
+
+- Overall Test Result Summary
+- Analytics Availability Validation
+- Empty-State Handling
+- Reporting Completeness Validation
+- Missing Section Detection
+- Report Consistency Validation
+- Report Links Asset Publication Improvements
+
+### v0.7.0 — Quality Intelligence & Release Governance
 
 Introduced quality scoring, historical stability measurement, release recommendations, quality gates, and governance-driven release evaluations.
 
+Key capabilities:
+
+- Quality Scoring Dashboard
+- Test Stability Index
+- Module Health Scoring
+- Tag Execution Health
+- Release Quality Score
+- Automated Release Recommendations
+- Quality Gate Framework
+- Release Governance Framework
+- Approval Requirements
+- Release Exception and Risk Acceptance Procedures
+- Governance Reporting
+
+### v0.7.1 — Stability, Bug Fixes & Regression Validation
+
+Focused on improving the reliability and correctness of the reporting, analytics, notification, and release-governance capabilities introduced in previous releases.
+
+#### Bug Fixes
+
+| Bug ID | Area | Improvement |
+|---|---|---|
+| BUG-01 | Release Exception Validation | Fixed release exception file resolution and validation |
+| BUG-02 | Release Governance Enforcement | Hardened enforcement against invalid governance reports |
+| BUG-03 | Module Risk Analysis | Aligned module risk classification thresholds |
+| BUG-04 | Historical Analytics | Added safer handling of invalid historical execution data |
+| BUG-05 | Slack Notifications | Prevented Slack payload generation for push events |
+
+#### Regression Testing Improvements
+
+Expanded automated regression coverage for:
+
+- Release exception validation, including invalid calendar dates
+- Invalid governance report handling
+- Module risk score boundary conditions
+- Historical execution data validation
+- Slack event-specific behavior
+- Quality scoring dashboard governance integration
+- Core metrics calculation
+- Test aggregation
+- Playwright test data normalization
+
+#### Test Architecture Improvements
+
+- Improved separation between standalone unit tests and report-dependent integration tests
+- Expanded automated test registration in GitHub Actions
+- Improved validation of report-generation dependencies
+- Strengthened regression testing for core analytics and governance components
+
+#### Expected Benefits
+
+- Improved reporting and analytics reliability
+- More robust release-governance validation
+- Consistent module risk evaluation
+- Safer historical analytics processing
+- Correct Slack event handling
+- Stronger automated regression coverage
+- More maintainable test architecture
+- Improved confidence in release validation
+
 ## Reporting & Quality Intelligence Architecture
 
-The framework uses a centralized reporting architecture to ensure consistent execution metrics across Workflow Summary, Pull Request Comments, and Slack Notifications.
+The framework uses a centralized reporting architecture to ensure consistent execution metrics across Workflow Summary, Pull Request Comments, Slack Notifications, and Release Assets.
 
 Reporting components are generated from shared datasets and reusable reporting services.
 
-Core Components:
+### Core Components
 
 - Analytics Dataset
 - Risk Report Dataset
@@ -190,14 +301,17 @@ Core Components:
 - Workflow Summary Generator
 - Pull Request Comment Generator
 - Slack Notification Generator
+- Report Links Generator
+- Release Asset Publishing
 
-Benefits:
+### Benefits
 
 - Single source of truth
 - Consistent reporting metrics
 - Reduced code duplication
 - Easier maintenance
 - Scalable reporting architecture
+- Improved reporting reliability
 
 ### Quality Intelligence Layer (v0.7.0)
 
@@ -209,12 +323,13 @@ The framework includes a centralized quality evaluation engine that consumes exe
 - Release Quality Score
 - Automated Release Recommendations
 - Quality Gate Results
+- Release Governance Decisions
 
-These outputs are published consistently across Workflow Summary, Pull Request Comments, Slack Notifications, and Release Assets.
+These outputs are made available through the reporting and release-governance workflows.
 
-### Reporting Quality Controls
+### Reporting Quality Controls (v0.6.0)
 
-The framework validates reporting output before publication to ensure accuracy and consistency across Workflow Summary, Pull Request Comments, and Slack Notifications.
+The framework validates reporting output before publication to ensure accuracy and consistency across Workflow Summary, Pull Request Comments, Slack Notifications, and Release Assets.
 
 Reporting quality controls include:
 
@@ -224,6 +339,20 @@ Reporting quality controls include:
 - Report Completeness Validation
 - Missing Section Detection
 - Consistency Checks
+
+### Stability & Reliability Layer (v0.7.1)
+
+The framework strengthens existing reporting and quality intelligence components through additional validation and regression protection.
+
+Key reliability controls include:
+
+- Release exception validation
+- Governance report validation
+- Historical execution data validation
+- Module risk classification consistency
+- Slack event handling validation
+- Unit-test and integration-test separation
+- Automated regression validation through GitHub Actions
 
 ## Technology Stack
 
@@ -241,9 +370,9 @@ Reporting quality controls include:
 
 For detailed framework architecture and execution flow, see:
 
-- release/templates/architecture.md
-- release/templates/integrated-apps.md
-- release/templates/release-summary.md
+- `release/templates/architecture.md`
+- `release/templates/integrated-apps.md`
+- `release/templates/release-summary.md`
 
 ## Project Structure
 
@@ -266,14 +395,14 @@ For detailed framework architecture and execution flow, see:
 │   └── templates/
 ├── playwright.config.js
 ├── package.json
-├──.github/
-|   ├── scripts/
-│   |  ├── analytics/
-|   |  ├── core/
-|   |  ├── notifications/
-|   |  ├── reporting/
-│   └── templates/
-│   └── workflows/
+└── .github/
+    ├── scripts/
+    │   ├── analytics/
+    │   ├── core/
+    │   ├── notifications/
+    │   └── reporting/
+    ├── templates/
+    └── workflows/
 ```
 
 ## Prerequisites
@@ -313,7 +442,10 @@ The framework generates:
 - Quality Scoring Dashboard
 - Release Recommendation Reports
 - Quality Gate Reports
+- Release Governance Reports
 - Historical Analytics Reports
+- Risk Analysis Reports
+- Application and Module Health Reports
 
 Reports are available as workflow artifacts and can be published to GitHub Pages.
 
@@ -329,6 +461,9 @@ GitHub Actions supports:
 - Environment Selection
 - Retry Configuration
 - Worker Configuration
+- Automated Unit-Test Validation
+- Report-Dependent Integration-Test Validation
+- Regression Test Execution
 
 ## Integrations
 
@@ -347,6 +482,7 @@ Current Integrations:
 
 Release workflow:
 
+```text
 Jira
   ↓
 GitHub Issue
@@ -360,14 +496,17 @@ Merge to Main
 Release Drafter
   ↓
 GitHub Release
- ↓
+  ↓
 Analytics Generation
- ↓
+  ↓
 Quality Intelligence Generation
- ↓
+  ↓
+Release Governance Evaluation
+  ↓
 Report Links Generation
- ↓
+  ↓
 Release Asset Publishing
+```
 
 This repository uses:
 
@@ -375,11 +514,13 @@ This repository uses:
 - Release Drafter
 - Semantic Versioning
 - Automated Release Asset Publishing
+- Release Governance Reporting
+- Quality Gate Evaluation
 
 ## Repository Statistics
 
 | Metric | Value |
-|----------|----------|
+|---|---|
 | Automation Tool | Playwright |
 | Programming Language | JavaScript |
 | Supported Browsers | 3 |
@@ -405,6 +546,7 @@ docs/
 ### Sauce Demo
 
 #### Authentication
+
 - SD-001 Login with Valid Credentials
 - SD-002 Login with Invalid Credentials
 - SD-003 Login with Empty Credentials
@@ -413,12 +555,14 @@ docs/
 - SD-006 Logout Successfully
 
 #### Inventory
+
 - SD-007 View Inventory
 - SD-008 Validate Product Information
 - SD-009 Open Product Details
 - SD-010 Validate Product Detail Information
 
 #### Filtering
+
 - SD-011 Filter Products by Name (A to Z)
 - SD-012 Filter Products by Name (Z to A)
 - SD-013 Filter Products by Price (Low to High)
@@ -431,7 +575,7 @@ The framework supports tag-based execution.
 ### Available Tags
 
 | Tag | Purpose |
-|------|---------|
+|---|---|
 | @smoke | Critical validation suite |
 | @regression | Full regression suite |
 | @e2e | End-to-end test execution |
@@ -444,7 +588,7 @@ The framework supports tag-based execution.
 ## Release Assets
 
 | Asset | Description |
-|---------|-------------|
+|---|---|
 | architecture.md | Framework architecture and execution flow |
 | dependency-versions.md | Technology and dependency versions |
 | integrated-apps.md | Integration inventory and roadmap |
@@ -463,32 +607,38 @@ The framework supports tag-based execution.
 
 ### Analytics
 
-analytics.json
-historical-trends.json
-risk-analysis.json
-notification-data.json
-application-health.json
+- `analytics.json`
+- `historical-trends.json`
+- `risk-analysis.json`
+- `notification-data.json`
+- `application-health.json`
 
 ### Quality Intelligence
 
-quality-scoring-dashboard.json
-release-recommendations.json
-quality-gates.json
+- `quality-scoring-dashboard.json`
+- `release-recommendations.json`
+- `quality-gates.json`
+- `release-readiness.json`
+
+### Release Governance
+
+- `release-governance.json`
+- `release-governance.md`
 
 ### Documentation
 
-architecture.md
-dependency-versions.md
-integrated-apps.md
-jira-tickets.md
-release-summary.md
-roadmap.md
-report-links.md
+- `architecture.md`
+- `dependency-versions.md`
+- `integrated-apps.md`
+- `jira-tickets.md`
+- `release-summary.md`
+- `roadmap.md`
+- `report-links.md`
 
 ### Reports
 
-Playwright HTML Report
-Allure Report
+- Playwright HTML Report
+- Allure Report
 
 ## Workflow Capabilities
 
@@ -500,32 +650,35 @@ Automatically executes Playwright validation when a pull request targets the mai
 
 Supports workflow_dispatch with:
 
-- Browser Selection
-  - Chromium
-  - Firefox
-  - WebKit
+**Browser Selection**
 
-- Tag Selection
-  - @all
-  - @smoke
-  - @regression
-  - @e2e
-  - @authentication
-  - @inventory
-  - @filter
-  - @positive
-  - @negative
+- Chromium
+- Firefox
+- WebKit
 
-- Environment Selection
-  - DEV
-  - QA
-  - UAT
-  - PROD
+**Tag Selection**
+
+- @all
+- @smoke
+- @regression
+- @e2e
+- @authentication
+- @inventory
+- @filter
+- @positive
+- @negative
+
+**Environment Selection**
+
+- DEV
+- QA
+- UAT
+- PROD
+
+Additional configuration:
 
 - Retry Configuration
-
 - Worker Configuration
-
 - Execution Mode
   - Headless
   - Headed
@@ -556,18 +709,33 @@ Supports workflow_dispatch with:
 - Release Quality Scoring
 - Release Recommendation Dashboard
 - Quality Gate Reporting
+- Release Governance Reporting
+
+### Stability & Reliability Validation
+
+- Release Exception Validation
+- Release Governance Enforcement Validation
+- Invalid Governance Report Handling
+- Module Risk Classification Validation
+- Historical Execution Data Validation
+- Slack Event Validation
+- Core Metrics Validation
+- Test Aggregation Validation
+- Playwright Test Data Validation
+- Quality Scoring Dashboard Governance Validation
+- Report-Dependent Integration Tests
 
 ### Notifications
 
-- Slack execution notifications
-- Pull request validation comments
-- Historical trend visibility
-- Release readiness indicators
-- Failed module reporting
-- Failed test reporting
-- Flaky test reporting
-- Top risk module reporting
-- Report navigation links
+- Slack Execution Notifications
+- Pull Request Validation Comments
+- Historical Trend Visibility
+- Release Readiness Indicators
+- Failed Module Reporting
+- Failed Test Reporting
+- Flaky Test Reporting
+- Top Risk Module Reporting
+- Report Navigation Links
 - Overall Test Result Summary
 - Analytics Availability Validation
 - Empty-State Handling
@@ -599,6 +767,7 @@ Slack notifications include:
 - Quality scoring dashboard
 - Release recommendations
 - Quality gate status
+- Release governance indicators
 
 ## Execution Reporting
 
@@ -619,6 +788,7 @@ The framework provides visibility through:
 - Empty-State Reporting
 - Analytics Availability Validation
 - Reporting Completeness Validation
+- Release Governance Reporting
 
 ## Future Enhancements
 
@@ -637,7 +807,7 @@ The framework provides visibility through:
 ## Current Status
 
 | Item | Status |
-|--------|----------|
+|---|---|
 | Framework | Active Development |
 | Reporting Platform | ✅ Implemented |
 | Reporting Validation | ✅ Implemented |
@@ -646,6 +816,11 @@ The framework provides visibility through:
 | Release Recommendations | ✅ Implemented |
 | Quality Gates | ✅ Implemented |
 | Release Governance | ✅ Implemented |
+| Release Exception Validation | ✅ Implemented |
+| Module Risk Classification | ✅ Implemented |
+| Historical Data Validation | ✅ Implemented |
+| Slack Event Handling | ✅ Implemented |
+| Regression Test Coverage | ✅ Expanded |
 | GitHub Actions | ✅ Implemented |
 | Slack Integration | ✅ Implemented |
 | GitLab Integration | ✅ Implemented |
@@ -657,6 +832,7 @@ The framework provides visibility through:
 QA Automation Consultant
 
 ### Specializations
+
 - Playwright Automation
 - API Testing
 - CI/CD Automation

@@ -1,5 +1,41 @@
 # Roadmap
 
+## Delivered in v0.7.1
+
+### Stability & Bug Fixes
+
+- Release Exception File Resolution and Validation
+- Release Governance Enforcement Hardening
+- Module Risk Classification Threshold Alignment
+- Historical Execution Data Validation
+- Slack Push-Event Handling Improvements
+
+### Regression Testing
+
+- Additional Release Exception Validation Tests
+- Invalid Governance Report Tests
+- Module Risk Score Boundary Tests
+- Historical Data Validation Tests
+- Slack Event Handling Regression Tests
+- Quality Scoring Dashboard Governance Tests
+
+### Test Architecture Improvements
+
+- Expanded Core Unit-Test Coverage
+- Expanded Analytics and Governance Test Coverage
+- Separation of Unit Tests and Integration Tests
+- Explicit Integration-Test Execution
+- Report Dependency Validation
+
+### CI/CD Improvements
+
+- Additional GitHub Actions Test Registration
+- Automated Regression Validation
+- JavaScript Syntax Validation
+- Workflow Test Execution Improvements
+
+---
+
 ## Delivered in v0.7.0
 
 ### Quality Intelligence
@@ -72,7 +108,7 @@
 
 ---
 
-## v0.8.0
+## Planned for v0.8.0
 
 ### Multi-Run Historical Analytics
 

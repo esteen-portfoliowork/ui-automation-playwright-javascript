@@ -1,6 +1,8 @@
 # Jira Tickets
 
-Document Version: v0.7.0
+Document Version: v0.7.1
+
+The list contains tickets from v0.7.0 to v0.7.1
 
 | Jira ID | Type | Status | Description |
 |--------|----------|-------|-----------------------|
@@ -15,8 +17,16 @@ Document Version: v0.7.0
 | KAN-85 | Story | Done | Enhance Module Health Scoring Across All Reports |
 | KAN-86 | Story | Done | Enhance Tag Execution Health |
 | KAN-87 | Task | Done | Mid-review for v0.7.0 |
+| KAN-94 | Story | Done | Release exception file path mismatch |
+| KAN-96 | Story | Done | Release Governance Enforcement accepts inconsistent reports |
+| KAN-97 | Story | Done | Inconsistent Module Risk Score classification at 50 |
+| KAN-98 | Story | Done | Historical data parsing can interrupt analytics generation |
+| KAN-99 | Task | Done | Slack generator does not exit for Push events |
+| KAN-107 | Task | Done | Strengthen v0.7.1 Regression Test Coverage and CI Validation |
 
 ## GitHub Issue Tickets
+
+The list contains tickets from v0.7.0 to v0.7.1
 
 | Status | Description |
 |-------|-----------------------|
@@ -32,11 +42,25 @@ Document Version: v0.7.0
 | Closed | KAN-86 - UI Playwright - JavaScript: Enhance Tag Execution Health |
 | Closed | KAN-87 - UI Playwright - JavaScript: Mid-review for v0.7.0 |
 | Closed | KAN-84-Add01 - UI Playwright - JavaScript: Enhance Release Governance |
+| Closed | KAN-33-Doc07 - UI Playwright - JavaScript: Update Documentation and Release Assets for v0.7.0 Test Tagging Features |
+| Closed | KAN-94 - UI Playwright - JavaScript: Release exception file path mismatch |
+| Closed | KAN-96 - UI Playwright - JavaScript: Release Governance Enforcement accepts inconsistent reports |
+| Closed | KAN-97 - UI Playwright - JavaScript: Inconsistent Module Risk Score classification at 50 |
+| Closed | KAN-98 - UI Playwright - JavaScript: Historical data parsing can interrupt analytics generation |
+| Closed | KAN-99 - UI Playwright - JavaScript: Slack generator does not exit for Push events |
+| Closed | UI Playwright - JavaScript: Add new label in Release Drafter (Governance, User Experience) |
+| Closed | KAN-94-Add01 - UI Playwright - JavaScript: Add missing tests in generate-release-governance.test.js |
+| Closed | KAN-96-Add01 - UI Playwright - JavaScript: Add additional Release Governance Enforcement Unit Test Coverage and CI Validation |
+| Closed | KAN-99-Bug01 - UI Playwright - JavaScript: Fix Push Validation failure after update on Slack notification |
+| Closed | KAN-107 - UI Playwright - JavaScript: Strengthen v0.7.1 Regression Test Coverage and CI Validation |
+| Closed | KAN-33-Doc08 - UI Playwright - JavaScript: Update Documentation and Release Assets for v0.7.1 Test Tagging Features |
 
 ## Release Metadata
 
 | Item | Value |
 |--------|--------|
-| Release Version | v0.7.0 |
-| Release Date | 2026-12-06 |
+| Release Version | v0.7.1 |
+| Release Date | 2026-12-08 |
+| Release Focus | Stability, Bug Fixes & Regression Validation |
+| Previous Release | v0.7.0 |
 | Repository | UI Playwright - JavaScript |

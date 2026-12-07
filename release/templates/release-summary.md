@@ -1,18 +1,19 @@
 # Release Summary
 
-Document Version: v0.7.0
+Document Version: v0.7.1
 
 ## Overview
 
 UI Playwright - JavaScript is a test automation framework designed to support scalable, maintainable, and enterprise-ready UI test automation.
 
-The platform has evolved through three major reporting and quality milestones:
+The platform has evolved through four major reporting and quality milestones:
 
 - v0.5.0 introduced the Unified Reporting Platform.
 - v0.6.0 introduced Reporting Quality & Validation controls.
 - v0.7.0 introduced the Quality Intelligence & Release Governance Platform.
+- v0.7.1 strengthened platform stability through bug fixes, regression validation, and CI/CD test improvements.
 
-Together these capabilities provide execution visibility, reporting consistency, quality evaluation, release recommendations, and governance support across GitHub Actions Workflow Summary, Pull Request Comments, Slack Notifications, and Release Assets.
+Together, these capabilities provide execution visibility, reporting consistency, quality evaluation, release recommendations, governance support, and improved operational reliability across GitHub Actions Workflow Summary, Pull Request Comments, Slack Notifications, and Release Assets.
 
 ---
 
@@ -30,7 +31,11 @@ Reporting Quality & Validation
 
 Quality Intelligence & Release Governance
 
-The framework has evolved from execution reporting into a quality-intelligence platform capable of assessing automation health, evaluating release quality, generating recommendations, and supporting governance-driven release decisions.
+### v0.7.1
+
+Stability, Bug Fixes & Regression Validation
+
+The framework has evolved from execution reporting into a quality-intelligence platform capable of assessing automation health, evaluating release quality, generating recommendations, supporting governance-driven release decisions, and maintaining reliability through automated regression validation.
 
 ---
 
@@ -48,6 +53,10 @@ The framework has evolved from execution reporting into a quality-intelligence p
 | Release Recommendations | ✅ |
 | Quality Gates | ✅ |
 | Release Governance | ✅ |
+| Regression Validation | ✅ |
+| Unit-Test Automation | ✅ |
+| Integration-Test Validation | ✅ |
+| CI/CD Test Registration | ✅ |
 
 ---
 
@@ -103,6 +112,44 @@ Key capabilities:
 - Quality Gate Framework
 - CI/CD Quality Gate Enforcement
 - Release Governance Framework
+
+---
+
+### v0.7.1 Stability, Bug Fixes & Regression Validation
+
+This release focuses on improving the reliability and correctness of the capabilities introduced in v0.7.0.
+
+Key improvements:
+
+- Release Exception File Resolution and Validation
+- Release Governance Enforcement Validation
+- Module Risk Classification Consistency
+- Historical Execution Data Validation
+- Slack Event Handling Improvements
+- Expanded Unit-Test Coverage
+- Integration-Test Separation
+- GitHub Actions Test Registration
+- Additional Regression Scenarios
+
+#### Regression Validation
+
+Additional validation covers:
+
+- Impossible calendar dates in release exceptions
+- Invalid governance report structures
+- Negative and infinite module risk scores
+- Historical execution data integrity
+- Slack event-specific payload handling
+- Quality scoring dashboard governance integration
+- Core metrics and test aggregation
+- Playwright test data normalization
+
+#### CI/CD Improvements
+
+- Register missing unit tests in GitHub Actions.
+- Separate standalone unit tests from report-dependent integration tests.
+- Execute integration tests after their required reports are generated.
+- Improve regression validation of reporting and governance components.
 
 ---
 
@@ -164,6 +211,18 @@ Key capabilities:
 - CI/CD Quality Gate Enforcement
 - Release Governance Support
 
+### 🛡️ Stability & Regression Validation (v0.7.1)
+
+- Release Exception Validation
+- Governance Report Validation
+- Module Risk Classification Validation
+- Historical Data Validation
+- Slack Event Handling Improvements
+- Expanded Unit-Test Coverage
+- Integration-Test Separation
+- GitHub Actions Test Registration
+- Regression Validation
+
 ### 📢 Notifications
 
 - Slack Dashboard Notifications
@@ -180,9 +239,10 @@ Key capabilities:
 ### 📄 Release Assets
 
 - architecture.md
-- dependency-versions.md
+- dependency.md
 - integrated-apps.md
 - jira-tickets.md
+- release-summary.md
 - roadmap.md
 - report-links.md
 - quality-scoring-dashboard.md
@@ -221,6 +281,8 @@ Key capabilities:
 | Quality Intelligence | Provides measurable quality indicators and release-readiness evaluation |
 | Governance | Supports consistent and auditable release-decision processes |
 | Risk Management | Identifies unstable tests, unhealthy modules, and release risks earlier |
+| Reliability | Improves validation of governance, analytics, historical data, and notifications |
+| Regression Protection | Detects unintended changes through expanded automated test coverage |
 
 ---
 
@@ -228,30 +290,31 @@ Key capabilities:
 
 | Metric | Value |
 |----------|----------|
-| Current Release | v0.7.0 |
-| Framework Maturity | Unified Reporting, Reporting Quality Validation, Quality Intelligence & Release Governance Platform |
-| Test Coverage | 14 Automated Test Cases |
+| Current Release | v0.7.1 |
+| Framework Maturity | Unified Reporting, Reporting Quality Validation, Quality Intelligence, Release Governance & Stability Validation |
+| Test Coverage | Updated automated test coverage; total to be confirmed |
 | CI/CD Status | Implemented |
 | Reporting Status | Implemented |
 | Notification Status | Implemented |
 | Integration Status | Active |
+| Regression Validation | Implemented |
 
 ---
 
 ## Related Documentation
 
-The following release assets provide detailed technical documentation for this release:
+The following release assets provide detailed technical documentation:
 
 - architecture.md — Framework architecture and integration flow
-- dependency-versions.md — Verified technology and dependency versions
+- dependency.md — Technology and dependency versions
 - integrated-apps.md — Current integrations, enhancement roadmap, and future integrations
 - jira-tickets.md — User stories, tasks, and Jira traceability
-- release-summary.md — details about the summary
-- roadmap.md — details about the roadmap
-- report-links.md — centralized report navigation links
-- quality-scoring-dashboard.md — consolidated quality scoring dashboard
-- release-recommendations.md — automated release recommendation analysis
-- quality-gates.md — quality-gate definitions and evaluation results
+- release-summary.md — Release highlights and platform capabilities
+- roadmap.md — Delivered capabilities and planned enhancements
+- report-links.md — Centralized report navigation links
+- quality-scoring-dashboard.md — Consolidated quality scoring dashboard
+- release-recommendations.md — Automated release recommendation analysis
+- quality-gates.md — Quality-gate definitions and evaluation results
 
 ---
 
@@ -286,23 +349,35 @@ The following release assets provide detailed technical documentation for this r
 - CI/CD Quality Gate Enforcement
 - Release Governance
 
+### v0.7.1
+
+- Release Exception File Resolution and Validation
+- Release Governance Enforcement Improvements
+- Module Risk Classification Consistency
+- Historical Execution Data Validation
+- Slack Push-Event Handling Improvements
+- Expanded Unit-Test Coverage
+- Integration-Test Separation
+- GitHub Actions Test Registration
+- Additional Regression Tests
+
 ---
 
 ## Release Statistics
 
 | Metric | Value |
 |----------|----------|
-| Release Version | v0.7.0 |
+| Release Version | v0.7.1 |
 | Major Capability Releases | 3 |
 | Integrations | 9 |
-| Automated Test Cases | 14 |
+| Automated Test Cases | Updated count to be confirmed |
 | Test Modules | 3 |
 | Test Tags | 8 |
 | Supported Browsers | 3 |
 | Reporting Channels | 3 |
 | Quality Intelligence Components | 8 |
 | Governance Components | 3 |
-| Release Assets | 12 |
+| Release Assets | Updated count to be confirmed |
 
 ---
 
@@ -310,6 +385,8 @@ The following release assets provide detailed technical documentation for this r
 
 | Item | Value |
 |--------|--------|
-| Release Version | v0.7.0 |
-| Release Date | 2026-12-06 |
+| Release Version | v0.7.1 |
+| Release Date | 2026-12-08 |
+| Release Focus | Stability, Bug Fixes & Regression Validation |
+| Previous Release | v0.7.0 |
 | Repository | UI Playwright - JavaScript |

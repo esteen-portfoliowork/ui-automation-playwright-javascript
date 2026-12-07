@@ -1,12 +1,12 @@
 # UI Playwright Integrated Application
 
-Document Version: v0.7.0
+Document Version: v0.7.1
 
 ## Overview
 
 This document summarizes integrations currently implemented within the UI Playwright Automation Framework, including reporting, analytics, quality intelligence, release governance, planned enhancements, future integration targets, and long-term ecosystem goals.
 
-Beginning with the Unified Reporting Architecture introduced in v0.5.0, expanded through Reporting Quality Controls in v0.6.0, and enhanced with Quality Intelligence capabilities in v0.7.0, integrations now provide execution visibility, analytics-driven insights, release evaluation, and governance support across multiple delivery channels.
+Beginning with the Unified Reporting Architecture introduced in v0.5.0, expanded through Reporting Quality Controls in v0.6.0, enhanced with Quality Intelligence and Release Governance in v0.7.0, and strengthened through Stability and Regression Validation improvements in v0.7.1, integrations now provide execution visibility, analytics-driven insights, release evaluation, governance support, and improved operational reliability across multiple delivery channels.
 
 ---
 
@@ -129,6 +129,69 @@ The framework includes a centralized quality-evaluation layer consumed by GitHub
 | Quality Gates | Policy-based validation |
 | Governance Framework | Structured release approval |
 
+### Stability & Reliability Services (v0.7.1)
+
+v0.7.1 strengthens the existing integrations by improving validation, regression protection, and execution reliability.
+
+| Component | Purpose |
+|---|---|
+| Release Exception Validation | Validates documented release exceptions before conditional release decisions |
+| Governance Report Validation | Prevents malformed governance reports from being accepted |
+| Module Risk Classification | Maintains consistent risk classification thresholds |
+| Historical Data Validation | Handles invalid historical execution data safely |
+| Slack Event Validation | Prevents Slack payload generation for unsupported push events |
+| Unit-Test Validation | Expands automated validation of core framework components |
+| Integration-Test Validation | Validates components that depend on generated reporting assets |
+| CI/CD Test Registration | Ensures automated tests are registered in GitHub Actions |
+
+### GitHub Actions (v0.7.1)
+
+GitHub Actions continues to serve as the primary automated validation platform.
+
+v0.7.1 improves workflow validation through:
+
+- Additional core unit-test execution
+- Additional analytics and governance test execution
+- Explicit integration-test execution
+- Report-generation dependency validation
+- Regression coverage for release governance
+- Historical data validation
+- Module risk classification validation
+- Slack event-handling validation
+
+### GitHub
+
+GitHub continues to manage:
+
+- Source control
+- Pull requests
+- Issue tracking
+- Release versioning
+- Release assets
+- Governance documentation
+
+The v0.7.1 improvements strengthen regression validation before changes are merged and released.
+
+### Slack
+
+Slack continues to provide execution and quality notifications.
+
+The v0.7.1 notification improvement ensures push events do not generate Slack notification payloads when the event is not supported by the notification workflow.
+
+Existing reporting and notification capabilities remain part of the framework.
+
+### Release Governance
+
+The existing governance framework receives additional validation improvements:
+
+- Release exception file resolution
+- Exception validation
+- Invalid governance report handling
+- Module risk classification consistency
+- Historical execution data validation
+
+These improvements strengthen the existing governance capabilities introduced in v0.7.0 without changing the integration landscape.
+
 ### Reporting & Analytics Services
 
 v0.5.0 Unified Reporting
@@ -155,6 +218,17 @@ v0.7.0 Quality Intelligence
 - Health Scoring
 - Recommendation Generation
 - Governance Reporting
+
+v0.7.1 Stability & Regression Validation
+- Release Exception Validation
+- Governance Enforcement Validation
+- Module Risk Classification Validation
+- Historical Data Validation
+- Slack Event Handling Improvements
+- Expanded Unit-Test Coverage
+- Integration-Test Separation
+- GitHub Actions Test Registration
+- Regression Validation
 
 ---
 
@@ -204,6 +278,8 @@ Create a fully integrated automation ecosystem where:
 
 | Item | Value |
 |--------|--------|
-| Release Version | v0.7.0 |
-| Release Date | 2026-12-06 |
+| Release Version | v0.7.1 |
+| Release Date | 2026-12-08 |
+| Release Focus | Stability, Bug Fixes & Regression Validation |
+| Previous Release | v0.7.0 |
 | Repository | UI Playwright - JavaScript |
