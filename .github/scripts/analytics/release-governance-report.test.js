@@ -116,6 +116,30 @@ test('Markdown contains deployment authorization', () => {
     );
 });
 
+test('Quality Gate override remains disabled', () => {
+  assert.strictEqual(
+    report.qualityGateOverrideAllowed,
+    false
+  );
+});
+
+test('Governance decision is present', () => {
+  assert.ok(
+    [
+      'GO',
+      'CONDITIONAL GO',
+      'NO-GO',
+      'REVIEW REQUIRED'
+    ].includes(report.governanceDecision)
+  );
+});
+
+test('Release eligibility is populated', () => {
+  assert.ok(
+    typeof report.releaseEligibility === 'string'
+  );
+});
+
 console.log('\n--------------------------------');
 console.log(`Passed: ${passed}`);
 console.log(`Failed: ${failed}`);
