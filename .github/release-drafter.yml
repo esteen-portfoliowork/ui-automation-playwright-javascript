@@ -116,6 +116,8 @@ template: |
   | Repository | UI Playwright - JavaScript |
   | Release Type | Update before publishing (major, minor, patch) |
   | Release Date | Update before publishing |
+  | Previous Release | Update before publishing |
+  | Release Focus | Update before publishing |
 
   ---
 
@@ -139,6 +141,8 @@ template: |
   | Quality Dashboard | ✅ |
   | Release Recommendations | ✅ |
   | Quality Gates | ✅ |
+  | Release Government | ✅ |
+  | Regression Validation | Expanded |
 
   ---
 
