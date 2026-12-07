@@ -254,3 +254,47 @@ test('missing report object is rejected', () => {
     const result = validateGovernanceReport(null, config, NOW);
     assert.equal(result.valid, false);
 });
+
+test('quality gate override must remain disabled', () => {
+  const result = validateGovernanceReport(
+    createReport('GO', {
+      qualityGateOverrideAllowed: true
+    }),
+    config,
+    NOW
+  );
+
+  assert.equal(result.valid, false);
+
+  assert.ok(
+    result.errors.some(error =>
+      /quality gate override/i.test(error)
+    )
+  );
+});
+
+test('automatic deployment must remain disabled', () => {
+  const result = validateGovernanceReport(
+    createReport('GO', {
+      automaticDeployment: true
+    }),
+    config,
+    NOW
+  );
+
+  assert.equal(result.valid, false);
+});
+
+test('missing approvalRequired array is rejected', () => {
+  const report = createReport('GO', {
+    approvalRequired: null
+  });
+
+  const result = validateGovernanceReport(
+    report,
+    config,
+    NOW
+  );
+
+  assert.equal(result.valid, false);
+});
