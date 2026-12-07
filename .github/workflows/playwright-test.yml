@@ -440,7 +440,7 @@ jobs:
       - name: 🧪 Validate Release Governance Reports
         if: always()
         run: |
-          node .github/scripts/analytics/release-governance-report.test.js
+          node .github/scripts/analytics/release-governance-report.integration.js
 
       - name: 🏆 Generate Quality Scoring Dashboard
         id: quality_dashboard
@@ -799,7 +799,7 @@ jobs:
 
       - name: 🧪 Validate Module Health Scoring
         if: always() && steps.notification_data.outcome == 'success'
-        run: node .github/scripts/core/module-health.test.js
+        run: node .github/scripts/core/module-health.integration.js
 
       - name: 🧪 Validate Test Stability Index
         if: always() && steps.notification_data.outcome == 'success'
