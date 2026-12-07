@@ -305,3 +305,22 @@ test('Quality Gate override remains prohibited by the evaluator', () => {
     assert.equal(result.qualityGateOverrideAllowed, false);
     assert.equal(result.deploymentAuthorization, false);
 });
+
+test('CONDITIONAL GO with an impossible calendar date becomes REVIEW REQUIRED', () => {
+    const result = evaluateReleaseGovernance(
+        createInput({
+            recommendation: {
+                status: 'CONDITIONAL GO'
+            },
+            exception: {
+                ...validException,
+                expirationDate: '2026-02-30'
+            }
+        }),
+        config
+    );
+
+    assert.equal(result.status, 'REVIEW REQUIRED');
+    assert.equal(result.exceptionAccepted, false);
+    assert.equal(result.eligible, false);
+});
