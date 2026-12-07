@@ -1,17 +1,80 @@
+const MODULE_RISK_THRESHOLDS = Object.freeze({
+    critical: 50,
+    high: 25,
+    moderate: 10
+});
+
+function getModuleRiskLevel(score) {
+    if (!Number.isFinite(score) || score < 0) {
+        return '⚪ Unknown';
+    }
+
+    if (score >= MODULE_RISK_THRESHOLDS.critical) {
+        return '🔴 Critical';
+    }
+
+    if (score >= MODULE_RISK_THRESHOLDS.high) {
+        return '🟠 High';
+    }
+
+    if (score >= MODULE_RISK_THRESHOLDS.moderate) {
+        return '🟡 Moderate';
+    }
+
+    if (score > 0) {
+        return '🔵 Low';
+    }
+
+    return '🟢 Healthy';
+}
+
 const STABILITY_CONFIG = {
     minimumRuns: 3,
     maximumRuns: 30
 };
 
 function calculateTestStabilityIndex(runs) {
-    const validRuns = runs
-        .filter(run =>
-            Number(run.total) > 0 &&
-            Number.isFinite(Number(run.flaky)) &&
-            Number.isFinite(Number(run.passed)) &&
-            Number.isFinite(Number(run.failed))
-        )
-        .slice(-STABILITY_CONFIG.maximumRuns);
+    if (!Array.isArray(runs)) {
+        return {
+            available: false,
+            score: null,
+            status: 'UNKNOWN',
+            reason: 'Historical execution data must be an array.',
+            runsAnalyzed: 0
+        };
+    }
+
+    const isValidCount = value =>
+        typeof value === 'number' &&
+        Number.isFinite(value) &&
+        Number.isInteger(value) &&
+        value >= 0;
+
+    // Reject malformed records rather than silently treating them as
+    // valid history or quietly dropping them from the stability window.
+    const allRunsValid = runs.every(run =>
+        run &&
+        typeof run === 'object' &&
+        !Array.isArray(run) &&
+        isValidCount(run.total) &&
+        run.total > 0 &&
+        isValidCount(run.passed) &&
+        isValidCount(run.failed) &&
+        isValidCount(run.flaky) &&
+        run.passed + run.failed + run.flaky <= run.total
+    );
+
+    if (!allRunsValid) {
+        return {
+            available: false,
+            score: null,
+            status: 'UNKNOWN',
+            reason: 'Historical execution data contains an invalid run.',
+            runsAnalyzed: 0
+        };
+    }
+
+    const validRuns = runs.slice(-STABILITY_CONFIG.maximumRuns);
 
     if (validRuns.length < STABILITY_CONFIG.minimumRuns) {
         return {
@@ -25,15 +88,12 @@ function calculateTestStabilityIndex(runs) {
 
     const totalExecuted = validRuns.reduce(
         (sum, run) =>
-            sum +
-            Number(run.passed) +
-            Number(run.failed) +
-            Number(run.flaky),
+            sum + run.passed + run.failed + run.flaky,
         0
     );
 
     const totalFlaky = validRuns.reduce(
-        (sum, run) => sum + Number(run.flaky),
+        (sum, run) => sum + run.flaky,
         0
     );
 
@@ -355,5 +415,7 @@ module.exports = {
     calculateTestStabilityIndex,
     calculateModuleHealthScore,
     getModuleHealthStatus,
+    getModuleRiskLevel,
+    MODULE_RISK_THRESHOLDS,
     calculateReleaseQualityScore
 };
