@@ -64,7 +64,9 @@ const acceptedException = {
 function createReport(status = 'GO', overrides = {}) {
     const conditional = status === 'CONDITIONAL GO';
     const blocked = ['NO-GO', 'REVIEW REQUIRED'].includes(status);
-    const requiredApprovals = config.approvalPolicy[status].requiredApprovals;
+    // const requiredApprovals = config.approvalPolicy[status].requiredApprovals;
+    const requiredApprovals =
+        config.approvalPolicy[status]?.requiredApprovals || [];
 
     return {
         schemaVersion: '1.0.0',
