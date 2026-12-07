@@ -131,36 +131,165 @@ test('valid history is used as baseline and current run is appended', () => {
     }
 });
 
+test('multiple historical runs are preserved when appending a new run', () => {
+
+ const cwd = fs.mkdtempSync(
+   path.join(os.tmpdir(), 'historical-trend-multiple-')
+ );
+
+ const historyDirectory = path.join(
+   cwd,
+   'history'
+ );
+
+ fs.mkdirSync(
+   historyDirectory,
+   { recursive: true }
+ );
+
+ fs.writeFileSync(
+   path.join(historyDirectory, 'previous-summary.json'),
+   JSON.stringify({
+     runs: [
+       {
+         runNumber: 39,
+         total: 10,
+         passed: 10,
+         failed: 0,
+         flaky: 0,
+         skipped: 0,
+         passRate: 100,
+         failRate: 0,
+         flakyRate: 0,
+         durationSeconds: 11,
+         successful: true
+       },
+       {
+         runNumber: 40,
+         total: 10,
+         passed: 9,
+         failed: 0,
+         flaky: 1,
+         skipped: 0,
+         passRate: 90,
+         failRate: 0,
+         flakyRate: 10,
+         durationSeconds: 12,
+         successful: false
+       },
+       {
+         runNumber: 41,
+         total: 10,
+         passed: 10,
+         failed: 0,
+         flaky: 0,
+         skipped: 0,
+         passRate: 100,
+         failRate: 0,
+         flakyRate: 0,
+         durationSeconds: 10,
+         successful: true
+       }
+     ]
+   })
+ );
+
+ try {
+
+   const result = runGenerator(cwd);
+
+   assert.equal(
+     result.status,
+     0,
+     result.stderr || result.stdout
+   );
+
+   const savedHistory = JSON.parse(
+     fs.readFileSync(
+       path.join(historyDirectory, 'previous-summary.json'),
+       'utf8'
+     )
+   );
+
+   assert.equal(
+     savedHistory.runs.length,
+     4
+   );
+
+   assert.equal(
+     savedHistory.runs[3].runNumber,
+     42
+   );
+
+ } finally {
+
+   fs.rmSync(
+     cwd,
+     {
+       recursive: true,
+       force: true
+     }
+   );
+
+ }
+
+});
+
 test('missing history file initializes a new baseline', () => {
 
-    const cwd = fs.mkdtempSync(
-        path.join(os.tmpdir(), 'historical-trend-empty-')
-    );
+ const cwd = fs.mkdtempSync(
+   path.join(os.tmpdir(), 'historical-trend-new-')
+ );
 
-    fs.mkdirSync(
-        path.join(cwd, 'history'),
-        { recursive: true }
-    );
+ fs.mkdirSync(
+   path.join(cwd, 'history'),
+   { recursive: true }
+ );
 
-    try {
+ try {
 
-        const result = runGenerator(cwd);
+   const result = runGenerator(cwd);
 
-        assert.equal(result.status, 0);
+   assert.equal(
+     result.status,
+     0,
+     result.stderr || result.stdout
+   );
 
-        const trend = JSON.parse(
-            fs.readFileSync(
-            path.join(cwd, 'historical-trend.json'),
-            'utf8'
-            )
-        );
+   const trend = JSON.parse(
+     fs.readFileSync(
+       path.join(cwd, 'historical-trend.json'),
+       'utf8'
+     )
+   );
 
-        assert.equal(trend.baseline, null);
+   assert.equal(
+     trend.baseline,
+     null
+   );
 
-        } finally {
-        fs.rmSync(cwd, {
-            recursive: true,
-            force: true
-        });
-    }
+   const savedHistory = JSON.parse(
+     fs.readFileSync(
+       path.join(cwd, 'history/previous-summary.json'),
+       'utf8'
+     )
+   );
+
+   assert.equal(
+     savedHistory.runs.length,
+     1
+   );
+
+ } finally {
+
+   fs.rmSync(
+     cwd,
+     {
+       recursive: true,
+       force: true
+     }
+   );
+
+ }
+
 });
