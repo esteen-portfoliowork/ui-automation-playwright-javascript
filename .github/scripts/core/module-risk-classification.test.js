@@ -73,3 +73,15 @@ test('TSI safely rejects malformed historical run records', () => {
     assert.equal(result.score, null);
     assert.match(result.reason, /invalid run/i);
 });
+
+test('Negative Module Risk Score is Unknown', () => {
+    assert.equal(getModuleRiskLevel(-0.01), '⚪ Unknown');
+});
+
+test('Infinite Module Risk Score is Unknown', () => {
+    assert.equal(getModuleRiskLevel(Infinity), '⚪ Unknown');
+});
+
+test('Negative Infinite Module Risk Score is Unknown', () => {
+    assert.equal(getModuleRiskLevel(-Infinity),'⚪ Unknown');
+});
