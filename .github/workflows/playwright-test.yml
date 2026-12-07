@@ -773,6 +773,10 @@ jobs:
         if: always() && steps.notification_data.outcome == 'success'
         run: node .github/scripts/core/test-stability.test.js
 
+      - name: 🧪 Validate Historical Data
+        if: always() && steps.notification_data.outcome == 'success'
+        run: node .github/scripts/core/historical-data.test.js
+
       - name: 🧪 Validate Module Risk Classification
         if: always() && steps.notification_data.outcome == 'success'
         run: node .github/scripts/core/module-risk-classification.test.js
