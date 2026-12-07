@@ -216,6 +216,18 @@ jobs:
           echo "START_TIME=$(date +%s)" >> $GITHUB_ENV
           echo "START_DATE=$(date)" >> $GITHUB_ENV
 
+      - name: 🧪 Validate Core Metrics
+        if: always()
+        run: node --test .github/scripts/core/metrics.test.js
+
+      - name: 🧪 Validate Test Aggregation
+        if: always()
+        run: node --test .github/scripts/core/test-aggregation.test.js
+
+      - name: 🧪 Validate Playwright Test Data
+        if: always()
+        run: node --test .github/scripts/core/test-data.test.js
+
       - name: 🧪 Execute Playwright Tests
         run: |
           CMD="npx playwright test"
