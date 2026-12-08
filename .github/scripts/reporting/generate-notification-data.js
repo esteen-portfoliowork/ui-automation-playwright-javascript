@@ -329,7 +329,16 @@ const notificationData = {
         missingEvidence:
             releaseGovernance.missingEvidence,
         reasons: releaseGovernance.reasons,
-        deploymentAuthorization: false
+        deploymentAuthorization: false,
+        exceptionAccepted:
+            releaseGovernance.exceptionAccepted ?? false,
+        exceptionDetails:
+            releaseGovernance.exceptionDetails ?? null,
+        acceptedExceptionDetails:
+            releaseGovernance.acceptedExceptionDetails ?? null,
+        qualityGateOverrideAllowed:
+            releaseGovernance.qualityGateOverrideAllowed ?? false,
+        automaticDeployment: false,
     },
 
     // Notification Configuration
