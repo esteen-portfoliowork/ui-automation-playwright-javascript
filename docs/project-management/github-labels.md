@@ -163,7 +163,11 @@ To maintain consistent repository management:
 8. Keep GitHub label descriptions and Release Drafter categories synchronized.
 9. Review the labeling structure when introducing new project capabilities.
 
-## 4. Release Drafter Integration
+## 4. Release Classification
+
+Release classifications are default guidance, not automatic versioning rules. The final release type must be determined by evaluating the actual impact, compatibility, and scope of merged changes.
+
+## 5. Release Drafter Integration
 
 The repository uses Release Drafter categories to organize merged pull requests into release note sections.
 
@@ -173,7 +177,7 @@ A pull request can have multiple labels, but Release Drafter uses the configured
 
 Labels should be created in the GitHub repository before being used in issues or pull requests.
 
-## 5. Label Maintenance
+## 6. Label Maintenance
 
 The label classification system should be reviewed periodically to:
 
