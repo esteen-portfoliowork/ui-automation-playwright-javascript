@@ -9,6 +9,7 @@ categories:
   - title: '🧪 Automated Tests'
     labels:
       - testcase
+      - unit-test
 
   - title: '🏗 Framework Enhancements'
     labels:
@@ -18,29 +19,21 @@ categories:
     labels:
       - integration
 
-  - title: '⚙️ CI/CD'
-    labels:
-      - cicd
-
   - title: '📊 Reporting'
     labels:
       - reporting
+      - github-pages
+      - allure
+      - historical-reporting
 
   - title: '📣 Notifications'
     labels:
       - notification
 
-  - title: '✅ Report Validation'
-    labels:
-      - report-validation
-
   - title: '📈 Analytics'
     labels:
       - analytics
-
-  - title: '⚡ Performance'
-    labels:
-      - performance
+      - dashboard
 
   - title: '🎯 Quality Engineering'
     labels:
@@ -53,6 +46,23 @@ categories:
   - title: '🏛 Governance'
     labels:
       - governance
+
+  - title: '🎨 User Experience'
+    labels:
+      - ux
+      - accessibility
+
+  - title: '⚙️ CI/CD'
+    labels:
+      - cicd
+
+  - title: '✅ Report Validation'
+    labels:
+      - report-validation
+
+  - title: '⚡ Performance'
+    labels:
+      - performance
 
   - title: '🔒 Security'
     labels:
@@ -78,10 +88,6 @@ categories:
     labels:
       - maintenance
 
-  - title: '🎨 User Experience'
-    labels:
-      - ux
-
   - title: '📚 Documentation'
     labels:
       - documentation
@@ -89,6 +95,7 @@ categories:
   - title: '🚀 Release Management'
     labels:
       - release-management
+      - deployment
 
 exclude-labels:
   - ignore
@@ -248,25 +255,31 @@ version-resolver:
       - testcase
       - framework
       - integration
-      - cicd
       - reporting
+      - github-pages
+      - allure
+      - historical-reporting
       - notification
-      - report-validation
       - analytics
-      - performance
+      - dashboard
       - quality
       - intelligence
       - governance
+      - ux
+      - accessibility
 
   patch:
     labels:
+      - unit-test
+      - cicd
+      - report-validation
+      - performance
       - security
       - dependency
       - refactor
       - code
       - bugfix
       - maintenance
-      - ux
       - documentation
       - release-management
 
