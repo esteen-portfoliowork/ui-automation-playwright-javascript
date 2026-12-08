@@ -1,3 +1,5 @@
+const fs = require('node:fs');
+
 const {
     validateException,
     getRequiredApprovals,
@@ -9,6 +11,34 @@ function sameStringArray(actual, expected) {
     return Array.isArray(actual) &&
         actual.length === expected.length &&
         actual.every((value, index) => value === expected[index]);
+}
+
+function readGovernanceReport(filePath) {
+    if (!fs.existsSync(filePath)) {
+        return {
+            valid: false,
+            report: null,
+            error: 'Governance report is missing.'
+        };
+    }
+
+    try {
+        const report = JSON.parse(
+            fs.readFileSync(filePath, 'utf8')
+        );
+
+        return {
+            valid: true,
+            report,
+            error: null
+        };
+    } catch (error) {
+        return {
+            valid: false,
+            report: null,
+            error: `Governance report contains invalid JSON: ${error.message}`
+        };
+    }
 }
 
 // Validates report fields and consistency
@@ -221,6 +251,35 @@ function validateGovernanceReport(
     };
 }
 
+// // Determines whether the decision blocks normal release progression
+// function evaluateGovernanceEnforcement(report, config = {}, now) {
+//     const validation = validateGovernanceReport(
+//         report,
+//         config,
+//         now || new Date().toISOString()
+//     );
+
+//     if (!validation.valid) {
+//         return {
+//             valid: false,
+//             blocked: true,
+//             errors: validation.errors
+//         };
+//     }
+
+//     const blocked = [
+//         'NO-GO',
+//         'REVIEW REQUIRED'
+//     ].includes(report.status);
+
+//     return {
+//         valid: true,
+//         blocked,
+//         errors: []
+//     };
+// }
+
+
 // Determines whether the decision blocks normal release progression
 function evaluateGovernanceEnforcement(report, config = {}, now) {
     const validation = validateGovernanceReport(
@@ -233,6 +292,8 @@ function evaluateGovernanceEnforcement(report, config = {}, now) {
         return {
             valid: false,
             blocked: true,
+            deploymentAuthorization: false,
+            automaticDeployment: false,
             errors: validation.errors
         };
     }
@@ -245,11 +306,14 @@ function evaluateGovernanceEnforcement(report, config = {}, now) {
     return {
         valid: true,
         blocked,
+        deploymentAuthorization: false,
+        automaticDeployment: false,
         errors: []
     };
 }
 
 module.exports = {
+    readGovernanceReport,
     validateGovernanceReport,
     evaluateGovernanceEnforcement
 };

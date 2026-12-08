@@ -1,29 +1,43 @@
 const fs = require('fs');
+const path = require('node:path');
 
 const {
     evaluateReleaseGovernance
 } = require('../core/release-governance');
 
+const {
+    resolveReleaseExceptionFile
+} = require('../core/release-exception-file');
+
+const rootDir = process.cwd();
+
+function resolvePath(file) {
+    return path.resolve(rootDir, file);
+}
+
 function readJson(file) {
-    if (!fs.existsSync(file)) {
+    const filePath = resolvePath(file);
+
+    if (!fs.existsSync(filePath)) {
         return null;
     }
 
     try {
         return JSON.parse(
-            fs.readFileSync(file, 'utf8')
+            fs.readFileSync(filePath, 'utf8')
         );
     } catch (error) {
         console.warn(
             `⚠️ Unable to read optional JSON file "${file}": ${error.message}`
         );
+
         return null;
     }
 }
 
 function writeJson(file, data) {
     fs.writeFileSync(
-        file,
+        resolvePath(file),
         JSON.stringify(data, null, 2) + '\n'
     );
 }
@@ -64,14 +78,34 @@ const releaseReadiness = readJson(
 
 // Release-specific exception records are stored with the governance
 // configuration. Do not read a similarly named repository-root file.
-const EXCEPTION_PATH =
-    '.github/config/release-exception.json';
+// const EXCEPTION_PATH =
+//     '.github/config/release-exception.json';
 
-const exception = readJson(EXCEPTION_PATH);
+// const exception = readJson(EXCEPTION_PATH);
+
+// const exceptionPath = resolveReleaseExceptionFile(rootDir);
+
+// let exception = null;
+
+// if (exceptionPath) {
+//     exception = JSON.parse(
+//         fs.readFileSync(exceptionPath, 'utf8')
+//     );
+// 
+
+const exceptionPath = resolveReleaseExceptionFile(rootDir);
+
+const exception = exceptionPath
+    ? readJson(
+        path.isAbsolute(exceptionPath)
+            ? path.relative(rootDir, exceptionPath)
+            : exceptionPath
+    )
+    : null;
 
 const evidence = {
     'playwright-results':
-        fs.existsSync('playwright-report/results.json'),
+        fs.existsSync(resolvePath('playwright-report/results.json')),
 
     analytics: Boolean(analytics),
 
@@ -117,9 +151,11 @@ const missingEvidence =
         : [];
 
 const report = {
+    ...governance,
+
     schemaVersion: '1.0.0',
 
-    ...governance,
+    generatedAt: new Date().toISOString(),
 
     recommendation:
         recommendation?.recommendation || 'UNAVAILABLE',
@@ -315,7 +351,7 @@ const lines = [
 ];
 
 fs.writeFileSync(
-    'release-governance.md',
+    resolvePath('release-governance.md'),
     lines.join('\n'),
     'utf8'
 );

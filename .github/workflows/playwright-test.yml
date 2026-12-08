@@ -228,6 +228,16 @@ jobs:
         if: always()
         run: node --test .github/scripts/core/test-data.test.js
 
+      - name: 🧪 Validate Release Governance Enforcement
+        if: always()
+        run: |
+          node --test .github/scripts/core/release-governance-enforcement.test.js
+
+      - name: 🧪 Validate Release Exception File Resolution
+        if: always()
+        run: |
+          node --test .github/scripts/core/release-exception-file.test.js
+
       - name: 🧪 Execute Playwright Tests
         run: |
           CMD="npx playwright test"
@@ -416,7 +426,18 @@ jobs:
       - name: 🔍 Debug Governance Report
         if: always()
         run: |
-          cat release-governance.json
+          if [ -f release-governance.json ]; then
+            echo "✅ Release Governance JSON found."
+            cat release-governance.json
+          else
+            echo "::warning::release-governance.json was not generated."
+            echo "Check the Generate Release Governance step for the original error."
+          fi
+
+      - name: 🕵️ Validate Release Governance Enforcement
+        if: always()
+        run: |
+          node .github/scripts/core/run-release-governance-enforcement.js
 
       - name: 🔒 Enforce Release Governance
         if: github.event_name != 'pull_request'
