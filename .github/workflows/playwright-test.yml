@@ -228,6 +228,16 @@ jobs:
         if: always()
         run: node --test .github/scripts/core/test-data.test.js
 
+      - name: 🧪 Validate Release Governance Enforcement
+        if: always()
+        run: |
+          node --test .github/scripts/core/release-governance-enforcement.test.js
+
+      - name: 🧪 Validate Release Exception File Resolution
+        if: always()
+        run: |
+          node --test .github/scripts/core/release-exception-file.test.js
+
       - name: 🧪 Execute Playwright Tests
         run: |
           CMD="npx playwright test"
