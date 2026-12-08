@@ -1,0 +1,39 @@
+{
+  "generatedAt": null,
+  "execution": {
+    "eventName": null,
+    "runId": null,
+    "runNumber": null
+  },
+  "availability": {
+    "dashboard": false,
+    "analytics": false,
+    "applicationHealth": false,
+    "qualityScoring": false,
+    "riskAnalysis": false,
+    "releaseRecommendations": false,
+    "qualityGates": false,
+    "releaseReadiness": false,
+    "releaseGovernance": false
+  },
+  "metrics": {
+    "total": null,
+    "passed": null,
+    "failed": null,
+    "flaky": null,
+    "skipped": null,
+    "passRate": null,
+    "qualityScore": null,
+    "executionDuration": null,
+    "testStabilityIndex": null,
+    "moduleHealthScore": null,
+    "moduleRiskScore": null,
+    "releaseQualityScore": null
+  },
+  "applicationHealth": {},
+  "riskAnalysis": {},
+  "releaseRecommendations": {},
+  "qualityGates": {},
+  "releaseReadiness": {},
+  "releaseGovernance": {}
+}
