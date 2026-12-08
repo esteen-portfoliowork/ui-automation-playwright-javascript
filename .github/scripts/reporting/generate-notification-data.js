@@ -452,7 +452,6 @@ function formatSlowestModule() {
 
     const item = risk.slowestModule;
 
-    // Check before accessing item.application or item.module.
     if (!item) {
         return 'No execution duration data available.';
     }
@@ -463,16 +462,16 @@ function formatSlowestModule() {
             entry.module === item.module
     );
 
-    const riskScore = Number.isFinite(module?.riskScore)
-        ? `${module.riskScore.toFixed(2)}%`
+    const riskScore = module
+        ? formatNullablePercentage(module.riskScore)
         : 'N/A';
 
-    const healthScore = Number.isFinite(module?.healthScore)
-        ? `${module.healthScore.toFixed(2)}%`
+    const healthScore = module
+        ? formatNullablePercentage(module.healthScore)
         : 'N/A';
 
     return [
-        `🐢 *${item.application} / ${item.module}*`,
+        `🐢 *${item.application || 'Unknown'} / ${item.module || 'Unknown'}*`,
         `• Total Duration: *${formatDuration(item.durationMs)}*`,
         `• Average Duration: ${formatDuration(item.averageDurationMs)}`,
         `• Tests Measured: ${item.durationTestCount ?? 'N/A'}`,
@@ -482,7 +481,6 @@ function formatSlowestModule() {
         `• Module Health Score: ${healthScore} | ${module?.healthStatus || '⚪ Unknown'}`
     ].join('\n');
 }
-
 
 function formatReleaseReadiness() {
 
