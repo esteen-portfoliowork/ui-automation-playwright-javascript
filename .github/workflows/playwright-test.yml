@@ -238,6 +238,21 @@ jobs:
         run: |
           node --test .github/scripts/core/release-exception-file.test.js
 
+      - name: 🧪 Validate Historical Trend Generator
+        if: always()
+        run: |
+          node --test .github/scripts/tests/generate-historical-trend.test.js
+
+      - name: 🧪 Validate Report Completeness
+        if: always()
+        run: |
+          node --test .github/scripts/tests/validate-report-completeness.test.js
+
+      - name: 🧪 Validate Notification Data Generator
+        if: always()
+        run: |
+          node --test .github/scripts/tests/generate-notification-data.test.js
+
       - name: 🧪 Execute Playwright Tests
         run: |
           CMD="npx playwright test"
