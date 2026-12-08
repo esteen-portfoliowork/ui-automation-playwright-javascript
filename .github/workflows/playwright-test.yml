@@ -418,6 +418,11 @@ jobs:
         run: |
           cat release-governance.json
 
+      - name: 🕵️ Validate Release Governance Enforcement
+        if: always()
+        run: |
+          node .github/scripts/core/run-release-governance-enforcement.js
+
       - name: 🔒 Enforce Release Governance
         if: github.event_name != 'pull_request'
         run: node .github/scripts/analytics/enforce-release-governance.js
