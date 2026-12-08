@@ -433,14 +433,14 @@ function formatTopRiskModule() {
     }
 
     return [
-        `🚩 *${item.application} / ${item.module}*`,
-        `• Failed: ${item.failed}`,
-        `• Flaky: ${item.flaky}`,
-        `• Failure Rate: ${item.failureRate.toFixed(2)}%`,
-        `• Flaky Rate: ${item.flakyRate.toFixed(2)}%`,
-        `• Module Risk Score: *${item.riskScore.toFixed(2)}%*`,
-        `• Module Health Score: *${item.healthScore === null ? 'N/A' : `${item.healthScore.toFixed(2)}%`}*`,
-        `• Risk Level: ${item.riskLevel}`,
+        `🚩 *${item.application || 'Unknown'} / ${item.module || 'Unknown'}*`,
+        `• Failed: ${item.failed ?? 'N/A'}`,
+        `• Flaky: ${item.flaky ?? 'N/A'}`,
+        `• Failure Rate: ${formatPercentage(item.failureRate)}`,
+        `• Flaky Rate: ${formatPercentage(item.flakyRate)}`,
+        `• Module Risk Score: *${formatNullablePercentage(item.riskScore)}*`,
+        `• Module Health Score: *${formatNullablePercentage(item.healthScore)}*`,
+        `• Risk Level: ${item.riskLevel || 'Unknown'}`,
         `• Health Status: ${item.healthStatus || '⚪ Unknown'}`
     ].join('\n');
 }
