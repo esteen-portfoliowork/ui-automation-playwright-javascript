@@ -83,6 +83,15 @@ function readPayload(cwd, filename) {
     );
 }
 
+function readPayload(cwd, filename) {
+    return JSON.parse(
+        fs.readFileSync(
+            path.join(cwd, filename),
+            'utf8'
+        )
+    );
+}
+
 test('push event exits successfully without reading Slack input files', () => {
     const cwd = fs.mkdtempSync(
         path.join(os.tmpdir(), 'slack-push-event-')
