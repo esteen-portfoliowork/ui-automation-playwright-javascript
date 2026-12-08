@@ -1,29 +1,43 @@
 const fs = require('fs');
+const path = require('node:path');
 
 const {
     evaluateReleaseGovernance
 } = require('../core/release-governance');
 
+const {
+    resolveReleaseExceptionFile
+} = require('../core/release-exception-file');
+
+const rootDir = process.cwd();
+
+function resolvePath(file) {
+    return path.resolve(rootDir, file);
+}
+
 function readJson(file) {
-    if (!fs.existsSync(file)) {
+    const filePath = resolvePath(file);
+
+    if (!fs.existsSync(filePath)) {
         return null;
     }
 
     try {
         return JSON.parse(
-            fs.readFileSync(file, 'utf8')
+            fs.readFileSync(filePath, 'utf8')
         );
     } catch (error) {
         console.warn(
             `⚠️ Unable to read optional JSON file "${file}": ${error.message}`
         );
+
         return null;
     }
 }
 
 function writeJson(file, data) {
     fs.writeFileSync(
-        file,
+        resolvePath(file),
         JSON.stringify(data, null, 2) + '\n'
     );
 }
@@ -58,10 +72,6 @@ const releaseReadiness = readJson(
     'release-readiness.json'
 );
 
-const {
-    resolveReleaseExceptionFile
-} = require('../core/release-exception-file');
-
 // const exception = readJson(
 //     'release-exception.json'
 // );
@@ -73,19 +83,25 @@ const {
 
 // const exception = readJson(EXCEPTION_PATH);
 
+// const exceptionPath = resolveReleaseExceptionFile(rootDir);
+
+// let exception = null;
+
+// if (exceptionPath) {
+//     exception = JSON.parse(
+//         fs.readFileSync(exceptionPath, 'utf8')
+//     );
+// 
+
 const exceptionPath = resolveReleaseExceptionFile(rootDir);
 
-let exception = null;
-
-if (exceptionPath) {
-    exception = JSON.parse(
-        fs.readFileSync(exceptionPath, 'utf8')
-    );
-}
+const exception = exceptionPath
+    ? readJson(path.relative(rootDir, exceptionPath))
+    : null;
 
 const evidence = {
     'playwright-results':
-        fs.existsSync('playwright-report/results.json'),
+        fs.existsSync(resolvePath('playwright-report/results.json')),
 
     analytics: Boolean(analytics),
 
@@ -186,11 +202,6 @@ const report = {
 
     automaticDeployment: false
 };
-
-writeJson(
-    'release-governance.json',
-    report
-);
 
 // Helpers for readable Markdown table values.
 function formatValue(value) {
@@ -329,7 +340,7 @@ const lines = [
 ];
 
 fs.writeFileSync(
-    'release-governance.md',
+    resolvePath('release-governance.md'),
     lines.join('\n'),
     'utf8'
 );
