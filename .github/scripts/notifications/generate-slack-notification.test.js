@@ -308,54 +308,44 @@ test('malformed notification-data.json causes generation failure', () => {
 
 });
 
-test('missing slack channel is rejected', () => {
-
-    const cwd = createWorkspace(
-        'workflow_dispatch'
-    );
-
-    const data = JSON.parse(
-        fs.readFileSync(
-            path.join(cwd, 'notification-data.json'),
-            'utf8'
-        )
-    );
-
-    delete data.notification.slackChannel;
-
-    fs.writeFileSync(
-        path.join(cwd, 'notification-data.json'),
-        JSON.stringify(data)
-    );
+test('should fail with a clear error when Slack channel is missing', () => {
+    const cwd = createTempDirectory();
 
     try {
+        writeNotificationData(cwd, {
+            notification: {
+                slackChannel: null
+            }
+        });
 
-        const result = spawnSync(
-            process.execPath,
-            [SCRIPT],
-            {
-            cwd,
-            encoding: 'utf8',
-            env: {
-                ...process.env,
-                GITHUB_EVENT_NAME: 'workflow_dispatch'
-            }
-            }
+        writeReport(cwd, []);
+
+        const result = runGenerator(cwd, {
+            GITHUB_EVENT_NAME: 'workflow_dispatch'
+        });
+
+        assert.notEqual(
+            result.status,
+            0
         );
 
-        assert.notEqual(result.status, 0);
+        assert.match(
+            result.stderr,
+            /Slack channel is missing/i
+        );
 
+        assert.equal(
+            fs.existsSync(
+                path.join(cwd, 'manual-slack.json')
+            ),
+            false
+        );
     } finally {
-
-    fs.rmSync(
-        cwd,
-        {
-        recursive: true,
-        force: true
-        }
-    );
+        fs.rmSync(cwd, {
+            recursive: true,
+            force: true
+        });
     }
-
 });
 
 test('45 or fewer Slack blocks pass without a warning', () => {
