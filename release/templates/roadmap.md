@@ -1,6 +1,51 @@
-# Roadmap
+# Product Roadmap
 
-## Delivered in v0.7.1
+## Delivered in v0.7.2 — Release Decision Clarity & Expanded Validation Coverage
+
+### Release Decision Clarity
+
+- Clearer Release Readiness Semantics
+- Clearer Release Recommendation Semantics
+- Improved interpretation of release evaluation results
+- More consistent communication of release decisions and recommendations
+
+### Historical Trend & Report Validation
+
+- Historical Trend Generation Tests
+- Historical Trend Data Validation Coverage
+- Report Completeness Regression Tests
+- Validation of expected report content and generated outputs
+
+### Slack Notification Validation
+
+- Manual Validation Payload Generation Tests
+- Pull Request Validation Payload Generation Tests
+- Push Event Payload Suppression Tests
+- Missing Slack Channel Configuration Validation
+- Slack Block Count Validation
+  - 45 or fewer blocks: Pass
+  - 46–50 blocks: Pass with Warning
+  - More than 50 blocks: Fail Validation
+- Slack Section Text Length Validation
+
+### Release Governance Validation
+
+- Release Governance Enforcement Unit Tests
+- Expanded Validation of Governance Enforcement Behavior
+- Regression Protection for Release Authorization Rules
+- Validation of Governance Report Handling
+
+### Regression & Quality Improvements
+
+- Expanded Historical Analytics Test Coverage
+- Expanded Report Completeness Test Coverage
+- Expanded Slack Notification Test Coverage
+- Expanded Release Governance Test Coverage
+- Improved confidence in release decision and notification behavior
+
+---
+
+## Delivered in v0.7.1 — Stability, Bug Fixes & Regression Validation
 
 ### Stability & Bug Fixes
 
@@ -36,7 +81,7 @@
 
 ---
 
-## Delivered in v0.7.0
+## Delivered in v0.7.0 — Quality Intelligence & Release Governance
 
 ### Quality Intelligence
 
@@ -69,7 +114,7 @@
 
 ---
 
-## Delivered in v0.6.0
+## Delivered in v0.6.0 — Reporting Quality & Validation
 
 ### Reporting Accuracy
 
@@ -92,7 +137,7 @@
 
 ---
 
-## Delivered in v0.5.0
+## Delivered in v0.5.0 — Unified Reporting Platform
 
 ### Unified Reporting Platform
 
@@ -108,7 +153,7 @@
 
 ---
 
-## Planned for v0.8.0
+## Planned for v0.8.0 — Historical Analytics & Predictive Quality
 
 ### Multi-Run Historical Analytics
 
@@ -137,3 +182,11 @@
 - Microsoft Teams Notifications
 - Executive Summary Notifications
 - Stakeholder-Focused Reports
+
+---
+
+## Roadmap Notes
+
+- Delivered items represent capabilities included in the corresponding release scope.
+- Planned items are future enhancements and should not be considered implemented until completed and released.
+- Release scope and implementation status should be verified against the repository, automated tests, and published release assets.

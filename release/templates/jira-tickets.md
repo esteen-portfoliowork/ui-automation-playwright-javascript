@@ -1,8 +1,8 @@
 # Jira Tickets
 
-Document Version: v0.7.1
+Document Version: v0.7.2
 
-The list contains tickets from v0.7.0 to v0.7.1
+The list contains tickets from v0.7.0 to v0.7.2
 
 | Jira ID | Type | Status | Description |
 |--------|----------|-------|-----------------------|
@@ -23,10 +23,14 @@ The list contains tickets from v0.7.0 to v0.7.1
 | KAN-98 | Story | Done | Historical data parsing can interrupt analytics generation |
 | KAN-99 | Task | Done | Slack generator does not exit for Push events |
 | KAN-107 | Task | Done | Strengthen v0.7.1 Regression Test Coverage and CI Validation |
+| KAN-100 | Story | Done | Add Release Governance Enforcement Unit Tests |
+| KAN-103 | Story | Done | Add Tests for Slack Notification Generation |
+| KAN-105 | Story | Done | Add Historical Trend and Report Completeness Tests |
+| KAN-104 | Story | Done | Make Release Readiness and Recommendation Semantics Clearer |
 
 ## GitHub Issue Tickets
 
-The list contains tickets from v0.7.0 to v0.7.1
+The list contains tickets from v0.7.0 to v0.7.2
 
 | Status | Description |
 |-------|-----------------------|
@@ -54,13 +58,19 @@ The list contains tickets from v0.7.0 to v0.7.1
 | Closed | KAN-99-Bug01 - UI Playwright - JavaScript: Fix Push Validation failure after update on Slack notification |
 | Closed | KAN-107 - UI Playwright - JavaScript: Strengthen v0.7.1 Regression Test Coverage and CI Validation |
 | Closed | KAN-33-Doc08 - UI Playwright - JavaScript: Update Documentation and Release Assets for v0.7.1 Test Tagging Features |
+| Closed | UI Playwright - JavaScript: Update Release Drafter |
+| Closed | KAN-105 - UI Playwright - JavaScript: Add Historical Trend and Report Completeness Tests |
+| Closed | KAN-104 - UI Playwright - JavaScript: Make Release Readiness and Recommendation Semantics Clearer |
+| Closed | KAN-103 - UI Playwright - JavaScript: Add Tests for Slack Notification Generation |
+| Closed | KAN-100 - UI Playwright - JavaScript: Add Release Governance Enforcement Unit Tests |
+| Closed | KAN-33-Doc09 - UI Playwright - JavaScript: Update Documentation and Release Assets for v0.7.2 Test Tagging Features |
 
 ## Release Metadata
 
 | Item | Value |
 |--------|--------|
-| Release Version | v0.7.1 |
+| Release Version | v0.7.2 |
 | Release Date | 2026-12-08 |
 | Release Focus | Stability, Bug Fixes & Regression Validation |
-| Previous Release | v0.7.0 |
+| Previous Release | v0.7.1 |
 | Repository | UI Playwright - JavaScript |
