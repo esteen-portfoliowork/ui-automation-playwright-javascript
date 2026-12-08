@@ -358,3 +358,50 @@ test('TSI remains unavailable when insufficient history exists', () => {
   }
 
 });
+
+test('should handle missing historical data without crashing', () => {
+    const cwd = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'risk-report-missing-history-')
+    );
+
+    try {
+        createPlaywrightResults(cwd);
+
+        const result = spawnSync(
+            process.execPath,
+            [SCRIPT],
+            {
+                cwd,
+                encoding: 'utf8'
+            }
+        );
+
+        assert.equal(
+            result.status,
+            0,
+            result.stderr
+        );
+
+        const riskAnalysis = JSON.parse(
+            fs.readFileSync(
+                path.join(cwd, 'risk-analysis.json'),
+                'utf8'
+            )
+        );
+
+        assert.equal(
+            riskAnalysis.testStabilityIndex.available,
+            false
+        );
+
+        assert.equal(
+            riskAnalysis.testStabilityIndex.score,
+            null
+        );
+    } finally {
+        fs.rmSync(cwd, {
+            recursive: true,
+            force: true
+        });
+    }
+});
