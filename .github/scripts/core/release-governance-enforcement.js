@@ -1,3 +1,5 @@
+const fs = require('node:fs');
+
 const {
     validateException,
     getRequiredApprovals,
@@ -9,6 +11,34 @@ function sameStringArray(actual, expected) {
     return Array.isArray(actual) &&
         actual.length === expected.length &&
         actual.every((value, index) => value === expected[index]);
+}
+
+function readGovernanceReport(filePath) {
+    if (!fs.existsSync(filePath)) {
+        return {
+            valid: false,
+            report: null,
+            error: 'Governance report is missing.'
+        };
+    }
+
+    try {
+        const report = JSON.parse(
+            fs.readFileSync(filePath, 'utf8')
+        );
+
+        return {
+            valid: true,
+            report,
+            error: null
+        };
+    } catch (error) {
+        return {
+            valid: false,
+            report: null,
+            error: `Governance report contains invalid JSON: ${error.message}`
+        };
+    }
 }
 
 // Validates report fields and consistency
@@ -250,6 +280,7 @@ function evaluateGovernanceEnforcement(report, config = {}, now) {
 }
 
 module.exports = {
+    readGovernanceReport,
     validateGovernanceReport,
     evaluateGovernanceEnforcement
 };
