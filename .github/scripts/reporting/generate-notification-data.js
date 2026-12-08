@@ -483,7 +483,6 @@ function formatSlowestModule() {
 }
 
 function formatReleaseReadiness() {
-
     if (!riskResult.available) {
         return '⚪ Release Quality data unavailable.';
     }
@@ -504,50 +503,51 @@ function formatReleaseReadiness() {
         'UNKNOWN': '⚪'
     }[item.status] || '⚪';
 
-    const qualityScore = item.qualityScore;
-
-    const scores = item.componentScores;
-    const quality = item.componentQualityScores;
-    const metrics = item.metrics;
-    const weights = item.componentWeights;
+    const scores = item.componentScores || {};
+    const metrics = item.metrics || {};
+    const weights = item.componentWeights || {};
 
     return [
-        `${emoji} *${item.status}*`,
+        `${emoji} *${item.status || 'UNKNOWN'}*`,
 
-        `*Release Quality Score:* ${qualityScore}/100`,
+        `*Release Quality Score:* ${
+            isValidNumber(item.qualityScore)
+                ? `${item.qualityScore}/100`
+                : 'N/A'
+        }`,
 
-        `*Reason:* ${item.reason}`,
+        `*Reason:* ${item.reason || 'N/A'}`,
 
         '',
 
         '*Component Breakdown*',
 
-        `• Pass Rate: ${metrics.passRate.toFixed(2)}% | ` +
-        `${weights.passRate}% | ` +
-        `${scores.passRate.toFixed(2)} points`,
+        `• Pass Rate: ${formatPercentage(metrics.passRate)} | ` +
+        `${weights.passRate ?? 'N/A'}% | ` +
+        `${formatNumber(scores.passRate)} points`,
 
-        `• Failure Rate: ${metrics.failureRate.toFixed(2)}% | ` +
-        `${weights.failureRate}% | ` +
-        `${scores.failureRate.toFixed(2)} points`,
+        `• Failure Rate: ${formatPercentage(metrics.failureRate)} | ` +
+        `${weights.failureRate ?? 'N/A'}% | ` +
+        `${formatNumber(scores.failureRate)} points`,
 
-        `• Flaky Rate: ${metrics.flakyRate.toFixed(2)}% | ` +
-        `${weights.flakyRate}% | ` +
-        `${scores.flakyRate.toFixed(2)} points`,
+        `• Flaky Rate: ${formatPercentage(metrics.flakyRate)} | ` +
+        `${weights.flakyRate ?? 'N/A'}% | ` +
+        `${formatNumber(scores.flakyRate)} points`,
 
-        `• Module Health: ${metrics.lowestModuleHealthScore.toFixed(2)}% | ` +
-        `${weights.moduleRisk}% | ` +
-        `${scores.moduleHealth.toFixed(2)} points`,
+        `• Module Health: ${formatNullablePercentage(metrics.lowestModuleHealthScore)} | ` +
+        `${weights.moduleRisk ?? 'N/A'}% | ` +
+        `${formatNumber(scores.moduleHealth)} points`,
 
         `• Performance: ${formatDuration(metrics.averageTestDurationMs)} | ` +
-        `${weights.performance}% | ` +
-        `${scores.performance.toFixed(2)} points`,
+        `${weights.performance ?? 'N/A'}% | ` +
+        `${formatNumber(scores.performance)} points`,
 
         '',
 
         '*Additional Quality Indicators*',
 
         `• Test Stability Index: ${
-            metrics.testStabilityIndex !== null
+            isValidNumber(metrics.testStabilityIndex)
                 ? `${metrics.testStabilityIndex}/100`
                 : 'Unavailable'
         }`,
