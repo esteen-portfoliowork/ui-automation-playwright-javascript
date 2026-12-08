@@ -1,3 +1,7 @@
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
@@ -496,3 +500,91 @@ test('invalid governance report primitive is rejected', () => {
 
     assert.equal(result.valid, false);
 });
+
+
+test('missing governance JSON is rejected', () => {
+    const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'governance-test-')
+    );
+
+    try {
+        const reportPath = path.join(
+            tempDir,
+            'release-governance.json'
+        );
+
+        const result = readGovernanceReport(reportPath);
+
+        assert.equal(result.valid, false);
+        assert.equal(result.report, null);
+        assert.match(result.error, /missing/i);
+    } finally {
+        fs.rmSync(tempDir, {
+            recursive: true,
+            force: true
+        });
+    }
+});
+
+test('invalid governance JSON is rejected', () => {
+    const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'governance-test-')
+    );
+
+    try {
+        const reportPath = path.join(
+            tempDir,
+            'release-governance.json'
+        );
+
+        fs.writeFileSync(
+            reportPath,
+            '{ invalid json',
+            'utf8'
+        );
+
+        const result = readGovernanceReport(reportPath);
+
+        assert.equal(result.valid, false);
+        assert.equal(result.report, null);
+        assert.match(result.error, /invalid JSON/i);
+    } finally {
+        fs.rmSync(tempDir, {
+            recursive: true,
+            force: true
+        });
+    }
+});
+
+test('valid governance JSON is loaded successfully', () => {
+    const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'governance-test-')
+    );
+
+    try {
+        const reportPath = path.join(
+            tempDir,
+            'release-governance.json'
+        );
+
+        const report = createReport('GO');
+
+        fs.writeFileSync(
+            reportPath,
+            JSON.stringify(report),
+            'utf8'
+        );
+
+        const result = readGovernanceReport(reportPath);
+
+        assert.equal(result.valid, true);
+        assert.deepEqual(result.report, report);
+        assert.equal(result.error, null);
+    } finally {
+        fs.rmSync(tempDir, {
+            recursive: true,
+            force: true
+        });
+    }
+});
+
