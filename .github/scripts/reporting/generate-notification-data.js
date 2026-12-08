@@ -713,16 +713,13 @@ function formatTagExecution() {
     const tags = (analytics.tags || [])
         .map(item => {
 
-            const riskScore =
-                Number.isFinite(item.riskScore)
-                    ? `${item.riskScore.toFixed(2)}%`
-                    : 'N/A';
+            const riskScore = isValidNumber(item.riskScore)
+                ? formatPercentage(item.riskScore)
+                : 'N/A';
 
-            const healthScore =
-                item.healthScore !== null &&
-                Number.isFinite(item.healthScore)
-                    ? `${item.healthScore.toFixed(2)}%`
-                    : 'N/A';
+            const healthScore = formatNullablePercentage(
+                item.healthScore
+            );
 
             const healthStatus =
                 item.healthStatus || '⚪ Unknown';
@@ -735,7 +732,7 @@ function formatTagExecution() {
                 `Failed: ${item.failed}`,
                 `Flaky: ${item.flaky}`,
                 `Skipped: ${item.skipped}`,
-                `Pass Rate: ${Number(item.passRate).toFixed(2)}%`,
+                `Pass Rate: ${formatPercentage(item.passRate)}`,
                 `Tag Risk Score: ${riskScore}`,
                 `Tag Health Score: ${healthScore}`,
                 `Health Status: ${healthStatus}`
