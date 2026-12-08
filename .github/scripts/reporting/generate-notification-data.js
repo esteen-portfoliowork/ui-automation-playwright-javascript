@@ -637,14 +637,12 @@ function formatApplicationHealth() {
             const module = applicationRiskMap.get(item.application);
 
             const riskScore = module
-                ? `${module.riskScore.toFixed(2)}%`
+                ? formatNullablePercentage(module.riskScore)
                 : 'N/A';
 
-            const healthScore =
-                module?.healthScore !== null &&
-                module?.healthScore !== undefined
-                    ? `${module.healthScore.toFixed(2)}%`
-                    : 'N/A';
+            const healthScore = module
+                ? formatNullablePercentage(module.healthScore)
+                : 'N/A';
 
             return [
                 `• *${item.application}*`,
