@@ -96,7 +96,11 @@ const releaseReadiness = readJson(
 const exceptionPath = resolveReleaseExceptionFile(rootDir);
 
 const exception = exceptionPath
-    ? readJson(path.relative(rootDir, exceptionPath))
+    ? readJson(
+        path.isAbsolute(exceptionPath)
+            ? path.relative(rootDir, exceptionPath)
+            : exceptionPath
+    )
     : null;
 
 const evidence = {
@@ -147,9 +151,11 @@ const missingEvidence =
         : [];
 
 const report = {
+    ...governance,
+
     schemaVersion: '1.0.0',
 
-    ...governance,
+    generatedAt: new Date().toISOString(),
 
     recommendation:
         recommendation?.recommendation || 'UNAVAILABLE',
@@ -202,6 +208,11 @@ const report = {
 
     automaticDeployment: false
 };
+
+writeJson(
+    'release-governance.json',
+    report
+);
 
 // Helpers for readable Markdown table values.
 function formatValue(value) {

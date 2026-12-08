@@ -426,7 +426,13 @@ jobs:
       - name: 🔍 Debug Governance Report
         if: always()
         run: |
-          cat release-governance.json
+          if [ -f release-governance.json ]; then
+            echo "✅ Release Governance JSON found."
+            cat release-governance.json
+          else
+            echo "::warning::release-governance.json was not generated."
+            echo "Check the Generate Release Governance step for the original error."
+          fi
 
       - name: 🕵️ Validate Release Governance Enforcement
         if: always()
