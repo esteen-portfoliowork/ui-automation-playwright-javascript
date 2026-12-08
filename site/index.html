@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>QA Reporting Portal</title>
+
+    <link rel="stylesheet" href="./assets/css/styles.css">
+    <script src="./assets/js/app.js" defer></script>
+</head>
+
+<body>
+
+<header class="header">
+    <div class="brand">
+        <span class="brand-icon">🎭</span>
+        <div>
+            <h1>QA Reporting Portal</h1>
+            <p>Playwright Automation Framework</p>
+        </div>
+    </div>
+
+    <nav class="navigation">
+        <a href="#overview">Overview</a>
+        <a href="#dashboard">Dashboard</a>
+        <a href="#allure">Allure Reports</a>
+        <a href="#history">History</a>
+        <a href="#documentation">Documentation</a>
+    </nav>
+</header>
+
+<main class="container">
+
+    <section id="overview" class="hero">
+        <p class="eyebrow">QUALITY ENGINEERING PLATFORM</p>
+
+        <h2>Quality Visibility Across Every Test Execution</h2>
+
+        <p>
+            Centralized test reporting, quality analytics,
+            historical trends, and detailed Allure reports.
+        </p>
+
+        <div class="hero-actions">
+            <a href="#dashboard" class="primary-button">
+                View QA Dashboard
+            </a>
+
+            <a href="#allure" class="secondary-button">
+                Explore Allure Reports
+            </a>
+        </div>
+    </section>
+
+    <section id="dashboard" class="section">
+
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">QUALITY INTELLIGENCE</p>
+                <h2>Execution Overview</h2>
+            </div>
+
+            <span id="dashboard-status" class="status">
+                Loading
+            </span>
+        </div>
+
+        <div class="metrics-grid">
+
+            <article class="metric-card">
+                <p>Total Tests</p>
+                <h3 id="total-tests">--</h3>
+            </article>
+
+            <article class="metric-card">
+                <p>Passed</p>
+                <h3 id="passed-tests">--</h3>
+            </article>
+
+            <article class="metric-card">
+                <p>Failed</p>
+                <h3 id="failed-tests">--</h3>
+            </article>
+
+            <article class="metric-card">
+                <p>Flaky</p>
+                <h3 id="flaky-tests">--</h3>
+            </article>
+
+        </div>
+
+        <div class="metrics-grid">
+
+            <article class="metric-card">
+                <p>Pass Rate</p>
+                <h3 id="pass-rate">--</h3>
+            </article>
+
+            <article class="metric-card">
+                <p>Quality Score</p>
+                <h3 id="quality-score">--</h3>
+            </article>
+
+            <article class="metric-card">
+                <p>Module Health</p>
+                <h3 id="module-health">--</h3>
+            </article>
+
+            <article class="metric-card">
+                <p>Test Stability</p>
+                <h3 id="test-stability">--</h3>
+            </article>
+
+        </div>
+
+        <p id="dashboard-message" class="empty-state">
+            Reporting data is not available yet.
+        </p>
+
+    </section>
+
+    <section id="allure" class="section">
+
+        <p class="eyebrow">DETAILED TEST REPORTING</p>
+        <h2>Allure Reports</h2>
+
+        <div class="feature-card">
+            <h3>Latest Allure Report</h3>
+
+            <p id="allure-message">
+                Allure report publication has not been configured yet.
+            </p>
+
+            <a id="allure-link"
+               class="primary-button"
+               href="#allure"
+               hidden>
+                Open Allure Report
+            </a>
+        </div>
+
+        <div class="feature-card">
+            <h3>Historical Allure Reports</h3>
+
+            <p>
+                Previous scheduled execution reports will be
+                available here.
+            </p>
+        </div>
+
+    </section>
+
+    <section id="history" class="section">
+
+        <p class="eyebrow">SCHEDULED QUALITY MONITORING</p>
+        <h2>Historical Test Trends</h2>
+
+        <div class="feature-card">
+            <p id="history-message">
+                Historical reporting is awaiting scheduled execution data.
+            </p>
+
+            <p class="muted">
+                Only validated scheduled executions contribute
+                to historical trend calculations.
+            </p>
+        </div>
+
+    </section>
+
+    <section id="documentation" class="section">
+
+        <p class="eyebrow">PROJECT RESOURCES</p>
+        <h2>Documentation</h2>
+
+        <div class="feature-card">
+            <p>
+                Access framework architecture, implementation
+                guides, best practices, and release documentation.
+            </p>
+
+            <p class="muted">
+                Documentation links will be connected in a
+                subsequent implementation.
+            </p>
+        </div>
+
+    </section>
+
+</main>
+
+<footer class="footer">
+    <p>QA Reporting Portal · Playwright Automation Framework</p>
+    <p>Automated Quality Reporting and Intelligence</p>
+</footer>
+
+</body>
+</html>
