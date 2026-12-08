@@ -287,6 +287,11 @@ const notificationData = {
     // Historical Trend
     historicalTrend: historical,
 
+    historicalTrendAvailability: {
+        available: historicalResult.available,
+        reason: historicalResult.reason
+    },
+
     // Pull Request Context
     pr: {
         number: process.env.PR_NUMBER || 'N/A',
