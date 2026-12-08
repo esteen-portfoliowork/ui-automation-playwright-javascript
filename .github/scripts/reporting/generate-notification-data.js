@@ -344,6 +344,29 @@ function formatDuration(ms) {
     return `${(ms / 1000).toFixed(2)}s`;
 }
 
+function isValidNumber(value) {
+    return typeof value === 'number' &&
+        Number.isFinite(value);
+}
+
+function formatNumber(value, decimals = 2) {
+    return isValidNumber(value)
+        ? value.toFixed(decimals)
+        : 'N/A';
+}
+
+function formatPercentage(value) {
+    return isValidNumber(value)
+        ? `${value.toFixed(2)}%`
+        : 'N/A';
+}
+
+function formatNullablePercentage(value) {
+    return value === null || value === undefined
+        ? 'N/A'
+        : formatPercentage(value);
+}
+
 function formatFailedModules() {
     if (!riskResult.available) {
         return '⚪ Failed module data unavailable.';
