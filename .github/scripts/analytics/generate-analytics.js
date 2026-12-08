@@ -95,7 +95,9 @@ for (const test of tests) {
     addTestStatus(application, test.status);
     addTestStatus(module, test.status);
 
-    const testTags = test.tags;
+    const testTags = Array.isArray(test.tags)
+        ? test.tags
+        : [];
 
     if (
         testTags.length === 0 &&
