@@ -358,3 +358,91 @@ test('TSI remains unavailable when insufficient history exists', () => {
   }
 
 });
+
+
+test('should handle missing historical data without crashing', () => {
+    const cwd = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'risk-report-missing-history-')
+    );
+
+    fs.mkdirSync(
+        path.join(cwd, 'playwright-report'),
+        { recursive: true }
+    );
+
+    // Intentionally do not create the history directory
+    // or previous-summary.json file.
+
+    fs.writeFileSync(
+        path.join(cwd, 'playwright-report/results.json'),
+        JSON.stringify({
+            suites: [{
+                file: 'tests/sauce-demo/login.spec.js',
+                specs: [{
+                    title: 'Login works',
+                    file: 'tests/sauce-demo/login.spec.js',
+                    tests: [{
+                        title: 'valid user can log in',
+                        status: 'expected',
+                        projectName: 'chromium',
+                        location: {
+                            file: 'tests/sauce-demo/login.spec.js',
+                            line: 1,
+                            column: 1
+                        },
+                        results: [{
+                            status: 'passed',
+                            duration: 120
+                        }]
+                    }]
+                }]
+            }]
+        })
+    );
+
+    try {
+        const result = spawnSync(
+            process.execPath,
+            [SCRIPT],
+            {
+                cwd,
+                encoding: 'utf8',
+                env: process.env
+            }
+        );
+
+        assert.equal(
+            result.status,
+            0,
+            result.stderr || result.stdout
+        );
+
+        const riskAnalysis = JSON.parse(
+            fs.readFileSync(
+                path.join(cwd, 'risk-analysis.json'),
+                'utf8'
+            )
+        );
+
+        assert.equal(
+            riskAnalysis.testStabilityIndex.available,
+            false
+        );
+
+        assert.equal(
+            riskAnalysis.testStabilityIndex.score,
+            null
+        );
+
+        assert.match(
+            riskAnalysis.testStabilityIndex.reason,
+            /historical|history|unavailable/i
+        );
+
+    } finally {
+        fs.rmSync(cwd, {
+            recursive: true,
+            force: true
+        });
+    }
+});

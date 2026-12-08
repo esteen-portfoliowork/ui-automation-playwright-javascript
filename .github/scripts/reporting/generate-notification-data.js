@@ -8,24 +8,24 @@ const {
     setOutput
 } = require('./report-utils');
 
-// ---------- Read generated data ----------
-function readJson(filePath) {
-    if (!fs.existsSync(filePath)) {
-        throw new Error(
-            `Required reporting data not found: ${filePath}`
-        );
-    }
+// // ---------- Read generated data ----------
+// function readJson(filePath) {
+//     if (!fs.existsSync(filePath)) {
+//         throw new Error(
+//             `Required reporting data not found: ${filePath}`
+//         );
+//     }
 
-    try {
-        return JSON.parse(
-            fs.readFileSync(filePath, 'utf8')
-        );
-    } catch (error) {
-        throw new Error(
-            `Unable to read ${filePath}: ${error.message}`
-        );
-    }
-}
+//     try {
+//         return JSON.parse(
+//             fs.readFileSync(filePath, 'utf8')
+//         );
+//     } catch (error) {
+//         throw new Error(
+//             `Unable to read ${filePath}: ${error.message}`
+//         );
+//     }
+// }
 
 // const analytics = readJson('analytics.json');
 // const risk = readJson('risk-analysis.json');
@@ -287,6 +287,11 @@ const notificationData = {
     // Historical Trend
     historicalTrend: historical,
 
+    historicalTrendAvailability: {
+        available: historicalResult.available,
+        reason: historicalResult.reason
+    },
+
     // Pull Request Context
     pr: {
         number: process.env.PR_NUMBER || 'N/A',
@@ -324,7 +329,16 @@ const notificationData = {
         missingEvidence:
             releaseGovernance.missingEvidence,
         reasons: releaseGovernance.reasons,
-        deploymentAuthorization: false
+        deploymentAuthorization: false,
+        exceptionAccepted:
+            releaseGovernance.exceptionAccepted ?? false,
+        exceptionDetails:
+            releaseGovernance.exceptionDetails ?? null,
+        acceptedExceptionDetails:
+            releaseGovernance.acceptedExceptionDetails ?? null,
+        qualityGateOverrideAllowed:
+            releaseGovernance.qualityGateOverrideAllowed ?? false,
+        automaticDeployment: false,
     },
 
     // Notification Configuration
@@ -342,6 +356,29 @@ function formatDuration(ms) {
     }
 
     return `${(ms / 1000).toFixed(2)}s`;
+}
+
+function isValidNumber(value) {
+    return typeof value === 'number' &&
+        Number.isFinite(value);
+}
+
+function formatNumber(value, decimals = 2) {
+    return isValidNumber(value)
+        ? value.toFixed(decimals)
+        : 'N/A';
+}
+
+function formatPercentage(value) {
+    return isValidNumber(value)
+        ? `${value.toFixed(2)}%`
+        : 'N/A';
+}
+
+function formatNullablePercentage(value) {
+    return value === null || value === undefined
+        ? 'N/A'
+        : formatPercentage(value);
 }
 
 function formatFailedModules() {
@@ -410,14 +447,14 @@ function formatTopRiskModule() {
     }
 
     return [
-        `🚩 *${item.application} / ${item.module}*`,
-        `• Failed: ${item.failed}`,
-        `• Flaky: ${item.flaky}`,
-        `• Failure Rate: ${item.failureRate.toFixed(2)}%`,
-        `• Flaky Rate: ${item.flakyRate.toFixed(2)}%`,
-        `• Module Risk Score: *${item.riskScore.toFixed(2)}%*`,
-        `• Module Health Score: *${item.healthScore === null ? 'N/A' : `${item.healthScore.toFixed(2)}%`}*`,
-        `• Risk Level: ${item.riskLevel}`,
+        `🚩 *${item.application || 'Unknown'} / ${item.module || 'Unknown'}*`,
+        `• Failed: ${item.failed ?? 'N/A'}`,
+        `• Flaky: ${item.flaky ?? 'N/A'}`,
+        `• Failure Rate: ${formatPercentage(item.failureRate)}`,
+        `• Flaky Rate: ${formatPercentage(item.flakyRate)}`,
+        `• Module Risk Score: *${formatNullablePercentage(item.riskScore)}*`,
+        `• Module Health Score: *${formatNullablePercentage(item.healthScore)}*`,
+        `• Risk Level: ${item.riskLevel || 'Unknown'}`,
         `• Health Status: ${item.healthStatus || '⚪ Unknown'}`
     ].join('\n');
 }
@@ -429,31 +466,37 @@ function formatSlowestModule() {
 
     const item = risk.slowestModule;
 
+    if (!item) {
+        return 'No execution duration data available.';
+    }
+
     const module = (risk.modules || []).find(
         entry =>
             entry.application === item.application &&
             entry.module === item.module
     );
 
-    if (!item) {
-        return 'No execution duration data available.';
-    }
+    const riskScore = module
+        ? formatNullablePercentage(module.riskScore)
+        : 'N/A';
+
+    const healthScore = module
+        ? formatNullablePercentage(module.healthScore)
+        : 'N/A';
 
     return [
-        `🐢 *${item.application} / ${item.module}*`,
+        `🐢 *${item.application || 'Unknown'} / ${item.module || 'Unknown'}*`,
         `• Total Duration: *${formatDuration(item.durationMs)}*`,
         `• Average Duration: ${formatDuration(item.averageDurationMs)}`,
-        `• Tests Measured: ${item.durationTestCount}`,
-        `• Failed: ${item.failed}`,
-        `• Flaky: ${item.flaky}`,
-        `• Module Risk Score: ${module ? `${module.riskScore.toFixed(2)}%` : 'N/A'}`,
-        `• Module Health Score: ${module?.healthScore !== null && module?.healthScore !== undefined ? `${module.healthScore.toFixed(2)}%` : 'N/A'} | ${module?.healthStatus || '⚪ Unknown'}`
+        `• Tests Measured: ${item.durationTestCount ?? 'N/A'}`,
+        `• Failed: ${item.failed ?? 'N/A'}`,
+        `• Flaky: ${item.flaky ?? 'N/A'}`,
+        `• Module Risk Score: ${riskScore}`,
+        `• Module Health Score: ${healthScore} | ${module?.healthStatus || '⚪ Unknown'}`
     ].join('\n');
 }
 
-
 function formatReleaseReadiness() {
-
     if (!riskResult.available) {
         return '⚪ Release Quality data unavailable.';
     }
@@ -474,50 +517,51 @@ function formatReleaseReadiness() {
         'UNKNOWN': '⚪'
     }[item.status] || '⚪';
 
-    const qualityScore = item.qualityScore;
-
-    const scores = item.componentScores;
-    const quality = item.componentQualityScores;
-    const metrics = item.metrics;
-    const weights = item.componentWeights;
+    const scores = item.componentScores || {};
+    const metrics = item.metrics || {};
+    const weights = item.componentWeights || {};
 
     return [
-        `${emoji} *${item.status}*`,
+        `${emoji} *${item.status || 'UNKNOWN'}*`,
 
-        `*Release Quality Score:* ${qualityScore}/100`,
+        `*Release Quality Score:* ${
+            isValidNumber(item.qualityScore)
+                ? `${item.qualityScore}/100`
+                : 'N/A'
+        }`,
 
-        `*Reason:* ${item.reason}`,
+        `*Reason:* ${item.reason || 'N/A'}`,
 
         '',
 
         '*Component Breakdown*',
 
-        `• Pass Rate: ${metrics.passRate.toFixed(2)}% | ` +
-        `${weights.passRate}% | ` +
-        `${scores.passRate.toFixed(2)} points`,
+        `• Pass Rate: ${formatPercentage(metrics.passRate)} | ` +
+        `${weights.passRate ?? 'N/A'}% | ` +
+        `${formatNumber(scores.passRate)} points`,
 
-        `• Failure Rate: ${metrics.failureRate.toFixed(2)}% | ` +
-        `${weights.failureRate}% | ` +
-        `${scores.failureRate.toFixed(2)} points`,
+        `• Failure Rate: ${formatPercentage(metrics.failureRate)} | ` +
+        `${weights.failureRate ?? 'N/A'}% | ` +
+        `${formatNumber(scores.failureRate)} points`,
 
-        `• Flaky Rate: ${metrics.flakyRate.toFixed(2)}% | ` +
-        `${weights.flakyRate}% | ` +
-        `${scores.flakyRate.toFixed(2)} points`,
+        `• Flaky Rate: ${formatPercentage(metrics.flakyRate)} | ` +
+        `${weights.flakyRate ?? 'N/A'}% | ` +
+        `${formatNumber(scores.flakyRate)} points`,
 
-        `• Module Health: ${metrics.lowestModuleHealthScore.toFixed(2)}% | ` +
-        `${weights.moduleRisk}% | ` +
-        `${scores.moduleHealth.toFixed(2)} points`,
+        `• Module Health: ${formatNullablePercentage(metrics.lowestModuleHealthScore)} | ` +
+        `${weights.moduleRisk ?? 'N/A'}% | ` +
+        `${formatNumber(scores.moduleHealth)} points`,
 
         `• Performance: ${formatDuration(metrics.averageTestDurationMs)} | ` +
-        `${weights.performance}% | ` +
-        `${scores.performance.toFixed(2)} points`,
+        `${weights.performance ?? 'N/A'}% | ` +
+        `${formatNumber(scores.performance)} points`,
 
         '',
 
         '*Additional Quality Indicators*',
 
         `• Test Stability Index: ${
-            metrics.testStabilityIndex !== null
+            isValidNumber(metrics.testStabilityIndex)
                 ? `${metrics.testStabilityIndex}/100`
                 : 'Unavailable'
         }`,
@@ -537,7 +581,6 @@ function formatReleaseReadiness() {
 }
 
 function formatReleaseRecommendation() {
-
     const item = releaseRecommendation;
 
     const emoji = {
@@ -547,29 +590,38 @@ function formatReleaseRecommendation() {
         'REVIEW REQUIRED': '⚪'
     }[item.recommendation] || '⚪';
 
+    const metrics = item.metrics || {};
+    const reasons = Array.isArray(item.reasons)
+        ? item.reasons
+        : [];
+
+    const actions = Array.isArray(item.actions)
+        ? item.actions
+        : [];
+
     return [
-        `${emoji} *${item.recommendation}*`,
+        `${emoji} *${item.recommendation || 'REVIEW REQUIRED'}*`,
         '',
-        `*Explanation:* ${item.explanation}`,
+        `*Explanation:* ${item.explanation || 'N/A'}`,
         '',
         '*Reasons*',
-        ...item.reasons.map(
-            reason => `• ${reason}`
-        ),
+        ...(reasons.length
+            ? reasons.map(reason => `• ${reason}`)
+            : ['No reasons provided.']),
         '',
         '*Recommended Actions*',
-        ...item.actions.map(
-            action => `• ${action}`
-        ),
+        ...(actions.length
+            ? actions.map(action => `• ${action}`)
+            : ['No actions provided.']),
         '',
         `*Release Quality Score:* ${
-            item.metrics.releaseQualityScore ?? 'N/A'
+            metrics.releaseQualityScore ?? 'N/A'
         }`,
         `*Test Stability Index:* ${
-            item.metrics.testStabilityIndex ?? 'N/A'
+            metrics.testStabilityIndex ?? 'N/A'
         }`,
         `*Lowest Module Health:* ${
-            item.metrics.lowestModuleHealthScore ?? 'N/A'
+            metrics.lowestModuleHealthScore ?? 'N/A'
         }`,
         `*Quality Gate:* ${
             item.qualityGate?.status || 'UNKNOWN'
@@ -599,14 +651,12 @@ function formatApplicationHealth() {
             const module = applicationRiskMap.get(item.application);
 
             const riskScore = module
-                ? `${module.riskScore.toFixed(2)}%`
+                ? formatNullablePercentage(module.riskScore)
                 : 'N/A';
 
-            const healthScore =
-                module?.healthScore !== null &&
-                module?.healthScore !== undefined
-                    ? `${module.healthScore.toFixed(2)}%`
-                    : 'N/A';
+            const healthScore = module
+                ? formatNullablePercentage(module.healthScore)
+                : 'N/A';
 
             return [
                 `• *${item.application}*`,
@@ -642,14 +692,12 @@ function formatModuleBreakdown() {
         );
 
         const riskScore = module
-            ? `${module.riskScore.toFixed(2)}%`
+            ? formatNullablePercentage(module.riskScore)
             : 'N/A';
 
-        const healthScore =
-            module?.healthScore !== null &&
-            module?.healthScore !== undefined
-                ? `${module.healthScore.toFixed(2)}%`
-                : 'N/A';
+        const healthScore = module
+            ? formatNullablePercentage(module.healthScore)
+            : 'N/A';
 
         const healthStatus =
             module?.healthStatus || '⚪ Unknown';
@@ -679,16 +727,13 @@ function formatTagExecution() {
     const tags = (analytics.tags || [])
         .map(item => {
 
-            const riskScore =
-                Number.isFinite(item.riskScore)
-                    ? `${item.riskScore.toFixed(2)}%`
-                    : 'N/A';
+            const riskScore = isValidNumber(item.riskScore)
+                ? formatPercentage(item.riskScore)
+                : 'N/A';
 
-            const healthScore =
-                item.healthScore !== null &&
-                Number.isFinite(item.healthScore)
-                    ? `${item.healthScore.toFixed(2)}%`
-                    : 'N/A';
+            const healthScore = formatNullablePercentage(
+                item.healthScore
+            );
 
             const healthStatus =
                 item.healthStatus || '⚪ Unknown';
@@ -701,7 +746,7 @@ function formatTagExecution() {
                 `Failed: ${item.failed}`,
                 `Flaky: ${item.flaky}`,
                 `Skipped: ${item.skipped}`,
-                `Pass Rate: ${Number(item.passRate).toFixed(2)}%`,
+                `Pass Rate: ${formatPercentage(item.passRate)}`,
                 `Tag Risk Score: ${riskScore}`,
                 `Tag Health Score: ${healthScore}`,
                 `Health Status: ${healthStatus}`

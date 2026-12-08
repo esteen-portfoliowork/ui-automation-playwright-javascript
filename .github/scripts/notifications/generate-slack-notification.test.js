@@ -299,54 +299,67 @@ test('malformed notification-data.json causes generation failure', () => {
 
 });
 
-test('missing slack channel is rejected', () => {
 
-    const cwd = createWorkspace(
-        'workflow_dispatch'
-    );
-
-    const data = JSON.parse(
-        fs.readFileSync(
-            path.join(cwd, 'notification-data.json'),
-            'utf8'
-        )
-    );
-
-    delete data.notification.slackChannel;
-
-    fs.writeFileSync(
-        path.join(cwd, 'notification-data.json'),
-        JSON.stringify(data)
-    );
+test('should fail with a clear error when Slack channel is missing', () => {
+    const cwd = createWorkspace('workflow_dispatch');
 
     try {
+        // Remove the Slack channel from the existing test data.
+        const notificationData = JSON.parse(
+            fs.readFileSync(
+                path.join(cwd, 'notification-data.json'),
+                'utf8'
+            )
+        );
+
+        notificationData.notification.slackChannel = null;
+
+        fs.writeFileSync(
+            path.join(cwd, 'notification-data.json'),
+            JSON.stringify(notificationData, null, 2),
+            'utf8'
+        );
+
+        writeReport(cwd, []);
 
         const result = spawnSync(
             process.execPath,
             [SCRIPT],
             {
-            cwd,
-            encoding: 'utf8',
-            env: {
-                ...process.env,
-                GITHUB_EVENT_NAME: 'workflow_dispatch'
-            }
+                cwd,
+                encoding: 'utf8',
+                env: {
+                    ...process.env,
+                    GITHUB_EVENT_NAME: 'workflow_dispatch'
+                }
             }
         );
 
-        assert.notEqual(result.status, 0);
+        assert.notEqual(
+            result.status,
+            0,
+            'Expected generation to fail when Slack channel is missing.'
+        );
+
+        assert.match(
+            result.stderr,
+            /Slack channel is missing/i
+        );
+
+        assert.equal(
+            fs.existsSync(
+                path.join(cwd, 'manual-slack.json')
+            ),
+            false,
+            'Manual Slack payload should not be generated.'
+        );
 
     } finally {
-
-    fs.rmSync(
-        cwd,
-        {
-        recursive: true,
-        force: true
-        }
-    );
+        fs.rmSync(cwd, {
+            recursive: true,
+            force: true
+        });
     }
-
 });
 
 test('45 or fewer Slack blocks pass without a warning', () => {
