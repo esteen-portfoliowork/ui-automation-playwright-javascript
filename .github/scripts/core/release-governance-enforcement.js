@@ -251,6 +251,35 @@ function validateGovernanceReport(
     };
 }
 
+// // Determines whether the decision blocks normal release progression
+// function evaluateGovernanceEnforcement(report, config = {}, now) {
+//     const validation = validateGovernanceReport(
+//         report,
+//         config,
+//         now || new Date().toISOString()
+//     );
+
+//     if (!validation.valid) {
+//         return {
+//             valid: false,
+//             blocked: true,
+//             errors: validation.errors
+//         };
+//     }
+
+//     const blocked = [
+//         'NO-GO',
+//         'REVIEW REQUIRED'
+//     ].includes(report.status);
+
+//     return {
+//         valid: true,
+//         blocked,
+//         errors: []
+//     };
+// }
+
+
 // Determines whether the decision blocks normal release progression
 function evaluateGovernanceEnforcement(report, config = {}, now) {
     const validation = validateGovernanceReport(
@@ -263,6 +292,8 @@ function evaluateGovernanceEnforcement(report, config = {}, now) {
         return {
             valid: false,
             blocked: true,
+            deploymentAuthorization: false,
+            automaticDeployment: false,
             errors: validation.errors
         };
     }
@@ -275,6 +306,8 @@ function evaluateGovernanceEnforcement(report, config = {}, now) {
     return {
         valid: true,
         blocked,
+        deploymentAuthorization: false,
+        automaticDeployment: false,
         errors: []
     };
 }
