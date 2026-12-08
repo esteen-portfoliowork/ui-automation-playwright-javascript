@@ -1,7 +1,7 @@
 {
-  "generatedAt": null,
+  "generatedAt": "2026-12-08T16:36:25.099Z",
   "execution": {
-    "eventName": null,
+    "eventName": "local",
     "runId": null,
     "runNumber": null
   },
@@ -30,10 +30,21 @@
     "moduleRiskScore": null,
     "releaseQualityScore": null
   },
-  "applicationHealth": {},
-  "riskAnalysis": {},
-  "releaseRecommendations": {},
-  "qualityGates": {},
-  "releaseReadiness": {},
-  "releaseGovernance": {}
+  "applicationHealth": null,
+  "riskAnalysis": null,
+  "releaseRecommendations": null,
+  "qualityGates": null,
+  "releaseReadiness": null,
+  "releaseGovernance": null,
+  "sourceErrors": {
+    "analytics": "Source path is not configured.",
+    "applicationHealth": "Source path is not configured.",
+    "qualityScoring": "Source path is not configured.",
+    "riskAnalysis": "Source path is not configured.",
+    "notificationData": "Source path is not configured.",
+    "releaseRecommendations": "Source path is not configured.",
+    "qualityGates": "Source path is not configured.",
+    "releaseReadiness": "Source path is not configured.",
+    "releaseGovernance": "Source path is not configured."
+  }
 }
