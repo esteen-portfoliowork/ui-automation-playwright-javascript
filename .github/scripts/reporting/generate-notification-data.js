@@ -429,25 +429,34 @@ function formatSlowestModule() {
 
     const item = risk.slowestModule;
 
+    // Check before accessing item.application or item.module.
+    if (!item) {
+        return 'No execution duration data available.';
+    }
+
     const module = (risk.modules || []).find(
         entry =>
             entry.application === item.application &&
             entry.module === item.module
     );
 
-    if (!item) {
-        return 'No execution duration data available.';
-    }
+    const riskScore = Number.isFinite(module?.riskScore)
+        ? `${module.riskScore.toFixed(2)}%`
+        : 'N/A';
+
+    const healthScore = Number.isFinite(module?.healthScore)
+        ? `${module.healthScore.toFixed(2)}%`
+        : 'N/A';
 
     return [
         `🐢 *${item.application} / ${item.module}*`,
         `• Total Duration: *${formatDuration(item.durationMs)}*`,
         `• Average Duration: ${formatDuration(item.averageDurationMs)}`,
-        `• Tests Measured: ${item.durationTestCount}`,
-        `• Failed: ${item.failed}`,
-        `• Flaky: ${item.flaky}`,
-        `• Module Risk Score: ${module ? `${module.riskScore.toFixed(2)}%` : 'N/A'}`,
-        `• Module Health Score: ${module?.healthScore !== null && module?.healthScore !== undefined ? `${module.healthScore.toFixed(2)}%` : 'N/A'} | ${module?.healthStatus || '⚪ Unknown'}`
+        `• Tests Measured: ${item.durationTestCount ?? 'N/A'}`,
+        `• Failed: ${item.failed ?? 'N/A'}`,
+        `• Flaky: ${item.flaky ?? 'N/A'}`,
+        `• Module Risk Score: ${riskScore}`,
+        `• Module Health Score: ${healthScore} | ${module?.healthStatus || '⚪ Unknown'}`
     ].join('\n');
 }
 
