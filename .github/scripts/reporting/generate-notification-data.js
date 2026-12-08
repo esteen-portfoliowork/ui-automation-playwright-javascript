@@ -8,24 +8,24 @@ const {
     setOutput
 } = require('./report-utils');
 
-// ---------- Read generated data ----------
-function readJson(filePath) {
-    if (!fs.existsSync(filePath)) {
-        throw new Error(
-            `Required reporting data not found: ${filePath}`
-        );
-    }
+// // ---------- Read generated data ----------
+// function readJson(filePath) {
+//     if (!fs.existsSync(filePath)) {
+//         throw new Error(
+//             `Required reporting data not found: ${filePath}`
+//         );
+//     }
 
-    try {
-        return JSON.parse(
-            fs.readFileSync(filePath, 'utf8')
-        );
-    } catch (error) {
-        throw new Error(
-            `Unable to read ${filePath}: ${error.message}`
-        );
-    }
-}
+//     try {
+//         return JSON.parse(
+//             fs.readFileSync(filePath, 'utf8')
+//         );
+//     } catch (error) {
+//         throw new Error(
+//             `Unable to read ${filePath}: ${error.message}`
+//         );
+//     }
+// }
 
 // const analytics = readJson('analytics.json');
 // const risk = readJson('risk-analysis.json');
