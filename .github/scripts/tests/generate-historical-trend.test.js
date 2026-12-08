@@ -43,7 +43,7 @@ function validHistoricalRun(overrides = {}) {
         flaky: 0,
         skipped: 0,
         passRate: 90,
-        failureRate: 10,
+        failRate: 10,
         flakyRate: 0,
         durationSeconds: 100,
         successful: true,
@@ -154,8 +154,9 @@ test('does not use an unsuccessful historical run as the baseline', (t) => {
     writeJson(workspace, HISTORY_PATH, {
         runs: [
             validHistoricalRun({
-                successful: false,
-                failed: 3
+                passed: 7,
+                failed: 3,
+                successful: false
             })
         ]
     });
