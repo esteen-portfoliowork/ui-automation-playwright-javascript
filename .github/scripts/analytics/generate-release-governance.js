@@ -58,16 +58,30 @@ const releaseReadiness = readJson(
     'release-readiness.json'
 );
 
+const {
+    resolveReleaseExceptionFile
+} = require('../core/release-exception-file');
+
 // const exception = readJson(
 //     'release-exception.json'
 // );
 
 // Release-specific exception records are stored with the governance
 // configuration. Do not read a similarly named repository-root file.
-const EXCEPTION_PATH =
-    '.github/config/release-exception.json';
+// const EXCEPTION_PATH =
+//     '.github/config/release-exception.json';
 
-const exception = readJson(EXCEPTION_PATH);
+// const exception = readJson(EXCEPTION_PATH);
+
+const exceptionPath = resolveReleaseExceptionFile(rootDir);
+
+let exception = null;
+
+if (exceptionPath) {
+    exception = JSON.parse(
+        fs.readFileSync(exceptionPath, 'utf8')
+    );
+}
 
 const evidence = {
     'playwright-results':
