@@ -567,7 +567,6 @@ function formatReleaseReadiness() {
 }
 
 function formatReleaseRecommendation() {
-
     const item = releaseRecommendation;
 
     const emoji = {
@@ -577,29 +576,38 @@ function formatReleaseRecommendation() {
         'REVIEW REQUIRED': '⚪'
     }[item.recommendation] || '⚪';
 
+    const metrics = item.metrics || {};
+    const reasons = Array.isArray(item.reasons)
+        ? item.reasons
+        : [];
+
+    const actions = Array.isArray(item.actions)
+        ? item.actions
+        : [];
+
     return [
-        `${emoji} *${item.recommendation}*`,
+        `${emoji} *${item.recommendation || 'REVIEW REQUIRED'}*`,
         '',
-        `*Explanation:* ${item.explanation}`,
+        `*Explanation:* ${item.explanation || 'N/A'}`,
         '',
         '*Reasons*',
-        ...item.reasons.map(
-            reason => `• ${reason}`
-        ),
+        ...(reasons.length
+            ? reasons.map(reason => `• ${reason}`)
+            : ['No reasons provided.']),
         '',
         '*Recommended Actions*',
-        ...item.actions.map(
-            action => `• ${action}`
-        ),
+        ...(actions.length
+            ? actions.map(action => `• ${action}`)
+            : ['No actions provided.']),
         '',
         `*Release Quality Score:* ${
-            item.metrics.releaseQualityScore ?? 'N/A'
+            metrics.releaseQualityScore ?? 'N/A'
         }`,
         `*Test Stability Index:* ${
-            item.metrics.testStabilityIndex ?? 'N/A'
+            metrics.testStabilityIndex ?? 'N/A'
         }`,
         `*Lowest Module Health:* ${
-            item.metrics.lowestModuleHealthScore ?? 'N/A'
+            metrics.lowestModuleHealthScore ?? 'N/A'
         }`,
         `*Quality Gate:* ${
             item.qualityGate?.status || 'UNKNOWN'
