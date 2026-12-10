@@ -818,6 +818,35 @@ function buildDashboardData(
             ])
     );
 
+    /**
+     * Preserve reporting source timestamps.
+     *
+     * Some existing reporting generators do not currently
+     * provide a generatedAt property.
+     *
+     * Do not substitute the current time for missing source
+     * timestamps because that would misrepresent freshness.
+     */
+    const sourceMetadata = Object.fromEntries(
+
+        Object.entries(normalizedSources).map(
+            ([name, source]) => [
+
+                name,
+
+                {
+                    available: source.available,
+
+                    generatedAt:
+                        source.data?.generatedAt ?? null,
+
+                    error:
+                        source.error ?? null
+                }
+            ]
+        )
+    );
+
     // --------------------------------------------------------
     // 4.6 Build the final dashboard data object.
     // --------------------------------------------------------
