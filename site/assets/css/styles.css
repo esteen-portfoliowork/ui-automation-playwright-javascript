@@ -221,3 +221,23 @@ body {
         padding: 50px 0;
     }
 }
+/* Dashboard detail panels and accessible native charts */
+.metrics-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); }
+.metric-card { min-width: 0; overflow-wrap: anywhere; }
+.metric-card h3 { margin: 8px 0; }
+.release-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:16px; }
+.release-grid h3 { font-size:20px; }
+.table-wrap { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; font-size:14px; }
+th,td { padding:10px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+th { background:var(--background); }
+.chart-row { display:grid; gap:6px; margin:12px 0; }
+meter { width:100%; height:22px; accent-color:var(--primary); }
+meter::-webkit-meter-optimum-value { background:#2563eb; }
+meter.passed::-webkit-meter-optimum-value { background:#15803d; }
+meter.failed::-webkit-meter-optimum-value { background:#b91c1c; }
+meter.flaky::-webkit-meter-optimum-value { background:#a16207; }
+meter.skipped::-webkit-meter-optimum-value { background:#64748b; }
+select { font:inherit; max-width:100%; padding:8px; margin:6px; border:1px solid var(--border); border-radius:6px; background:white; color:var(--text); }
+:focus-visible { outline:3px solid var(--primary); outline-offset:3px; }
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto;}}
