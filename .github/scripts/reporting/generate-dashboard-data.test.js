@@ -69,6 +69,18 @@ const {
 } = require('./generate-dashboard-data');
 
 /**
+ * Import shared reporting fixtures.
+ *
+ * Both unit and integration tests consume the
+ * same reporting data structures.
+ */
+const {
+    available,
+    unavailable,
+    createDashboardSources
+} = require('./fixtures/dashboard-sources');
+
+/**
  * Create a unique temporary directory for each test.
  *
  * This avoids modifying real reporting files or
