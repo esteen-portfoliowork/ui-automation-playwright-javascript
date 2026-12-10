@@ -887,6 +887,87 @@ test(
 );
 
 /**
+ * TEST 6C
+ *
+ * A zero-test execution must not be interpreted
+ * as a successful or healthy execution.
+ *
+ * Respect the reporting source availability flag.
+ */
+test(
+    'buildDashboardData should respect unavailable zero-test execution metrics',
+    () => {
+
+        const sources = createSampleSources();
+
+        const qualityScoring =
+            sources.qualityScoring.data;
+
+        qualityScoring.availability.executionMetrics = false;
+
+        qualityScoring.execution = {
+
+            totalTests: 0,
+
+            executedTests: 0,
+
+            passedTests: 0,
+
+            failedTests: 0,
+
+            flakyTests: 0,
+
+            skippedTests: 0,
+
+            passRate: 0,
+
+            failureRate: 0,
+
+            flakyRate: 0
+        };
+
+        const result = buildDashboardData(sources);
+
+        // The JSON source is structurally valid.
+        assert.equal(
+            result.availability.qualityScoring,
+            true
+        );
+
+        // Execution metrics are explicitly unavailable.
+        assert.equal(
+            result.metrics.total,
+            null
+        );
+
+        assert.equal(
+            result.metrics.executed,
+            null
+        );
+
+        assert.equal(
+            result.metrics.passed,
+            null
+        );
+
+        assert.equal(
+            result.metrics.passRate,
+            null
+        );
+
+        assert.equal(
+            result.metricAvailability.total,
+            false
+        );
+
+        assert.equal(
+            result.metricAvailability.passRate,
+            false
+        );
+    }
+);
+
+/**
  * TEST 7
  *
  * Ensures unavailable metrics remain null.
