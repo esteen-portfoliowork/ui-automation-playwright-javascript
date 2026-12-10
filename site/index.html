@@ -66,6 +66,7 @@
             </span>
         </div>
 
+        <!-- Execution metrics: test counts -->
         <div class="metrics-grid">
 
             <article class="metric-card">
@@ -88,8 +89,14 @@
                 <h3 id="flaky-tests">--</h3>
             </article>
 
+            <article class="metric-card">
+                <p>Skipped</p>
+                <h3 id="skipped-tests">--</h3>
+            </article>
+
         </div>
 
+        <!-- Execution metrics: rates and duration -->
         <div class="metrics-grid">
 
             <article class="metric-card">
@@ -103,16 +110,47 @@
             </article>
 
             <article class="metric-card">
-                <p>Module Health</p>
+                <p>Execution Duration</p>
+                <h3 id="execution-duration">--</h3>
+            </article>
+
+        </div>
+
+        <!-- Quality intelligence metrics -->
+        <div class="metrics-grid">
+
+            <article class="metric-card">
+                <p>Test Stability Index</p>
+                <h3 id="test-stability">--</h3>
+            </article>
+
+            <article class="metric-card">
+                <p>Module Health Score</p>
                 <h3 id="module-health">--</h3>
             </article>
 
             <article class="metric-card">
-                <p>Test Stability</p>
-                <h3 id="test-stability">--</h3>
+                <p>Module Risk Score</p>
+                <h3 id="module-risk">--</h3>
+            </article>
+
+            <article class="metric-card">
+                <p>Release Quality Score</p>
+                <h3 id="release-quality">--</h3>
             </article>
 
         </div>
+
+        <!-- Dashboard data status and empty state -->
+        <p id="dashboard-message" class="empty-state">
+            Reporting data is not available yet.
+        </p>
+
+        <!-- Dashboard generation timestamp -->
+        <p class="muted">
+            Last generated:
+            <span id="generated-at">--</span>
+        </p>
 
         <p id="dashboard-message" class="empty-state">
             Reporting data is not available yet.

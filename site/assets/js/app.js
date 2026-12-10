@@ -51,23 +51,28 @@ const DASHBOARD_DATA_URL = './data/dashboard.json';
  * Centralizing selectors makes future UI changes easier.
  */
 const SELECTORS = {
+    // Dashboard status and metadata
+    dataStatus: '#dashboard-status',
+    dashboardMessage: '#dashboard-message',
     generatedAt: '#generated-at',
 
-    total: '#metric-total',
-    passed: '#metric-passed',
-    failed: '#metric-failed',
-    flaky: '#metric-flaky',
-    skipped: '#metric-skipped',
+    // Execution metrics
+    total: '#total-tests',
+    passed: '#passed-tests',
+    failed: '#failed-tests',
+    flaky: '#flaky-tests',
+    skipped: '#skipped-tests',
 
-    passRate: '#metric-pass-rate',
-    qualityScore: '#metric-quality-score',
+    // Execution quality metrics
+    passRate: '#pass-rate',
+    qualityScore: '#quality-score',
+    executionDuration: '#execution-duration',
 
-    testStabilityIndex: '#metric-stability-index',
-    moduleHealthScore: '#metric-module-health',
-    moduleRiskScore: '#metric-module-risk',
-    releaseQualityScore: '#metric-release-quality',
-
-    dataStatus: '#dashboard-data-status'
+    // Quality intelligence metrics
+    testStabilityIndex: '#test-stability',
+    moduleHealthScore: '#module-health',
+    moduleRiskScore: '#module-risk',
+    releaseQualityScore: '#release-quality'
 };
 
 /**
@@ -230,8 +235,23 @@ function renderExecutionMetrics(metrics = {}) {
  *
  * @param {Object} metrics - Dashboard metrics object.
  */
-function renderQualityMetrics(metrics = {}) {
+function renderExecutionMetrics(metrics = {}) {
+    updateText(SELECTORS.total, formatMetric(metrics.total));
+    updateText(SELECTORS.passed, formatMetric(metrics.passed));
+    updateText(SELECTORS.failed, formatMetric(metrics.failed));
+    updateText(SELECTORS.flaky, formatMetric(metrics.flaky));
+    updateText(SELECTORS.skipped, formatMetric(metrics.skipped));
 
+    updateText(SELECTORS.passRate, formatMetric(metrics.passRate, '%'));
+    updateText(SELECTORS.qualityScore, formatMetric(metrics.qualityScore, '%'));
+
+    updateText(
+        SELECTORS.executionDuration,
+        formatMetric(metrics.executionDuration, 's')
+    );
+}
+
+function renderQualityMetrics(metrics = {}) {
     updateText(
         SELECTORS.testStabilityIndex,
         formatMetric(metrics.testStabilityIndex, '%')
