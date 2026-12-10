@@ -120,6 +120,27 @@ writeMarkdown(
   applicationLines.join('\n')
 );
 
+/**
+ * Write a machine-readable version of the existing
+ * Application Health Dashboard.
+ *
+ * The website adapter can now consume application health
+ * without duplicating risk or health calculations.
+ */
+fs.writeFileSync(
+    'application-health.json',
+
+    JSON.stringify(
+        applicationHealth,
+        null,
+        2
+    ) + '\n',
+
+    'utf8'
+);
+
+console.log('application-health.json generated');
+
 // ---------- ----------
 
 // ---------- Module Breakdown ----------
