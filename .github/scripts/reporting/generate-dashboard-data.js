@@ -411,42 +411,121 @@ function buildDashboardData(
     ).some(Boolean);
 
     // --------------------------------------------------------
-    // 4.4 Prepare metric placeholders.
+    // 4.4 Map existing reporting metrics.
     // --------------------------------------------------------
 
     /**
-     * These fields define the normalized dashboard contract.
+     * Safely retrieves a numeric metric from a reporting source.
      *
-     * null means:
-     * - The source is unavailable, OR
-     * - The metric has not been mapped, OR
-     * - The metric is unavailable in the source.
+     * Rules:
+     * - Preserve valid zero values.
+     * - Preserve null when the metric is unavailable.
+     * - Reject undefined, strings, NaN, and Infinity.
      *
-     * A valid numeric zero must remain 0.
+     * This function does not calculate any metrics.
+     * It only maps existing values from reporting JSON.
      *
-     * Do not replace null with 0 using ||.
+     * @param {Object} source - Normalized reporting source.
+     * @param {string} field - Metric property name.
+     * @returns {number|null}
+     */
+    function getNumericMetric(source, field) {
+
+        // An unavailable source cannot provide a metric.
+        if (!source || source.available !== true || !source.data) {
+            return null;
+        }
+
+        const value = source.data[field];
+
+        // Do not convert null or undefined into zero.
+        if (value === null || value === undefined) {
+            return null;
+        }
+
+        // Only accept finite numeric values.
+        if (
+            typeof value !== 'number' ||
+            !Number.isFinite(value)
+        ) {
+            return null;
+        }
+
+        // Return the original number, including zero.
+        return value;
+    }
+
+    /**
+     * Map execution metrics from analytics.json.
      *
-     * Example of incorrect handling:
-     * const value = source.value || null;
+     * The sample fixtures in generate-dashboard-data.test.js
+     * use these direct property names.
      *
-     * This incorrectly converts 0 into null.
+     * Verify these names against your real analytics.json
+     * before using this mapping in production.
+     */
+    const analytics = normalizedSources.analytics;
+
+    /**
+     * Map quality scoring metrics from
+     * quality-scoring-dashboard.json.
      *
-     * Actual field mappings will be added after inspecting
-     * your production source JSON files.
+     * These field names follow the sample test fixtures.
+     * Confirm the actual production JSON structure separately.
+     */
+    const qualityScoring = normalizedSources.qualityScoring;
+
+    /**
+     * Map module risk and health metrics from risk-analysis.json.
+     */
+    const riskAnalysis = normalizedSources.riskAnalysis;
+
+    /**
+     * Normalized dashboard metrics.
+     *
+     * The adapter copies existing values only.
+     * No metric calculations are performed here.
      */
     const metrics = {
-        total: null,
-        passed: null,
-        failed: null,
-        flaky: null,
-        skipped: null,
-        passRate: null,
-        qualityScore: null,
-        executionDuration: null,
-        testStabilityIndex: null,
-        moduleHealthScore: null,
-        moduleRiskScore: null,
-        releaseQualityScore: null
+        // Execution metrics
+        total: getNumericMetric(analytics, 'total'),
+        passed: getNumericMetric(analytics, 'passed'),
+        failed: getNumericMetric(analytics, 'failed'),
+        flaky: getNumericMetric(analytics, 'flaky'),
+        skipped: getNumericMetric(analytics, 'skipped'),
+
+        passRate: getNumericMetric(analytics, 'passRate'),
+        executionDuration: getNumericMetric(
+            analytics,
+            'executionDuration'
+        ),
+
+        // Quality scoring metrics
+        qualityScore: getNumericMetric(
+            qualityScoring,
+            'qualityScore'
+        ),
+
+        testStabilityIndex: getNumericMetric(
+            qualityScoring,
+            'testStabilityIndex'
+        ),
+
+        releaseQualityScore: getNumericMetric(
+            qualityScoring,
+            'releaseQualityScore'
+        ),
+
+        // Risk analysis metrics
+        moduleHealthScore: getNumericMetric(
+            riskAnalysis,
+            'moduleHealthScore'
+        ),
+
+        moduleRiskScore: getNumericMetric(
+            riskAnalysis,
+            'moduleRiskScore'
+        )
     };
 
     // --------------------------------------------------------
@@ -773,6 +852,8 @@ function generateDashboardData() {
  * dashboard.json.
  */
 module.exports = {
+    readJson: readJsonFile,
+
     readJsonFile,
     buildDashboardData,
     writeDashboardData,
