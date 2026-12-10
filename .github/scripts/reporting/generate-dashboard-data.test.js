@@ -120,92 +120,32 @@ function createJsonFile(directory, filename, data) {
 }
 
 /**
- * Create a source result using the adapter's
- * expected readJson() return structure.
- *
- * @param {Object} data - Parsed JSON data.
- * @returns {Object}
+ * Backward-compatible helper for available sources.
  */
 function availableSource(data) {
 
-    return {
-        available: true,
-        data,
-        error: null
-    };
+    return available(data);
 }
 
 /**
- * Create an unavailable source result.
- *
- * This represents a missing or invalid source.
- *
- * @param {string} error - Explanation of the failure.
- * @returns {Object}
+ * Backward-compatible helper for unavailable sources.
  */
-function unavailableSource(error = 'Source unavailable') {
+function unavailableSource(
+    error = 'Source unavailable'
+) {
 
-    return {
-        available: false,
-        data: null,
-        error
-    };
+    return unavailable(error);
 }
 
 /**
- * Sample source data.
+ * Create fresh reporting sources for each test.
  *
- * These are representative fixtures for testing the
- * adapter's structure. They are NOT intended to define
- * the actual schemas of your production reporting files.
- *
- * Replace or extend these objects once the real JSON
- * schemas have been confirmed.
+ * Use shared nested fixtures instead of the
+ * previous flat reporting structures.
  */
 function createSampleSources() {
 
-    return {
-        analytics: availableSource({
-            total: 100,
-            passed: 90,
-            failed: 5,
-            flaky: 3,
-            skipped: 2,
-            passRate: 93,
-            executionDuration: 120
-        }),
-
-        applicationHealth: availableSource({
-            status: 'Healthy'
-        }),
-
-        qualityScoring: availableSource({
-            qualityScore: 92,
-            testStabilityIndex: 95,
-            releaseQualityScore: 92
-        }),
-
-        riskAnalysis: availableSource({
-            moduleHealthScore: 88,
-            moduleRiskScore: 12
-        }),
-
-        releaseRecommendations: availableSource({
-            recommendation: 'Ready for review'
-        }),
-
-        qualityGates: availableSource({
-            status: 'passed'
-        }),
-
-        releaseReadiness: availableSource({
-            status: 'ready'
-        }),
-
-        releaseGovernance: availableSource({
-            status: 'approved'
-        })
-    };
+    return createDashboardSources();
 }
 
 /**
