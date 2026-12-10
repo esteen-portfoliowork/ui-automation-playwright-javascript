@@ -509,51 +509,66 @@ test(
 /**
  * TEST 5
  *
- * Handles a missing optional reporting source.
+ * Missing standalone governance source must not
+ * prevent other reporting data from being displayed.
  *
- * Example:
- * Analytics data exists, but release governance
- * data has not been generated.
- *
- * Expected:
- * - analytics remains available.
- * - releaseGovernance is unavailable.
- * - other available metrics are preserved.
- * - the adapter does not fail completely.
+ * Consolidated governance information may still
+ * exist in the quality scoring dashboard.
  */
-test('buildDashboardData should handle a missing optional source', () => {
+test(
+    'buildDashboardData should handle a missing optional source',
+    () => {
 
-    const sources = createSampleSources();
+        const sources = createSampleSources();
 
-    sources.releaseGovernance = unavailableSource(
-        'Release governance file not found'
-    );
+        // Simulate a missing standalone governance file.
+        sources.releaseGovernance = unavailableSource(
+            'Release governance file not found'
+        );
 
-    const result = buildDashboardData(
-        sources,
-        createExecutionMetadata()
-    );
+        const result = buildDashboardData(sources);
 
-    assert.equal(
-        result.availability.analytics,
-        true
-    );
+        // Other reporting sources remain available.
+        assert.equal(
+            result.availability.analytics,
+            true
+        );
 
-    assert.equal(
-        result.availability.releaseGovernance,
-        false
-    );
+        assert.equal(
+            result.availability.qualityScoring,
+            true
+        );
 
-    assert.equal(
-        result.metrics.total,
-        100
-    );
+        // The standalone governance source is unavailable.
+        assert.equal(
+            result.availability.releaseGovernance,
+            false
+        );
 
-    assert.equal(
-        result.releaseGovernance,
-        null
-    );
-});
+        // Execution metrics remain available.
+        assert.equal(
+            result.metrics.total,
+            100
+        );
+
+        // Consolidated governance data is still available.
+        assert.equal(
+            result.releaseGovernance.available,
+            true
+        );
+
+        assert.equal(
+            result.releaseGovernance.status,
+            'NO-GO'
+        );
+
+        // Preserve the standalone source error.
+        assert.match(
+            result.sourceErrors.releaseGovernance,
+            /Release governance file not found/
+        );
+    }
+);
 
 /**
  * TEST 6
