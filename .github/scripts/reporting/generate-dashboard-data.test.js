@@ -308,78 +308,203 @@ test('readJson should handle invalid JSON', () => {
 /**
  * TEST 4
  *
- * Generates normalized dashboard data when
- * all reporting sources are available.
+ * Validate mapping when all reporting sources
+ * are available and structurally valid.
  *
  * Expected:
- * - execution metadata is preserved.
- * - availability flags are true.
- * - existing metric values are mapped.
- * - optional reporting sections are included.
- *
- * This test checks mapping only. It does not
- * recalculate any QA metric.
+ * - Original execution context is preserved.
+ * - All reporting sources remain available.
+ * - Nested execution metrics are mapped.
+ * - Quality intelligence scores are mapped.
+ * - Release assessment remains separate from
+ *   recommendations and governance.
  */
-test('buildDashboardData should map all available sources', () => {
+test(
+    'buildDashboardData should map all available sources',
+    () => {
 
-    const sources = createSampleSources();
+        const sources = createSampleSources();
 
-    const execution = createExecutionMetadata();
+        // Build the dashboard using source metadata.
+        const result = buildDashboardData(sources);
 
-    const result = buildDashboardData(
-        sources,
-        execution
-    );
+        // ---------- Dashboard metadata ----------
 
-    assert.ok(result.generatedAt);
+        assert.ok(result.generatedAt);
 
-    assert.deepEqual(
-        result.execution,
-        execution
-    );
+        assert.equal(
+            result.schemaVersion,
+            '1.0.0'
+        );
 
-    assert.equal(
-        result.availability.analytics,
-        true
-    );
+        // ---------- Execution context ----------
 
-    assert.equal(
-        result.availability.applicationHealth,
-        true
-    );
+        assert.deepEqual(
+            result.execution,
+            {
+                eventName: 'schedule',
 
-    assert.equal(
-        result.availability.qualityScoring,
-        true
-    );
+                runId: '123456789',
 
-    assert.equal(
-        result.availability.riskAnalysis,
-        true
-    );
+                runNumber: '25',
 
-    assert.equal(result.metrics.total, 100);
+                repository:
+                    'qa-portfolio/ui-automation-playwright-javascript',
 
-    assert.equal(result.metrics.passed, 90);
+                browser: 'chromium',
 
-    assert.equal(result.metrics.failed, 5);
+                environment: 'qa',
 
-    assert.equal(result.metrics.flaky, 3);
+                executedTag: '@all',
 
-    assert.equal(result.metrics.skipped, 2);
+                startedAt:
+                    '2026-12-10T02:58:00.000Z',
 
-    assert.equal(result.metrics.passRate, 93);
+                completedAt:
+                    '2026-12-10T03:00:00.000Z',
 
-    assert.equal(result.metrics.qualityScore, 92);
+                reportGeneratedAt:
+                    '2026-12-10T03:00:00.000Z'
+            }
+        );
 
-    assert.equal(result.metrics.testStabilityIndex, 95);
+        // ---------- Source availability ----------
 
-    assert.equal(result.metrics.moduleHealthScore, 88);
+        const expectedSources = [
+            'analytics',
+            'applicationHealth',
+            'qualityScoring',
+            'riskAnalysis',
+            'notificationData',
+            'releaseRecommendations',
+            'qualityGates',
+            'releaseReadiness',
+            'releaseGovernance'
+        ];
 
-    assert.equal(result.metrics.moduleRiskScore, 12);
+        for (const source of expectedSources) {
 
-    assert.equal(result.metrics.releaseQualityScore, 92);
-});
+            assert.equal(
+                result.availability[source],
+                true,
+                `${source} should be available`
+            );
+        }
+
+        // ---------- Execution metrics ----------
+
+        assert.equal(result.metrics.total, 100);
+
+        assert.equal(result.metrics.executed, 98);
+
+        assert.equal(result.metrics.passed, 90);
+
+        assert.equal(result.metrics.failed, 5);
+
+        assert.equal(result.metrics.flaky, 3);
+
+        assert.equal(result.metrics.skipped, 2);
+
+        assert.equal(result.metrics.passRate, 93);
+
+        assert.equal(result.metrics.failureRate, 5);
+
+        assert.equal(result.metrics.flakyRate, 3);
+
+        assert.equal(
+            result.metrics.executionDuration,
+            '120s'
+        );
+
+        assert.equal(
+            result.metrics.latestExecutionTimestamp,
+            '2026-12-10T03:00:00.000Z'
+        );
+
+        // ---------- Quality intelligence ----------
+
+        assert.equal(
+            result.metrics.qualityScore,
+            92
+        );
+
+        assert.equal(
+            result.metrics.testStabilityIndex,
+            95
+        );
+
+        assert.equal(
+            result.metrics.moduleHealthScore,
+            88
+        );
+
+        assert.equal(
+            result.metrics.moduleRiskScore,
+            12
+        );
+
+        assert.equal(
+            result.metrics.releaseQualityScore,
+            92
+        );
+
+        // ---------- Application health ----------
+
+        assert.equal(
+            result.applicationHealth.available,
+            true
+        );
+
+        assert.equal(
+            result.applicationHealth.source,
+            'application-health.json'
+        );
+
+        assert.equal(
+            result.applicationHealth.applications.length,
+            1
+        );
+
+        // ---------- Release assessment ----------
+
+        assert.equal(
+            result.releaseReadiness.status,
+            'CONDITIONAL GO'
+        );
+
+        assert.equal(
+            result.qualityGates.status,
+            'FAILED'
+        );
+
+        assert.equal(
+            result.releaseRecommendations.status,
+            'NO-GO'
+        );
+
+        assert.equal(
+            result.releaseGovernance.status,
+            'NO-GO'
+        );
+
+        assert.equal(
+            result.releaseGovernance.blocked,
+            true
+        );
+
+        // ---------- Governance safety ----------
+
+        assert.equal(
+            result.releaseGovernance.deploymentAuthorization,
+            false
+        );
+
+        assert.equal(
+            result.releaseGovernance.automaticDeployment,
+            false
+        );
+    }
+);
 
 /**
  * TEST 5
