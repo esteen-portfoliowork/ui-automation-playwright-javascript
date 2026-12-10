@@ -1307,11 +1307,18 @@ function generateDashboardData() {
  * dashboard.json.
  */
 module.exports = {
+
+    // Backward-compatible alias.
     readJson: readJsonFile,
 
     readJsonFile,
+
+    validateSourceSchema,
+
     buildDashboardData,
+
     writeDashboardData,
+
     generateDashboardData
 };
 
