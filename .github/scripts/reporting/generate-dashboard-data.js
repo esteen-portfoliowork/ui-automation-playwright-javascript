@@ -649,27 +649,66 @@ function buildDashboardData(
         generatedAt: new Date().toISOString(),
 
         /**
-         * Execution metadata.
+         * Preserve the original reporting execution context.
          *
-         * Values can be supplied by the caller.
-         * If not supplied, use the GitHub Actions
-         * environment variables or local defaults.
+         * Do not use the GitHub Pages deployment workflow's
+         * event name, run number, or run ID as test metadata.
          */
         execution: {
+
             eventName:
-                execution.eventName ||
-                process.env.GITHUB_EVENT_NAME ||
-                'local',
+                getTextMetric(
+                    qualityScoring.context?.eventName
+                ) ??
+                getTextMetric(
+                    notificationContext.eventName
+                ),
 
             runId:
-                execution.runId ??
-                process.env.GITHUB_RUN_ID ??
-                null,
+                getTextMetric(
+                    notificationContext.runId
+                ),
 
             runNumber:
-                execution.runNumber ??
-                process.env.GITHUB_RUN_NUMBER ??
-                null
+                getTextMetric(
+                    notificationContext.runNumber
+                ) ??
+                getTextMetric(
+                    qualityScoring.context?.runNumber
+                ),
+
+            repository:
+                getTextMetric(
+                    qualityScoring.context?.repository
+                ),
+
+            browser:
+                getTextMetric(
+                    qualityScoring.context?.browser
+                ),
+
+            environment:
+                getTextMetric(
+                    qualityScoring.context?.environment
+                ),
+
+            executedTag:
+                getTextMetric(
+                    qualityScoring.context?.executedTag
+                ),
+
+            startedAt:
+                getTextMetric(
+                    notificationContext.startDate
+                ),
+
+            completedAt:
+                getTextMetric(
+                    notificationContext.endDate
+                ),
+
+            reportGeneratedAt:
+                qualityScoring.generatedAt ?? null
         },
 
         /**
