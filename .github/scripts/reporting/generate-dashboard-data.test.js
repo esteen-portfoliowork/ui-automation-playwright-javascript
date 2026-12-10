@@ -661,68 +661,95 @@ test(
 /**
  * TEST 6
  *
- * Ensures zero is preserved as a valid metric.
- *
- * Zero must not be converted to null or N/A.
- *
- * This is particularly important when:
- * - No tests failed.
- * - No tests were flaky.
- * - No tests were skipped.
- * - A valid score is zero.
+ * Preserve zero-valued execution metrics when
+ * the reporting source marks execution data
+ * as available.
  */
-test('buildDashboardData should preserve valid zero values', () => {
+test(
+    'buildDashboardData should preserve valid zero values',
+    () => {
 
-    const sources = createSampleSources();
+        const sources = createSampleSources();
 
-    sources.analytics = availableSource({
-        total: 0,
-        passed: 0,
-        failed: 0,
-        flaky: 0,
-        skipped: 0,
-        passRate: 0,
-        executionDuration: 0
-    });
+        // Simulate an execution containing only passed tests.
+        sources.qualityScoring.data.execution = {
 
-    sources.qualityScoring = availableSource({
-        qualityScore: 0,
-        testStabilityIndex: 0,
-        releaseQualityScore: 0
-    });
+            totalTests: 100,
 
-    sources.riskAnalysis = availableSource({
-        moduleHealthScore: 0,
-        moduleRiskScore: 0
-    });
+            executedTests: 100,
 
-    const result = buildDashboardData(
-        sources,
-        createExecutionMetadata()
-    );
+            passedTests: 100,
 
-    assert.equal(result.metrics.total, 0);
+            failedTests: 0,
 
-    assert.equal(result.metrics.passed, 0);
+            flakyTests: 0,
 
-    assert.equal(result.metrics.failed, 0);
+            skippedTests: 0,
 
-    assert.equal(result.metrics.flaky, 0);
+            passRate: 100,
 
-    assert.equal(result.metrics.skipped, 0);
+            failureRate: 0,
 
-    assert.equal(result.metrics.passRate, 0);
+            flakyRate: 0,
 
-    assert.equal(result.metrics.qualityScore, 0);
+            testExecutionQualityScore: 100
+        };
 
-    assert.equal(result.metrics.testStabilityIndex, 0);
+        sources.qualityScoring.data
+            .availability.executionMetrics = true;
 
-    assert.equal(result.metrics.moduleHealthScore, 0);
+        const result = buildDashboardData(sources);
 
-    assert.equal(result.metrics.moduleRiskScore, 0);
+        // ---------- Execution counts ----------
 
-    assert.equal(result.metrics.releaseQualityScore, 0);
-});
+        assert.equal(result.metrics.total, 100);
+
+        assert.equal(result.metrics.executed, 100);
+
+        assert.equal(result.metrics.passed, 100);
+
+        assert.equal(result.metrics.failed, 0);
+
+        assert.equal(result.metrics.flaky, 0);
+
+        assert.equal(result.metrics.skipped, 0);
+
+        // ---------- Execution rates ----------
+
+        assert.equal(result.metrics.passRate, 100);
+
+        assert.equal(result.metrics.failureRate, 0);
+
+        assert.equal(result.metrics.flakyRate, 0);
+
+        // ---------- Metric availability ----------
+
+        assert.equal(
+            result.metricAvailability.failed,
+            true
+        );
+
+        assert.equal(
+            result.metricAvailability.flaky,
+            true
+        );
+
+        assert.equal(
+            result.metricAvailability.skipped,
+            true
+        );
+
+        assert.equal(
+            result.metricAvailability.failureRate,
+            true
+        );
+
+        assert.equal(
+            result.metricAvailability.flakyRate,
+            true
+        );
+    }
+);
 
 /**
  * TEST 7
