@@ -571,6 +571,49 @@ test(
 );
 
 /**
+ * TEST 5A
+ *
+ * Governance information must be unavailable when
+ * neither the standalone governance source nor the
+ * consolidated quality scoring report contains it.
+ */
+test(
+    'buildDashboardData should handle completely unavailable governance',
+    () => {
+
+        const sources = createSampleSources();
+
+        sources.releaseGovernance = unavailableSource(
+            'Release governance file not found'
+        );
+
+        // Remove consolidated governance information.
+        sources.qualityScoring.data.releaseGovernance = null;
+
+        sources.qualityScoring.data
+            .availability.releaseGovernance = false;
+
+        const result = buildDashboardData(sources);
+
+        assert.equal(
+            result.availability.releaseGovernance,
+            false
+        );
+
+        assert.equal(
+            result.releaseGovernance,
+            null
+        );
+
+        // Unrelated execution metrics remain available.
+        assert.equal(
+            result.metrics.total,
+            100
+        );
+    }
+);
+
+/**
  * TEST 6
  *
  * Ensures zero is preserved as a valid metric.
