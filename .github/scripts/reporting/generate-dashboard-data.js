@@ -1053,6 +1053,12 @@ function buildDashboardData(
                 }
                 : null,
 
+        availability,
+
+        metricAvailability,
+
+        metrics,
+
         /**
          * Diagnostic information for missing or invalid
          * reporting source files.
