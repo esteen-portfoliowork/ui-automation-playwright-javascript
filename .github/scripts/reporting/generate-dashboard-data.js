@@ -86,51 +86,53 @@ const DASHBOARD_OUTPUT = path.join(
 );
 
 /**
- * Reporting source paths.
+ * Reporting source configuration.
  *
- * These environment variables should contain the actual
- * relative or absolute paths of the existing generated
- * reporting JSON files.
+ * Environment variables can override the default paths.
  *
- * Example:
+ * When no environment variable is configured, the adapter
+ * uses the existing reporting files in the repository root.
  *
- * ANALYTICS_JSON=.github/reports/analytics.json
- *
- * IMPORTANT:
- * Replace the example paths in your workflow with the
- * actual locations identified in Step 1.
- *
- * A missing environment variable is treated as an
- * unavailable reporting source.
+ * This supports both local execution and GitHub Actions
+ * without requiring nine repository variables.
  */
 const SOURCES = {
-    analytics: process.env.ANALYTICS_JSON,
+    analytics:
+        process.env.ANALYTICS_JSON ||
+        'analytics.json',
 
     applicationHealth:
-        process.env.APPLICATION_HEALTH_JSON,
+        process.env.APPLICATION_HEALTH_JSON ||
+        'application-health.json',
 
     qualityScoring:
-        process.env.QUALITY_SCORING_JSON,
+        process.env.QUALITY_SCORING_JSON ||
+        'quality-scoring-dashboard.json',
 
     riskAnalysis:
-        process.env.RISK_ANALYSIS_JSON,
+        process.env.RISK_ANALYSIS_JSON ||
+        'risk-analysis.json',
 
     notificationData:
-        process.env.NOTIFICATION_DATA_JSON,
+        process.env.NOTIFICATION_DATA_JSON ||
+        'notification-data.json',
 
     releaseRecommendations:
-        process.env.RELEASE_RECOMMENDATIONS_JSON,
+        process.env.RELEASE_RECOMMENDATIONS_JSON ||
+        'release-recommendations.json',
 
     qualityGates:
-        process.env.QUALITY_GATES_JSON,
+        process.env.QUALITY_GATES_JSON ||
+        'quality-gates.json',
 
     releaseReadiness:
-        process.env.RELEASE_READINESS_JSON,
+        process.env.RELEASE_READINESS_JSON ||
+        'release-readiness.json',
 
     releaseGovernance:
-        process.env.RELEASE_GOVERNANCE_JSON
+        process.env.RELEASE_GOVERNANCE_JSON ||
+        'release-governance.json'
 };
-
 
 // ============================================================
 // 3. READ JSON SOURCE FILE
