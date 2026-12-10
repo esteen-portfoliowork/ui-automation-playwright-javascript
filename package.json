@@ -7,7 +7,8 @@
     "test": "tests"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "test:reporting:dashboard": "node --test .github/scripts/reporting/generate-dashboard-data.test.js"
   },
   "repository": {
     "type": "git",

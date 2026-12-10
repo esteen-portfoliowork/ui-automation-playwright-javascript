@@ -1,0 +1,881 @@
+
+/**
+ * ============================================================
+ * QA REPORTING PORTAL - DASHBOARD DATA GENERATOR
+ * ============================================================
+ *
+ * File:
+ * .github/scripts/reporting/generate-dashboard-data.js
+ *
+ * Purpose:
+ * 1. Read existing reporting JSON files.
+ * 2. Check whether each reporting source is available.
+ * 3. Normalize reporting data into a dashboard structure.
+ * 4. Preserve valid zero values and unavailable null values.
+ * 5. Generate site/data/dashboard.json.
+ * 6. Export reusable functions for unit testing.
+ *
+ * IMPORTANT:
+ * This script acts as a DATA ADAPTER.
+ *
+ * It must not duplicate calculations already performed
+ * by the existing analytics and reporting generators.
+ *
+ * Actual metric mappings should be completed after inspecting
+ * the real source JSON schemas.
+ * ============================================================
+ */
+
+'use strict';
+
+// ============================================================
+// 1. IMPORT DEPENDENCIES
+// ============================================================
+
+/**
+ * Node.js file system module.
+ *
+ * Used to:
+ * - Check whether reporting files exist.
+ * - Read reporting JSON files.
+ * - Create output directories.
+ * - Write dashboard.json.
+ */
+const fs = require('fs');
+
+/**
+ * Node.js path module.
+ *
+ * Used to construct file paths safely across
+ * Windows, Linux, and GitHub Actions environments.
+ */
+const path = require('path');
+
+
+// ============================================================
+// 2. CONFIGURATION
+// ============================================================
+
+/**
+ * Resolve the repository root directory.
+ *
+ * Current file location:
+ * .github/scripts/reporting/generate-dashboard-data.js
+ *
+ * Directory traversal:
+ * reporting -> scripts -> .github -> repository root
+ *
+ * Therefore, ../../.. resolves to the repository root.
+ */
+const ROOT = path.resolve(__dirname, '../../..');
+
+/**
+ * Dashboard JSON output location.
+ *
+ * The generated file will be used by the GitHub Pages
+ * frontend through:
+ *
+ * site/assets/js/app.js
+ *
+ * Output:
+ * site/data/dashboard.json
+ */
+const DASHBOARD_OUTPUT = path.join(
+    ROOT,
+    'site/data/dashboard.json'
+);
+
+/**
+ * Reporting source paths.
+ *
+ * These environment variables should contain the actual
+ * relative or absolute paths of the existing generated
+ * reporting JSON files.
+ *
+ * Example:
+ *
+ * ANALYTICS_JSON=.github/reports/analytics.json
+ *
+ * IMPORTANT:
+ * Replace the example paths in your workflow with the
+ * actual locations identified in Step 1.
+ *
+ * A missing environment variable is treated as an
+ * unavailable reporting source.
+ */
+const SOURCES = {
+    analytics: process.env.ANALYTICS_JSON,
+
+    applicationHealth:
+        process.env.APPLICATION_HEALTH_JSON,
+
+    qualityScoring:
+        process.env.QUALITY_SCORING_JSON,
+
+    riskAnalysis:
+        process.env.RISK_ANALYSIS_JSON,
+
+    notificationData:
+        process.env.NOTIFICATION_DATA_JSON,
+
+    releaseRecommendations:
+        process.env.RELEASE_RECOMMENDATIONS_JSON,
+
+    qualityGates:
+        process.env.QUALITY_GATES_JSON,
+
+    releaseReadiness:
+        process.env.RELEASE_READINESS_JSON,
+
+    releaseGovernance:
+        process.env.RELEASE_GOVERNANCE_JSON
+};
+
+
+// ============================================================
+// 3. READ JSON SOURCE FILE
+// ============================================================
+
+/**
+ * Reads and parses an individual reporting JSON file.
+ *
+ * This function is intentionally defensive.
+ *
+ * Possible outcomes:
+ *
+ * Available source:
+ * {
+ *     available: true,
+ *     data: { ... },
+ *     error: null
+ * }
+ *
+ * Unavailable source:
+ * {
+ *     available: false,
+ *     data: null,
+ *     error: 'Reason for failure'
+ * }
+ *
+ * A missing or invalid optional source should not
+ * automatically prevent other sources from being used.
+ *
+ * @param {string} filePath - Relative or absolute JSON path.
+ * @param {string} rootDirectory - Repository root directory.
+ *
+ * @returns {{
+ *     available: boolean,
+ *     data: Object|null,
+ *     error: string|null
+ * }}
+ */
+function readJsonFile(filePath, rootDirectory = ROOT) {
+
+    // --------------------------------------------------------
+    // 3.1 Check whether a source path was configured.
+    // --------------------------------------------------------
+
+    /**
+     * An undefined or empty path means the corresponding
+     * environment variable was not configured.
+     *
+     * Return an unavailable result instead of attempting
+     * to read an undefined file path.
+     */
+    if (
+        typeof filePath !== 'string' ||
+        filePath.trim() === ''
+    ) {
+        return {
+            available: false,
+            data: null,
+            error: 'Source path is not configured.'
+        };
+    }
+
+    // --------------------------------------------------------
+    // 3.2 Resolve the source path.
+    // --------------------------------------------------------
+
+    /**
+     * Relative paths are resolved from the repository root.
+     *
+     * Absolute paths remain absolute.
+     *
+     * This supports both local execution and GitHub Actions.
+     */
+    const resolvedPath = path.resolve(
+        rootDirectory,
+        filePath
+    );
+
+    // --------------------------------------------------------
+    // 3.3 Check whether the source file exists.
+    // --------------------------------------------------------
+
+    if (!fs.existsSync(resolvedPath)) {
+        return {
+            available: false,
+            data: null,
+            error: 'Source file does not exist.'
+        };
+    }
+
+    // --------------------------------------------------------
+    // 3.4 Read and parse the JSON file.
+    // --------------------------------------------------------
+
+    try {
+
+        // Read the source file as UTF-8 text.
+        const content = fs.readFileSync(
+            resolvedPath,
+            'utf8'
+        );
+
+        // Convert JSON text into a JavaScript object.
+        const data = JSON.parse(content);
+
+        /**
+         * Only JSON objects are accepted as reporting
+         * source documents.
+         *
+         * Arrays, null, and primitive JSON values are
+         * not valid reporting document structures here.
+         */
+        if (
+            data === null ||
+            typeof data !== 'object' ||
+            Array.isArray(data)
+        ) {
+            return {
+                available: false,
+                data: null,
+                error: 'JSON source must contain an object.'
+            };
+        }
+
+        // Return the successfully parsed reporting data.
+        return {
+            available: true,
+            data,
+            error: null
+        };
+
+    } catch (error) {
+
+        /**
+         * JSON parsing or file reading failed.
+         *
+         * Return a structured error instead of allowing
+         * the entire dashboard generator to crash.
+         */
+        return {
+            available: false,
+            data: null,
+            error: `Unable to read JSON source: ${error.message}`
+        };
+    }
+}
+
+
+// ============================================================
+// 4. BUILD NORMALIZED DASHBOARD DATA
+// ============================================================
+
+/**
+ * Builds the normalized dashboard data structure.
+ *
+ * This function receives reporting sources that have
+ * already been processed by readJsonFile().
+ *
+ * Its responsibilities:
+ * - Determine source availability.
+ * - Preserve execution metadata.
+ * - Map reporting data into the dashboard structure.
+ * - Preserve zero values.
+ * - Use null for unavailable metrics.
+ * - Collect source errors.
+ *
+ * IMPORTANT:
+ * This function does not calculate QA metrics.
+ *
+ * The actual metric mappings must be completed using
+ * the real JSON structures from your existing generators.
+ *
+ * @param {Object} sources - Results from readJsonFile().
+ * @param {Object} execution - GitHub Actions metadata.
+ *
+ * @returns {Object} Normalized dashboard data.
+ */
+function buildDashboardData(
+    sources = {},
+    execution = {}
+) {
+
+    // --------------------------------------------------------
+    // 4.1 Define a safe source lookup helper.
+    // --------------------------------------------------------
+
+    /**
+     * Returns a source result when it has the expected shape.
+     *
+     * If a source was not provided, return an unavailable
+     * result instead of throwing an error.
+     *
+     * This makes the function easier to test and prevents
+     * missing optional sources from breaking generation.
+     */
+    function getSource(name) {
+
+        const source = sources[name];
+
+        if (
+            !source ||
+            source.available !== true ||
+            !source.data ||
+            typeof source.data !== 'object' ||
+            Array.isArray(source.data)
+        ) {
+            return {
+                available: false,
+                data: null,
+                error: source?.error || 'Source unavailable.'
+            };
+        }
+
+        return {
+            available: true,
+            data: source.data,
+            error: null
+        };
+    }
+
+    // --------------------------------------------------------
+    // 4.2 Normalize source results.
+    // --------------------------------------------------------
+
+    /**
+     * Keep the source names consistent throughout the
+     * dashboard data structure.
+     *
+     * Each source is checked independently.
+     */
+    const normalizedSources = {
+        analytics: getSource('analytics'),
+
+        applicationHealth: getSource('applicationHealth'),
+
+        qualityScoring: getSource('qualityScoring'),
+
+        riskAnalysis: getSource('riskAnalysis'),
+
+        notificationData: getSource('notificationData'),
+
+        releaseRecommendations:
+            getSource('releaseRecommendations'),
+
+        qualityGates: getSource('qualityGates'),
+
+        releaseReadiness: getSource('releaseReadiness'),
+
+        releaseGovernance: getSource('releaseGovernance')
+    };
+
+    // --------------------------------------------------------
+    // 4.3 Build source availability flags.
+    // --------------------------------------------------------
+
+    /**
+     * These flags tell the frontend which reporting sources
+     * were successfully loaded.
+     *
+     * A valid source can be available even if some of its
+     * individual metrics are null.
+     */
+    const availability = {};
+
+    for (
+        const [name, result]
+        of Object.entries(normalizedSources)
+    ) {
+        availability[name] = result.available;
+    }
+
+    /**
+     * The dashboard flag indicates whether at least one
+     * configured reporting source is available.
+     */
+    availability.dashboard = Object.values(
+        availability
+    ).some(Boolean);
+
+    // --------------------------------------------------------
+    // 4.4 Map existing reporting metrics.
+    // --------------------------------------------------------
+
+    /**
+     * Safely retrieves a numeric metric from a reporting source.
+     *
+     * Rules:
+     * - Preserve valid zero values.
+     * - Preserve null when the metric is unavailable.
+     * - Reject undefined, strings, NaN, and Infinity.
+     *
+     * This function does not calculate any metrics.
+     * It only maps existing values from reporting JSON.
+     *
+     * @param {Object} source - Normalized reporting source.
+     * @param {string} field - Metric property name.
+     * @returns {number|null}
+     */
+    function getNumericMetric(source, field) {
+
+        // An unavailable source cannot provide a metric.
+        if (!source || source.available !== true || !source.data) {
+            return null;
+        }
+
+        const value = source.data[field];
+
+        // Do not convert null or undefined into zero.
+        if (value === null || value === undefined) {
+            return null;
+        }
+
+        // Only accept finite numeric values.
+        if (
+            typeof value !== 'number' ||
+            !Number.isFinite(value)
+        ) {
+            return null;
+        }
+
+        // Return the original number, including zero.
+        return value;
+    }
+
+    /**
+     * Map execution metrics from analytics.json.
+     *
+     * The sample fixtures in generate-dashboard-data.test.js
+     * use these direct property names.
+     *
+     * Verify these names against your real analytics.json
+     * before using this mapping in production.
+     */
+    const analytics = normalizedSources.analytics;
+
+    /**
+     * Map quality scoring metrics from
+     * quality-scoring-dashboard.json.
+     *
+     * These field names follow the sample test fixtures.
+     * Confirm the actual production JSON structure separately.
+     */
+    const qualityScoring = normalizedSources.qualityScoring;
+
+    /**
+     * Map module risk and health metrics from risk-analysis.json.
+     */
+    const riskAnalysis = normalizedSources.riskAnalysis;
+
+    /**
+     * Normalized dashboard metrics.
+     *
+     * The adapter copies existing values only.
+     * No metric calculations are performed here.
+     */
+    const metrics = {
+        // Execution metrics
+        total: getNumericMetric(analytics, 'total'),
+        passed: getNumericMetric(analytics, 'passed'),
+        failed: getNumericMetric(analytics, 'failed'),
+        flaky: getNumericMetric(analytics, 'flaky'),
+        skipped: getNumericMetric(analytics, 'skipped'),
+
+        passRate: getNumericMetric(analytics, 'passRate'),
+        executionDuration: getNumericMetric(
+            analytics,
+            'executionDuration'
+        ),
+
+        // Quality scoring metrics
+        qualityScore: getNumericMetric(
+            qualityScoring,
+            'qualityScore'
+        ),
+
+        testStabilityIndex: getNumericMetric(
+            qualityScoring,
+            'testStabilityIndex'
+        ),
+
+        releaseQualityScore: getNumericMetric(
+            qualityScoring,
+            'releaseQualityScore'
+        ),
+
+        // Risk analysis metrics
+        moduleHealthScore: getNumericMetric(
+            riskAnalysis,
+            'moduleHealthScore'
+        ),
+
+        moduleRiskScore: getNumericMetric(
+            riskAnalysis,
+            'moduleRiskScore'
+        )
+    };
+
+    // --------------------------------------------------------
+    // 4.5 Collect source errors.
+    // --------------------------------------------------------
+
+    /**
+     * Store errors for unavailable sources.
+     *
+     * This makes troubleshooting easier because the
+     * dashboard JSON records why a source could not be used.
+     *
+     * Example:
+     *
+     * {
+     *     analytics: "Source file does not exist.",
+     *     qualityScoring: "Source path is not configured."
+     * }
+     */
+    const sourceErrors = Object.fromEntries(
+        Object.entries(normalizedSources)
+            .filter(([, result]) => !result.available)
+            .map(([name, result]) => [
+                name,
+                result.error
+            ])
+    );
+
+    // --------------------------------------------------------
+    // 4.6 Build the final dashboard data object.
+    // --------------------------------------------------------
+
+    const dashboard = {
+
+        /**
+         * Timestamp showing when this dashboard data
+         * was generated.
+         */
+        generatedAt: new Date().toISOString(),
+
+        /**
+         * Execution metadata.
+         *
+         * Values can be supplied by the caller.
+         * If not supplied, use the GitHub Actions
+         * environment variables or local defaults.
+         */
+        execution: {
+            eventName:
+                execution.eventName ||
+                process.env.GITHUB_EVENT_NAME ||
+                'local',
+
+            runId:
+                execution.runId ??
+                process.env.GITHUB_RUN_ID ??
+                null,
+
+            runNumber:
+                execution.runNumber ??
+                process.env.GITHUB_RUN_NUMBER ??
+                null
+        },
+
+        /**
+         * Reporting source availability.
+         *
+         * The frontend can use these flags to distinguish
+         * available information from unavailable information.
+         */
+        availability,
+
+        /**
+         * Normalized metrics.
+         *
+         * Actual values will be populated after the real
+         * source JSON mappings are confirmed.
+         */
+        metrics,
+
+        /**
+         * Original reporting source objects.
+         *
+         * Keeping these objects allows the frontend to
+         * display additional details without losing the
+         * information generated by existing reporting scripts.
+         */
+        applicationHealth:
+            normalizedSources.applicationHealth.data,
+
+        riskAnalysis:
+            normalizedSources.riskAnalysis.data,
+
+        notificationData:
+            normalizedSources.notificationData.data,
+
+        releaseRecommendations:
+            normalizedSources.releaseRecommendations.data,
+
+        qualityGates:
+            normalizedSources.qualityGates.data,
+
+        releaseReadiness:
+            normalizedSources.releaseReadiness.data,
+
+        releaseGovernance:
+            normalizedSources.releaseGovernance.data,
+
+        /**
+         * Diagnostic information for missing or invalid
+         * reporting source files.
+         */
+        sourceErrors
+    };
+
+    return dashboard;
+}
+
+
+// ============================================================
+// 5. WRITE DASHBOARD JSON
+// ============================================================
+
+/**
+ * Writes normalized dashboard data to a JSON file.
+ *
+ * Responsibilities:
+ * - Validate the output path.
+ * - Create the parent directory if it does not exist.
+ * - Serialize the dashboard object.
+ * - Write the JSON file.
+ *
+ * @param {string} outputPath - Destination JSON path.
+ * @param {Object} dashboardData - Normalized dashboard data.
+ *
+ * @returns {string} Resolved output file path.
+ */
+function writeDashboardData(
+    outputPath,
+    dashboardData
+) {
+
+    // --------------------------------------------------------
+    // 5.1 Validate the output path.
+    // --------------------------------------------------------
+
+    if (
+        typeof outputPath !== 'string' ||
+        outputPath.trim() === ''
+    ) {
+        throw new Error(
+            'Dashboard output path is required.'
+        );
+    }
+
+    // --------------------------------------------------------
+    // 5.2 Validate the dashboard data.
+    // --------------------------------------------------------
+
+    if (
+        !dashboardData ||
+        typeof dashboardData !== 'object' ||
+        Array.isArray(dashboardData)
+    ) {
+        throw new Error(
+            'Valid dashboard data object is required.'
+        );
+    }
+
+    // --------------------------------------------------------
+    // 5.3 Resolve the output path.
+    // --------------------------------------------------------
+
+    const resolvedOutputPath = path.resolve(
+        outputPath
+    );
+
+    // --------------------------------------------------------
+    // 5.4 Create the output directory.
+    // --------------------------------------------------------
+
+    /**
+     * recursive: true creates any missing parent directories.
+     *
+     * For example, if site/data does not exist, Node.js
+     * creates both directories automatically.
+     */
+    fs.mkdirSync(
+        path.dirname(resolvedOutputPath),
+        {
+            recursive: true
+        }
+    );
+
+    // --------------------------------------------------------
+    // 5.5 Serialize and write dashboard JSON.
+    // --------------------------------------------------------
+
+    fs.writeFileSync(
+        resolvedOutputPath,
+        JSON.stringify(dashboardData, null, 2),
+        'utf8'
+    );
+
+    return resolvedOutputPath;
+}
+
+
+// ============================================================
+// 6. GENERATE DASHBOARD DATA
+// ============================================================
+
+/**
+ * Main dashboard generation function.
+ *
+ * Workflow:
+ * 1. Read every configured reporting source.
+ * 2. Build normalized dashboard data.
+ * 3. Write site/data/dashboard.json.
+ * 4. Print generation information.
+ *
+ * This function is the entry point used by GitHub Actions.
+ *
+ * @returns {Object} Generated dashboard data.
+ */
+function generateDashboardData() {
+
+    // --------------------------------------------------------
+    // 6.1 Read all configured reporting sources.
+    // --------------------------------------------------------
+
+    const sources = {};
+
+    for (
+        const [name, filePath]
+        of Object.entries(SOURCES)
+    ) {
+        sources[name] = readJsonFile(filePath);
+    }
+
+    // --------------------------------------------------------
+    // 6.2 Build execution metadata.
+    // --------------------------------------------------------
+
+    /**
+     * Capture GitHub Actions execution information.
+     *
+     * During local execution, the event name defaults to local.
+     */
+    const execution = {
+        eventName:
+            process.env.GITHUB_EVENT_NAME || 'local',
+
+        runId:
+            process.env.GITHUB_RUN_ID || null,
+
+        runNumber:
+            process.env.GITHUB_RUN_NUMBER || null
+    };
+
+    // --------------------------------------------------------
+    // 6.3 Build normalized dashboard data.
+    // --------------------------------------------------------
+
+    const dashboard = buildDashboardData(
+        sources,
+        execution
+    );
+
+    // --------------------------------------------------------
+    // 6.4 Write dashboard JSON.
+    // --------------------------------------------------------
+
+    const outputPath = writeDashboardData(
+        DASHBOARD_OUTPUT,
+        dashboard
+    );
+
+    // --------------------------------------------------------
+    // 6.5 Print generation summary.
+    // --------------------------------------------------------
+
+    console.log('Dashboard data generated.');
+
+    console.log(
+        'Output:',
+        outputPath
+    );
+
+    console.log(
+        'Availability:',
+        dashboard.availability
+    );
+
+    // Print source errors only when there are errors.
+    if (Object.keys(dashboard.sourceErrors).length > 0) {
+
+        console.warn(
+            'Reporting source issues:',
+            dashboard.sourceErrors
+        );
+    }
+
+    return dashboard;
+}
+
+
+// ============================================================
+// 7. EXPORT REUSABLE FUNCTIONS
+// ============================================================
+
+/**
+ * Export reusable functions for unit testing.
+ *
+ * Tests can now import:
+ *
+ * const {
+ *     readJsonFile,
+ *     buildDashboardData,
+ *     writeDashboardData
+ * } = require('./generate-dashboard-data');
+ *
+ * Importing this file will NOT automatically generate
+ * dashboard.json.
+ */
+module.exports = {
+    readJson: readJsonFile,
+
+    readJsonFile,
+    buildDashboardData,
+    writeDashboardData,
+    generateDashboardData
+};
+
+
+// ============================================================
+// 8. EXECUTE ONLY WHEN RUN DIRECTLY
+// ============================================================
+
+/**
+ * Run the generator only when this file is executed
+ * directly through Node.js.
+ *
+ * Example:
+ *
+ * node .github/scripts/reporting/generate-dashboard-data.js
+ *
+ * When this file is imported by the unit test file,
+ * the generation process will not execute automatically.
+ */
+if (require.main === module) {
+    generateDashboardData();
+}

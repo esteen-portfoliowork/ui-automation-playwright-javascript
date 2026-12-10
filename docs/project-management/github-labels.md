@@ -167,6 +167,10 @@ To maintain consistent repository management:
 
 Release classifications are default guidance, not automatic versioning rules. The final release type must be determined by evaluating the actual impact, compatibility, and scope of merged changes.
 
+- Patch: bug fixes and non-breaking maintenance.
+- Minor: new features and backward-compatible enhancements.
+- Major: intentional breaking changes requiring migration.
+
 ## 5. Release Drafter Integration
 
 The repository uses Release Drafter categories to organize merged pull requests into release note sections.

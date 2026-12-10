@@ -1,57 +1,70 @@
 name: 🌐 Deploy QA Reporting Portal
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'site/**'
-      - '.github/workflows/deploy-pages.yml'
+    push:
+        branches:
+            - main
+        paths:
+            - 'site/**'
+            - '.github/workflows/deploy-pages.yml'
 
-  workflow_dispatch:
+    workflow_dispatch:
 
 permissions:
-  contents: read
+    contents: read
 
 concurrency:
-  group: github-pages
-  cancel-in-progress: false
+    group: github-pages
+    cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Publish QA Reporting Portal
-    runs-on: ubuntu-latest
+    deploy:
+        name: Publish QA Reporting Portal
+        runs-on: ubuntu-latest
 
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
+        permissions:
+            contents: read
+            pages: write
+            id-token: write
 
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
 
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+        steps:
+        - name: Checkout Repository
+          uses: actions/checkout@v4
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+        - name: Configure GitHub Pages
+          uses: actions/configure-pages@v5
 
-      - name: Validate Website Files
-        run: |
-          test -f site/index.html
-          test -f site/assets/css/styles.css
-          test -f site/assets/js/app.js
-          test -f site/data/dashboard.json
+        - name: Validate Website Files
+          run: |
+            test -f site/index.html
+            test -f site/assets/css/styles.css
+            test -f site/assets/js/app.js
+            test -f site/data/dashboard.json
 
-          echo "Website files validated."
+            echo "Website files validated."
 
-      - name: Upload GitHub Pages Artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
+        - name: Generate Dashboard Data
+          run: node .github/scripts/reporting/generate-dashboard-data.js
+          env:
+            ANALYTICS_JSON: ${{ vars.ANALYTICS_JSON_PATH }}
+            APPLICATION_HEALTH_JSON: ${{ vars.APPLICATION_HEALTH_JSON_PATH }}
+            QUALITY_SCORING_JSON: ${{ vars.QUALITY_SCORING_JSON_PATH }}
+            RISK_ANALYSIS_JSON: ${{ vars.RISK_ANALYSIS_JSON_PATH }}
+            NOTIFICATION_DATA_JSON: ${{ vars.NOTIFICATION_DATA_JSON_PATH }}
+            RELEASE_RECOMMENDATIONS_JSON: ${{ vars.RELEASE_RECOMMENDATIONS_JSON_PATH }}
+            QUALITY_GATES_JSON: ${{ vars.QUALITY_GATES_JSON_PATH }}
+            RELEASE_READINESS_JSON: ${{ vars.RELEASE_READINESS_JSON_PATH }}
+            RELEASE_GOVERNANCE_JSON: ${{ vars.RELEASE_GOVERNANCE_JSON_PATH }}
 
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+        - name: Upload GitHub Pages Artifact
+          uses: actions/upload-pages-artifact@v3
+          with:
+            path: site
+
+        - name: Deploy to GitHub Pages
+          id: deployment
+          uses: actions/deploy-pages@v4   
