@@ -772,6 +772,26 @@ function buildDashboardData(
             )
     };
 
+    /**
+     * Track availability for each individual dashboard metric.
+     *
+     * A valid source may still contain unavailable metrics.
+     *
+     * Important:
+     * 0 is available.
+     * null is unavailable.
+     */
+    const metricAvailability = Object.fromEntries(
+
+        Object.entries(metrics).map(
+            ([name, value]) => [
+                name,
+                value !== null &&
+                value !== undefined
+            ]
+        )
+    );
+
     // --------------------------------------------------------
     // 4.5 Collect source errors.
     // --------------------------------------------------------
