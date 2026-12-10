@@ -147,6 +147,15 @@ test(
 
         delete sources.qualityScoring;
 
+        sources.qualityScoring.data.availability.testStabilityIndex = false;
+
+        sources.qualityScoring.data.scores.testStabilityIndex = {
+            available: false,
+            score: null,
+            status: 'UNKNOWN',
+            reason: 'Insufficient historical data.'
+        };
+
         const dashboard = buildDashboardData(sources);
 
         assert.equal(
