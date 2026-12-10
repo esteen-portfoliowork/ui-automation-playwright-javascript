@@ -468,31 +468,45 @@ function buildDashboardData(
     // --------------------------------------------------------
 
     /**
-     * Returns a source result when it has the expected shape.
+     * Normalize and validate an individual reporting source.
      *
-     * If a source was not provided, return an unavailable
-     * result instead of throwing an error.
-     *
-     * This makes the function easier to test and prevents
-     * missing optional sources from breaking generation.
+     * File availability and schema validity are both
+     * required before a source can be consumed.
      */
     function getSource(name) {
 
         const source = sources[name];
 
+        // ---------- Source availability ----------
+
         if (
             !source ||
             source.available !== true ||
-            !source.data ||
-            typeof source.data !== 'object' ||
-            Array.isArray(source.data)
+            !isObject(source.data)
         ) {
+
             return {
                 available: false,
                 data: null,
-                error: source?.error || 'Source unavailable.'
+                error:
+                    source?.error ||
+                    'Source unavailable.'
             };
         }
+
+        // ---------- Source schema validation ----------
+
+        if (!validateSourceSchema(name, source.data)) {
+
+            return {
+                available: false,
+                data: null,
+                error:
+                    `Invalid reporting schema: ${name}.`
+            };
+        }
+
+        // ---------- Valid reporting source ----------
 
         return {
             available: true,
