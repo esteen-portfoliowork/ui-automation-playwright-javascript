@@ -1,70 +1,128 @@
 name: 🌐 Deploy QA Reporting Portal
 
-on:
-    push:
-        branches:
-            - main
-        paths:
-            - 'site/**'
-            - '.github/workflows/deploy-pages.yml'
+run-name: 🌐 Deploy QA Reporting Portal
 
-    workflow_dispatch:
+on:
+  workflow_run:
+    workflows:
+      - "🎭 Playwright Validation"
+    types:
+      - completed
+    branches:
+      - main
 
 permissions:
-    contents: read
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
 
 concurrency:
-    group: github-pages
-    cancel-in-progress: false
+  group: qa-reporting-pages
+  cancel-in-progress: false
 
 jobs:
-    deploy:
-        name: Publish QA Reporting Portal
-        runs-on: ubuntu-latest
+  deploy:
 
-        permissions:
-            contents: read
-            pages: write
-            id-token: write
+    name: 🚀 Deploy QA Reporting Portal
 
-        environment:
-            name: github-pages
-            url: ${{ steps.deployment.outputs.page_url }}
+    if: >-
+      ${{
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion != 'cancelled'
+      }}
 
-        steps:
-        - name: Checkout Repository
-          uses: actions/checkout@v4
+    runs-on: ubuntu-latest
 
-        - name: Configure GitHub Pages
-          uses: actions/configure-pages@v5
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
 
-        - name: Validate Website Files
-          run: |
-            test -f site/index.html
-            test -f site/assets/css/styles.css
-            test -f site/assets/js/app.js
-            test -f site/data/dashboard.json
+    steps:
 
-            echo "Website files validated."
+      - name: 📥 Checkout Website Source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
-        - name: Generate Dashboard Data
-          run: node .github/scripts/reporting/generate-dashboard-data.js
-          env:
-            ANALYTICS_JSON: ${{ vars.ANALYTICS_JSON_PATH }}
-            APPLICATION_HEALTH_JSON: ${{ vars.APPLICATION_HEALTH_JSON_PATH }}
-            QUALITY_SCORING_JSON: ${{ vars.QUALITY_SCORING_JSON_PATH }}
-            RISK_ANALYSIS_JSON: ${{ vars.RISK_ANALYSIS_JSON_PATH }}
-            NOTIFICATION_DATA_JSON: ${{ vars.NOTIFICATION_DATA_JSON_PATH }}
-            RELEASE_RECOMMENDATIONS_JSON: ${{ vars.RELEASE_RECOMMENDATIONS_JSON_PATH }}
-            QUALITY_GATES_JSON: ${{ vars.QUALITY_GATES_JSON_PATH }}
-            RELEASE_READINESS_JSON: ${{ vars.RELEASE_READINESS_JSON_PATH }}
-            RELEASE_GOVERNANCE_JSON: ${{ vars.RELEASE_GOVERNANCE_JSON_PATH }}
+      - name: ⚙️ Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
-        - name: Upload GitHub Pages Artifact
-          uses: actions/upload-pages-artifact@v3
-          with:
-            path: site
+      - name: 🧹 Remove Previous Dashboard Dataset
+        run: |
+          rm -f site/data/dashboard.json
 
-        - name: Deploy to GitHub Pages
-          id: deployment
-          uses: actions/deploy-pages@v4   
+      - name: 📦 Download QA Dashboard Data
+        uses: actions/download-artifact@v4
+        with:
+          name: qa-dashboard-data
+          path: site/data
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 🛡️ Validate Website Dataset
+        env:
+          SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+
+          const requiredFiles = [
+              'site/index.html',
+              'site/assets/css/styles.css',
+              'site/assets/js/app.js',
+              'site/data/dashboard.json'
+          ];
+
+          for (const file of requiredFiles) {
+              if (!fs.existsSync(file)) {
+                  throw new Error(
+                      `Required website file missing: ${file}`
+                  );
+              }
+          }
+
+          const dashboard = JSON.parse(
+              fs.readFileSync(
+                  'site/data/dashboard.json',
+                  'utf8'
+              )
+          );
+
+          if (
+              String(dashboard.execution?.runId) !==
+              process.env.SOURCE_RUN_ID
+          ) {
+              throw new Error(
+                  'Dashboard dataset belongs to a different execution.'
+              );
+          }
+
+          if (
+              dashboard.releaseGovernance?.deploymentAuthorization !== false ||
+              dashboard.releaseGovernance?.automaticDeployment !== false
+          ) {
+              throw new Error(
+                  'Invalid dashboard governance configuration.'
+              );
+          }
+
+          console.log('Website dataset validation passed.');
+          console.log('Source execution:', process.env.SOURCE_RUN_ID);
+          NODE
+
+      - name: ⚙️ Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: 📤 Upload GitHub Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: 🚀 Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
