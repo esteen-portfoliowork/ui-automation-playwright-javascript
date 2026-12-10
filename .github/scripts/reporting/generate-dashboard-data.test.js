@@ -752,6 +752,104 @@ test(
 );
 
 /**
+ * TEST 6A
+ *
+ * A valid quality score of zero must not be
+ * converted to null.
+ *
+ * These predefined scores test adapter mapping,
+ * not the underlying quality scoring formulas.
+ */
+test(
+    'buildDashboardData should preserve available zero quality scores',
+    () => {
+
+        const sources = createSampleSources();
+
+        const scores =
+            sources.qualityScoring.data.scores;
+
+        scores.testExecutionQuality = {
+
+            available: true,
+
+            score: 0
+        };
+
+        scores.testStabilityIndex = {
+
+            available: true,
+
+            score: 0,
+
+            status: 'UNSTABLE'
+        };
+
+        scores.moduleHealth = {
+
+            available: true,
+
+            lowestModuleHealthScore: 0,
+
+            status: '🔴 Critical',
+
+            modules: []
+        };
+
+        scores.releaseQuality = {
+
+            available: true,
+
+            score: 0,
+
+            status: 'NO-GO'
+        };
+
+        const result = buildDashboardData(sources);
+
+        assert.equal(
+            result.metrics.qualityScore,
+            0
+        );
+
+        assert.equal(
+            result.metrics.testStabilityIndex,
+            0
+        );
+
+        assert.equal(
+            result.metrics.moduleHealthScore,
+            0
+        );
+
+        assert.equal(
+            result.metrics.releaseQualityScore,
+            0
+        );
+
+        assert.equal(
+            result.metricAvailability.qualityScore,
+            true
+        );
+
+        assert.equal(
+            result.metricAvailability.testStabilityIndex,
+            true
+        );
+
+        assert.equal(
+            result.metricAvailability.moduleHealthScore,
+            true
+        );
+
+        assert.equal(
+            result.metricAvailability.releaseQualityScore,
+            true
+        );
+    }
+);
+
+/**
  * TEST 7
  *
  * Ensures unavailable metrics remain null.
