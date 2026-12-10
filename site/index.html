@@ -1,154 +1,239 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>QA Reporting Portal</title>
-
-    <link rel="stylesheet" href="./assets/css/styles.css">
-    <script src="./assets/js/app.js" defer></script>
-</head>
-
-<body>
-
-<header class="header">
-    <div class="brand">
-        <span class="brand-icon">🎭</span>
-        <div>
-            <h1>QA Reporting Portal</h1>
-            <p>Playwright Automation Framework</p>
-        </div>
-    </div>
-
-    <nav class="navigation">
-        <a href="#overview">Overview</a>
-        <a href="#dashboard">Dashboard</a>
-        <a href="#allure">Allure Reports</a>
-        <a href="#history">History</a>
-        <a href="#documentation">Documentation</a>
-    </nav>
-</header>
-
-<main class="container">
-
-    <section id="overview" class="hero">
-        <p class="eyebrow">QUALITY ENGINEERING PLATFORM</p>
-
-        <h2>Quality Visibility Across Every Test Execution</h2>
-
-        <p>
-            Centralized test reporting, quality analytics,
-            historical trends, and detailed Allure reports.
-        </p>
-
-        <div class="hero-actions">
-            <a href="#dashboard" class="primary-button">
-                View QA Dashboard
-            </a>
-
-            <a href="#allure" class="secondary-button">
-                Explore Allure Reports
-            </a>
-        </div>
-    </section>
-
-    <section id="dashboard" class="section">
-
-        <div class="section-heading">
-            <div>
-                <p class="eyebrow">QUALITY INTELLIGENCE</p>
-                <h2>Execution Overview</h2>
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>QA Reporting Portal</title>
+        <link rel="stylesheet" href="./assets/css/styles.css">
+        <link rel="stylesheet" href="./assets/css/styles.css">
+        <link rel="stylesheet" href="./assets/css/dashboard.css">
+        <script src="./assets/js/app.js" defer></script>
+    </head>
+    <body>
+        <header class="header">
+            <div class="brand">
+                <span class="brand-icon">🎭</span>
+                <div>
+                    <h1>QA Reporting Portal</h1>
+                    <p>Playwright Automation Framework</p>
+                </div>
             </div>
+            <nav class="navigation">
+                <a href="#overview">Overview</a>
+                <a href="#dashboard">Dashboard</a>
+                <a href="#allure">Allure Reports</a>
+                <a href="#history">History</a>
+                <a href="#documentation">Documentation</a>
+            </nav>
+        </header>
+        <main class="container">
+            <section id="overview" class="hero">
+                <p class="eyebrow">QUALITY ENGINEERING PLATFORM</p>
+                <h2>Quality Visibility Across Every Test Execution</h2>
+                <p> Centralized test reporting, quality analytics, historical trends, and detailed Allure reports. </p>
+                <div class="hero-actions">
+                    <a href="#dashboard" class="primary-button"> View QA Dashboard </a>
+                    <a href="#allure" class="secondary-button"> Explore Allure Reports </a>
+                </div>
+            </section>
+            <section id="dashboard" class="section">
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">QUALITY INTELLIGENCE</p>
+                        <h2>Execution Overview</h2>
+                    </div>
+                    <span id="dashboard-status" class="status"> Loading </span>
+                </div>
+                <!-- Dashboard section navigation -->
+<nav class="dashboard-navigation"
+     aria-label="Dashboard sections">
 
-            <span id="dashboard-status" class="status">
-                Loading
-            </span>
+    <a href="#execution-overview">Execution</a>
+
+    <a href="#quality-intelligence">Quality Intelligence</a>
+
+    <a href="#application-health">Application Health</a>
+
+    <a href="#module-health-section">Module Health</a>
+
+    <a href="#risk-analysis">Risk Analysis</a>
+
+    <a href="#release-governance">Release Governance</a>
+
+</nav>
+
+<!-- Original execution context -->
+<div class="feature-card">
+
+    <h3>📋 Execution Context</h3>
+
+    <dl class="execution-context-grid">
+
+        <div>
+            <dt>Run Number</dt>
+            <dd id="context-run-number">N/A</dd>
         </div>
 
-<div class="metrics-grid"><article class="metric-card"><p>Total Tests</p><h3 id="total-tests">N/A</h3><p id="total-tests-reason"></p></article><article class="metric-card"><p>Passed</p><h3 id="passed-tests">N/A</h3><p id="passed-tests-reason"></p></article><article class="metric-card"><p>Failed</p><h3 id="failed-tests">N/A</h3><p id="failed-tests-reason"></p></article><article class="metric-card"><p>Flaky</p><h3 id="flaky-tests">N/A</h3><p id="flaky-tests-reason"></p></article><article class="metric-card"><p>Skipped</p><h3 id="skipped-tests">N/A</h3><p id="skipped-tests-reason"></p></article><article class="metric-card"><p>Pass Rate</p><h3 id="pass-rate">N/A</h3><p id="pass-rate-reason"></p></article><article class="metric-card"><p>Test Execution Quality Score</p><h3 id="quality-score">N/A</h3><p id="quality-score-reason"></p></article><article class="metric-card"><p>Execution Duration</p><h3 id="execution-duration">N/A</h3><p id="execution-duration-reason"></p></article><article class="metric-card"><p>Latest Execution</p><h3 id="latest-execution">N/A</h3><p id="latest-execution-reason"></p></article></div><p id="dashboard-message" role="status" class="empty-state">Loading reporting data…</p><p class="muted">Dashboard generated: <span id="generated-at">N/A</span></p>
-<h3>Test result distribution</h3><div class="feature-card" id="distribution"></div>
-<h3>Quality intelligence</h3><div class="metrics-grid"><article class="metric-card"><p>Test Stability Index</p><h3 id="test-stability">N/A</h3><p id="test-stability-reason"></p></article><article class="metric-card"><p>Lowest Module Health</p><h3 id="module-health">N/A</h3><p id="module-health-reason"></p></article><article class="metric-card"><p>Highest Module Risk</p><h3 id="module-risk">N/A</h3><p id="module-risk-reason"></p></article><article class="metric-card"><p>Release Quality Score</p><h3 id="release-quality">N/A</h3><p id="release-quality-reason"></p></article></div><div class="feature-card" id="quality-chart"></div>
-<h3>Application health</h3><div class="feature-card table-wrap" id="applications"></div>
-<h3>Module health and risk</h3><div class="feature-card"><label for="application-filter">Application</label> <select id="application-filter"><option value="">All applications</option></select> <label for="score-mode">Chart metric</label> <select id="score-mode"><option value="healthScore">Health</option><option value="riskScore">Risk</option></select><div id="module-chart"></div><div class="table-wrap" id="modules"></div></div>
-<h3>Top risk modules</h3><div class="feature-card table-wrap" id="risks"></div>
-<h3>Release assessment and governance</h3><div class="release-grid" id="release-assessment"></div><div class="feature-card table-wrap" id="gates"></div><p class="muted">Informational only. This portal does not authorize or automatically initiate deployments.</p>
-    </section>
-
-    <section id="allure" class="section">
-
-        <p class="eyebrow">DETAILED TEST REPORTING</p>
-        <h2>Allure Reports</h2>
-
-        <div class="feature-card">
-            <h3>Latest Allure Report</h3>
-
-            <p id="allure-message">
-                Allure report publication has not been configured yet.
-            </p>
-
-            <a id="allure-link"
-               class="primary-button"
-               href="#allure"
-               hidden>
-                Open Allure Report
-            </a>
+        <div>
+            <dt>Event</dt>
+            <dd id="context-event">N/A</dd>
         </div>
 
-        <div class="feature-card">
-            <h3>Historical Allure Reports</h3>
-
-            <p>
-                Previous scheduled execution reports will be
-                available here.
-            </p>
+        <div>
+            <dt>Environment</dt>
+            <dd id="context-environment">N/A</dd>
         </div>
 
-    </section>
-
-    <section id="history" class="section">
-
-        <p class="eyebrow">SCHEDULED QUALITY MONITORING</p>
-        <h2>Historical Test Trends</h2>
-
-        <div class="feature-card">
-            <p id="history-message">
-                Historical reporting is awaiting scheduled execution data.
-            </p>
-
-            <p class="muted">
-                Only validated scheduled executions contribute
-                to historical trend calculations.
-            </p>
+        <div>
+            <dt>Browser</dt>
+            <dd id="context-browser">N/A</dd>
         </div>
 
-    </section>
-
-    <section id="documentation" class="section">
-
-        <p class="eyebrow">PROJECT RESOURCES</p>
-        <h2>Documentation</h2>
-
-        <div class="feature-card">
-            <p>
-                Access framework architecture, implementation
-                guides, best practices, and release documentation.
-            </p>
-
-            <p class="muted">
-                Documentation links will be connected in a
-                subsequent implementation.
-            </p>
+        <div>
+            <dt>Executed Tag</dt>
+            <dd id="context-tag">N/A</dd>
         </div>
 
-    </section>
+        <div>
+            <dt>Repository</dt>
+            <dd id="context-repository">N/A</dd>
+        </div>
 
-</main>
+    </dl>
 
-<footer class="footer">
-    <p>QA Reporting Portal · Playwright Automation Framework</p>
-    <p>Automated Quality Reporting and Intelligence</p>
-</footer>
-
-</body>
+</div>
+                <div class="metrics-grid">
+                    <article class="metric-card">
+                        <p>Total Tests</p>
+                        <h3 id="total-tests">N/A</h3>
+                        <p id="total-tests-reason"></p>
+                    </article>
+                    <article class="metric-card">
+                        <p>Passed</p>
+                        <h3 id="passed-tests">N/A</h3>
+                        <p id="passed-tests-reason"></p>
+                    </article>
+                    <article class="metric-card">
+                        <p>Failed</p>
+                        <h3 id="failed-tests">N/A</h3>
+                        <p id="failed-tests-reason"></p>
+                    </article>
+                    <article class="metric-card">
+                        <p>Flaky</p>
+                        <h3 id="flaky-tests">N/A</h3>
+                        <p id="flaky-tests-reason"></p>
+                    </article>
+                    <article class="metric-card">
+                        <p>Skipped</p>
+                        <h3 id="skipped-tests">N/A</h3>
+                        <p id="skipped-tests-reason"></p>
+                    </article>
+                    <article class="metric-card">
+                        <p>Pass Rate</p>
+                        <h3 id="pass-rate">N/A</h3>
+                        <p id="pass-rate-reason"></p>
+                    </article>
+                    <article class="metric-card">
+                        <p>Test Execution Quality Score</p>
+                        <h3 id="quality-score">N/A</h3>
+                        <p id="quality-score-reason"></p>
+                    </article>
+                    <article class="metric-card">
+                        <p>Execution Duration</p>
+                        <h3 id="execution-duration">N/A</h3>
+                        <p id="execution-duration-reason"></p>
+                    </article>
+                    <article class="metric-card">
+                        <p>Latest Execution</p>
+                        <h3 id="latest-execution">N/A</h3>
+                        <p id="latest-execution-reason"></p>
+                    </article>
+                </div>
+                <p id="dashboard-message" role="status" class="empty-state">Loading reporting data…</p>
+                <p class="muted">Dashboard generated: <span id="generated-at">N/A</span>
+                </p>
+                <h3>Test result distribution</h3>
+                <div class="feature-card" id="distribution"></div>
+                <h3>Quality intelligence</h3>
+                <div class="metrics-grid">
+                    <article class="metric-card">
+                        <p>Test Stability Index</p>
+                        <h3 id="test-stability">N/A</h3>
+                        <p id="test-stability-reason"></p>
+                    </article>
+                    <article class="metric-card">
+                        <p>Lowest Module Health</p>
+                        <h3 id="module-health">N/A</h3>
+                        <p id="module-health-reason"></p>
+                    </article>
+                    <article class="metric-card">
+                        <p>Highest Module Risk</p>
+                        <h3 id="module-risk">N/A</h3>
+                        <p id="module-risk-reason"></p>
+                    </article>
+                    <article class="metric-card">
+                        <p>Release Quality Score</p>
+                        <h3 id="release-quality">N/A</h3>
+                        <p id="release-quality-reason"></p>
+                    </article>
+                </div>
+                <div class="feature-card" id="quality-chart"></div>
+                <h3>Application health</h3>
+                <div class="feature-card table-wrap" id="applications"></div>
+                <h3>Module health and risk</h3>
+                <div class="feature-card">
+                    <label for="application-filter">Application</label>
+                    <select id="application-filter">
+                        <option value="">All applications</option>
+                    </select>
+                    <label for="score-mode">Chart metric</label>
+                    <select id="score-mode">
+                        <option value="healthScore">Health</option>
+                        <option value="riskScore">Risk</option>
+                    </select>
+                    <div id="module-chart"></div>
+                    <div class="table-wrap" id="modules"></div>
+                </div>
+                <h3>Top risk modules</h3>
+                <div class="feature-card table-wrap" id="risks"></div>
+                <h3>Release assessment and governance</h3>
+                <div class="release-grid" id="release-assessment"></div>
+                <div class="feature-card table-wrap" id="gates"></div>
+                <p class="muted">Informational only. This portal does not authorize or automatically initiate deployments.</p>
+            </section>
+            <section id="allure" class="section">
+                <p class="eyebrow">DETAILED TEST REPORTING</p>
+                <h2>Allure Reports</h2>
+                <div class="feature-card">
+                    <h3>Latest Allure Report</h3>
+                    <p id="allure-message"> Allure report publication has not been configured yet. </p>
+                    <a id="allure-link" class="primary-button" href="#allure" hidden> Open Allure Report </a>
+                </div>
+                <div class="feature-card">
+                    <h3>Historical Allure Reports</h3>
+                    <p> Previous scheduled execution reports will be available here. </p>
+                </div>
+            </section>
+            <section id="history" class="section">
+                <p class="eyebrow">SCHEDULED QUALITY MONITORING</p>
+                <h2>Historical Test Trends</h2>
+                <div class="feature-card">
+                    <p id="history-message"> Historical reporting is awaiting scheduled execution data. </p>
+                    <p class="muted"> Only validated scheduled executions contribute to historical trend calculations. </p>
+                </div>
+            </section>
+            <section id="documentation" class="section">
+                <p class="eyebrow">PROJECT RESOURCES</p>
+                <h2>Documentation</h2>
+                <div class="feature-card">
+                    <p> Access framework architecture, implementation guides, best practices, and release documentation. </p>
+                    <p class="muted"> Documentation links will be connected in a subsequent implementation. </p>
+                </div>
+            </section>
+        </main>
+        <footer class="footer">
+            <p>QA Reporting Portal · Playwright Automation Framework</p>
+            <p>Automated Quality Reporting and Intelligence</p>
+        </footer>
+    </body>
 </html>
