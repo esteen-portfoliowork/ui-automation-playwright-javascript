@@ -614,6 +614,51 @@ test(
 );
 
 /**
+ * TEST 5B
+ *
+ * Fall back to analytics application metrics when
+ * the dedicated application health source is missing.
+ */
+test(
+    'buildDashboardData should fall back to analytics application data',
+    () => {
+
+        const sources = createSampleSources();
+
+        sources.applicationHealth = unavailableSource(
+            'Application health file not found'
+        );
+
+        const result = buildDashboardData(sources);
+
+        assert.equal(
+            result.availability.applicationHealth,
+            false
+        );
+
+        assert.equal(
+            result.availability.analytics,
+            true
+        );
+
+        assert.equal(
+            result.applicationHealth.available,
+            true
+        );
+
+        assert.equal(
+            result.applicationHealth.source,
+            'analytics.json'
+        );
+
+        assert.deepEqual(
+            result.applicationHealth.applications,
+            sources.analytics.data.applications
+        );
+    }
+);
+
+/**
  * TEST 6
  *
  * Ensures zero is preserved as a valid metric.
