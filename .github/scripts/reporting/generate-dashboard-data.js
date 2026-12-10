@@ -286,6 +286,154 @@ function readJsonFile(filePath, rootDirectory = ROOT) {
 // ============================================================
 
 /**
+ * Check whether a value is a valid JSON object.
+ */
+function isObject(value) {
+
+    return value !== null &&
+        typeof value === 'object' &&
+        !Array.isArray(value);
+}
+
+/**
+ * Check whether a reporting metric is either a finite
+ * number or an explicitly unavailable null value.
+ */
+function isNullableNumber(value) {
+
+    return value === null ||
+        (
+            typeof value === 'number' &&
+            Number.isFinite(value)
+        );
+}
+
+/**
+ * Validate a quality score structure.
+ *
+ * An unavailable score must not contain a usable score.
+ */
+function isScoreStructure(
+    value,
+    field = 'score'
+) {
+
+    if (
+        !isObject(value) ||
+        typeof value.available !== 'boolean'
+    ) {
+        return false;
+    }
+
+    if (value.available === false) {
+        return value[field] === null;
+    }
+
+    return typeof value[field] === 'number' &&
+        Number.isFinite(value[field]) &&
+        value[field] >= 0 &&
+        value[field] <= 100;
+}
+
+/**
+ * Validate required reporting structures.
+ *
+ * These checks validate the data contract rather than
+ * recalculating reporting metrics.
+ *
+ * Additional field-level rules can be introduced as
+ * the reporting contracts evolve.
+ */
+const SOURCE_VALIDATORS = {
+
+    analytics: data =>
+        isObject(data.execution) &&
+        Array.isArray(data.applications) &&
+        Array.isArray(data.modules) &&
+        Array.isArray(data.tags),
+
+    applicationHealth: data =>
+        Array.isArray(data.applications),
+
+    qualityScoring: data =>
+        isObject(data.execution) &&
+        isObject(data.availability) &&
+        typeof data.availability.executionMetrics === 'boolean' &&
+        isObject(data.scores) &&
+
+        [
+            'totalTests',
+            'executedTests',
+            'passedTests',
+            'failedTests',
+            'flakyTests',
+            'skippedTests',
+            'passRate'
+        ].every(field =>
+            isNullableNumber(data.execution[field])
+        ) &&
+
+        isScoreStructure(
+            data.scores.testExecutionQuality
+        ) &&
+
+        isScoreStructure(
+            data.scores.testStabilityIndex
+        ) &&
+
+        isScoreStructure(
+            data.scores.moduleHealth,
+            'lowestModuleHealthScore'
+        ) &&
+
+        isScoreStructure(
+            data.scores.releaseQuality
+        ),
+
+    riskAnalysis: data =>
+        isObject(data.summary) &&
+        Array.isArray(data.modules) &&
+        isObject(data.releaseReadiness),
+
+    notificationData: data =>
+        isObject(data.context) &&
+        isObject(data.metrics),
+
+    releaseRecommendations: data =>
+        typeof data.recommendation === 'string',
+
+    qualityGates: data =>
+        typeof data.status === 'string' &&
+        Array.isArray(data.results),
+
+    releaseReadiness: data =>
+        typeof data.available === 'boolean' &&
+        typeof data.status === 'string',
+
+    releaseGovernance: data =>
+        typeof data.status === 'string'
+};
+
+/**
+ * Validate a reporting source using its corresponding
+ * source-specific validator.
+ */
+function validateSourceSchema(name, data) {
+
+    if (!isObject(data)) {
+        return false;
+    }
+
+    const validator = SOURCE_VALIDATORS[name];
+
+    if (typeof validator !== 'function') {
+        return false;
+    }
+
+    return validator(data);
+}
+
+/**
  * Builds the normalized dashboard data structure.
  *
  * This function receives reporting sources that have
