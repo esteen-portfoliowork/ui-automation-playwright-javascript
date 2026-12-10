@@ -286,6 +286,154 @@ function readJsonFile(filePath, rootDirectory = ROOT) {
 // ============================================================
 
 /**
+ * Check whether a value is a valid JSON object.
+ */
+function isObject(value) {
+
+    return value !== null &&
+        typeof value === 'object' &&
+        !Array.isArray(value);
+}
+
+/**
+ * Check whether a reporting metric is either a finite
+ * number or an explicitly unavailable null value.
+ */
+function isNullableNumber(value) {
+
+    return value === null ||
+        (
+            typeof value === 'number' &&
+            Number.isFinite(value)
+        );
+}
+
+/**
+ * Validate a quality score structure.
+ *
+ * An unavailable score must not contain a usable score.
+ */
+function isScoreStructure(
+    value,
+    field = 'score'
+) {
+
+    if (
+        !isObject(value) ||
+        typeof value.available !== 'boolean'
+    ) {
+        return false;
+    }
+
+    if (value.available === false) {
+        return value[field] === null;
+    }
+
+    return typeof value[field] === 'number' &&
+        Number.isFinite(value[field]) &&
+        value[field] >= 0 &&
+        value[field] <= 100;
+}
+
+/**
+ * Validate required reporting structures.
+ *
+ * These checks validate the data contract rather than
+ * recalculating reporting metrics.
+ *
+ * Additional field-level rules can be introduced as
+ * the reporting contracts evolve.
+ */
+const SOURCE_VALIDATORS = {
+
+    analytics: data =>
+        isObject(data.execution) &&
+        Array.isArray(data.applications) &&
+        Array.isArray(data.modules) &&
+        Array.isArray(data.tags),
+
+    applicationHealth: data =>
+        Array.isArray(data.applications),
+
+    qualityScoring: data =>
+        isObject(data.execution) &&
+        isObject(data.availability) &&
+        typeof data.availability.executionMetrics === 'boolean' &&
+        isObject(data.scores) &&
+
+        [
+            'totalTests',
+            'executedTests',
+            'passedTests',
+            'failedTests',
+            'flakyTests',
+            'skippedTests',
+            'passRate'
+        ].every(field =>
+            isNullableNumber(data.execution[field])
+        ) &&
+
+        isScoreStructure(
+            data.scores.testExecutionQuality
+        ) &&
+
+        isScoreStructure(
+            data.scores.testStabilityIndex
+        ) &&
+
+        isScoreStructure(
+            data.scores.moduleHealth,
+            'lowestModuleHealthScore'
+        ) &&
+
+        isScoreStructure(
+            data.scores.releaseQuality
+        ),
+
+    riskAnalysis: data =>
+        isObject(data.summary) &&
+        Array.isArray(data.modules) &&
+        isObject(data.releaseReadiness),
+
+    notificationData: data =>
+        isObject(data.context) &&
+        isObject(data.metrics),
+
+    releaseRecommendations: data =>
+        typeof data.recommendation === 'string',
+
+    qualityGates: data =>
+        typeof data.status === 'string' &&
+        Array.isArray(data.results),
+
+    releaseReadiness: data =>
+        typeof data.available === 'boolean' &&
+        typeof data.status === 'string',
+
+    releaseGovernance: data =>
+        typeof data.status === 'string'
+};
+
+/**
+ * Validate a reporting source using its corresponding
+ * source-specific validator.
+ */
+function validateSourceSchema(name, data) {
+
+    if (!isObject(data)) {
+        return false;
+    }
+
+    const validator = SOURCE_VALIDATORS[name];
+
+    if (typeof validator !== 'function') {
+        return false;
+    }
+
+    return validator(data);
+}
+
+/**
  * Builds the normalized dashboard data structure.
  *
  * This function receives reporting sources that have
@@ -320,31 +468,45 @@ function buildDashboardData(
     // --------------------------------------------------------
 
     /**
-     * Returns a source result when it has the expected shape.
+     * Normalize and validate an individual reporting source.
      *
-     * If a source was not provided, return an unavailable
-     * result instead of throwing an error.
-     *
-     * This makes the function easier to test and prevents
-     * missing optional sources from breaking generation.
+     * File availability and schema validity are both
+     * required before a source can be consumed.
      */
     function getSource(name) {
 
         const source = sources[name];
 
+        // ---------- Source availability ----------
+
         if (
             !source ||
             source.available !== true ||
-            !source.data ||
-            typeof source.data !== 'object' ||
-            Array.isArray(source.data)
+            !isObject(source.data)
         ) {
+
             return {
                 available: false,
                 data: null,
-                error: source?.error || 'Source unavailable.'
+                error:
+                    source?.error ||
+                    'Source unavailable.'
             };
         }
+
+        // ---------- Source schema validation ----------
+
+        if (!validateSourceSchema(name, source.data)) {
+
+            return {
+                available: false,
+                data: null,
+                error:
+                    `Invalid reporting schema: ${name}.`
+            };
+        }
+
+        // ---------- Valid reporting source ----------
 
         return {
             available: true,
@@ -610,6 +772,26 @@ function buildDashboardData(
             )
     };
 
+    /**
+     * Track availability for each individual dashboard metric.
+     *
+     * A valid source may still contain unavailable metrics.
+     *
+     * Important:
+     * 0 is available.
+     * null is unavailable.
+     */
+    const metricAvailability = Object.fromEntries(
+
+        Object.entries(metrics).map(
+            ([name, value]) => [
+                name,
+                value !== null &&
+                value !== undefined
+            ]
+        )
+    );
+
     // --------------------------------------------------------
     // 4.5 Collect source errors.
     // --------------------------------------------------------
@@ -634,6 +816,35 @@ function buildDashboardData(
                 name,
                 result.error
             ])
+    );
+
+    /**
+     * Preserve reporting source timestamps.
+     *
+     * Some existing reporting generators do not currently
+     * provide a generatedAt property.
+     *
+     * Do not substitute the current time for missing source
+     * timestamps because that would misrepresent freshness.
+     */
+    const sourceMetadata = Object.fromEntries(
+
+        Object.entries(normalizedSources).map(
+            ([name, source]) => [
+
+                name,
+
+                {
+                    available: source.available,
+
+                    generatedAt:
+                        source.data?.generatedAt ?? null,
+
+                    error:
+                        source.error ?? null
+                }
+            ]
+        )
     );
 
     // --------------------------------------------------------
@@ -870,6 +1081,14 @@ function buildDashboardData(
                     automaticDeployment: false
                 }
                 : null,
+
+        availability,
+
+        metricAvailability,
+
+        metrics,
+
+        sourceMetadata,
 
         /**
          * Diagnostic information for missing or invalid
