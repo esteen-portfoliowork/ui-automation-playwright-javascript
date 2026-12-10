@@ -44,6 +44,23 @@ for (const module of riskModules) {
   }
 }
 
+/**
+ * Application health data for downstream consumers.
+ *
+ * The existing applicationRiskMap already identifies
+ * the highest-risk module for each application.
+ *
+ * Reuse that selection rather than calculating a new
+ * application health score.
+ */
+const applicationHealth = {
+    schemaVersion: '1.0.0',
+
+    generatedAt: new Date().toISOString(),
+
+    applications: []
+};
+
 const applicationLines = [
   '| Application | Total | Passed | Failed | Flaky | Skipped | Pass Rate | Fail Rate | Flaky Rate | Skipped Rate | Quality Score | Module Risk Score | Module Health Score | Module Health Status |',
   '|:-------------:|:--------:|:--------:|:--------:|:--------:|:--------:|:-----------:|:-----------:|:-----------:|:-----------:|:-----------:|:------------------:|:-------------------:|:-------------------:|'
