@@ -125,9 +125,68 @@
     cursor: not-allowed;
 }
 
+/* ==================================================
+   4. Test Distribution Visualization
+================================================== */
+
+.distribution-layout {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 30px;
+    padding: 20px 0;
+}
+
+.distribution-donut {
+    width: min(220px, 100%);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+}
+
+.distribution-center {
+    width: 70%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.distribution-center strong {
+    font-size: 30px;
+}
+
+.distribution-center span {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.distribution-legend {
+    flex: 1 1 180px;
+    max-width: 350px;
+}
+
+.distribution-legend-row {
+    display: grid;
+    grid-template-columns: 12px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+}
+
+.distribution-swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+}
 
 /* ==================================================
-   4. Visualization Panels
+   5. Visualization Panels
 ================================================== */
 
 .visualization-grid {
@@ -166,7 +225,7 @@
 
 
 /* ==================================================
-   5. Semantic Status Colors
+   6. Semantic Status Colors
 ================================================== */
 
 .status-positive {
@@ -191,7 +250,7 @@
 
 
 /* ==================================================
-   6. Accessibility and Responsive Layout
+   7. Accessibility and Responsive Layout
 ================================================== */
 
 :focus-visible {
