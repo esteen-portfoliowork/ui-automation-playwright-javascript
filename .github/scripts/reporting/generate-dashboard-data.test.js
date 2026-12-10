@@ -1132,11 +1132,16 @@ test(
  */
 test('buildDashboardData should handle all sources unavailable', () => {
 
+    /**
+     * Mark every configured reporting source
+     * as unavailable.
+     */
     const unavailableSources = {
         analytics: unavailableSource(),
         applicationHealth: unavailableSource(),
         qualityScoring: unavailableSource(),
         riskAnalysis: unavailableSource(),
+        notificationData: unavailableSource(),
         releaseRecommendations: unavailableSource(),
         qualityGates: unavailableSource(),
         releaseReadiness: unavailableSource(),
@@ -1144,8 +1149,7 @@ test('buildDashboardData should handle all sources unavailable', () => {
     };
 
     const result = buildDashboardData(
-        unavailableSources,
-        createExecutionMetadata()
+        unavailableSources
     );
 
     assert.ok(result.availability);
@@ -1165,6 +1169,24 @@ test('buildDashboardData should handle all sources unavailable', () => {
     assert.equal(result.metrics.passRate, null);
 
     assert.equal(result.metrics.qualityScore, null);
+
+    // All individual metrics must be unavailable.
+    for (const available of Object.values(result.metricAvailability)
+    ) {
+
+        assert.equal(available, false);
+    }
+
+    // Missing reporting data must not fabricate
+    // execution context.
+    assert.equal(result.execution.runId, null);
+
+    assert.equal(result.execution.eventName, null);
+
+    assert.equal(
+        result.execution.reportGeneratedAt,
+        null
+    );
 });
 
 /**
