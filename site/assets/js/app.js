@@ -67,6 +67,36 @@ function render(d) {
     const m = d.metrics,
         q = d.qualityIntelligence || {},
         ex = d.execution || {};
+    // Original reporting execution context
+    set(
+        'context-run-number',
+        text(ex.runNumber)
+    );
+
+    set(
+        'context-event',
+        text(ex.eventName)
+    );
+
+    set(
+        'context-environment',
+        text(ex.environment)
+    );
+
+    set(
+        'context-browser',
+        text(ex.browser)
+    );
+
+    set(
+        'context-tag',
+        text(ex.executedTag)
+    );
+
+    set(
+        'context-repository',
+        text(ex.repository)
+    );
     const metric = key => d.metricAvailability?.[key] === false ? null : m[key];
     const mapping = {
         'total-tests': 'total',
