@@ -1054,6 +1054,70 @@ test(
 );
 
 /**
+ * TEST 7A
+ *
+ * A valid quality scoring report may contain
+ * unavailable individual metrics.
+ */
+test(
+    'buildDashboardData should preserve unavailable individual quality scores',
+    () => {
+
+        const sources = createSampleSources();
+
+        sources.qualityScoring.data
+            .availability.testStabilityIndex = false;
+
+        sources.qualityScoring.data
+            .scores.testStabilityIndex = {
+
+                available: false,
+
+                score: null,
+
+                status: 'UNKNOWN',
+
+                reason:
+                    'Insufficient historical execution data.',
+
+                runsAnalyzed: 0
+            };
+
+        const result = buildDashboardData(sources);
+
+        // The report itself is available.
+        assert.equal(
+            result.availability.qualityScoring,
+            true
+        );
+
+        // The individual score is unavailable.
+        assert.equal(
+            result.metrics.testStabilityIndex,
+            null
+        );
+
+        assert.equal(
+            result.metricAvailability.testStabilityIndex,
+            false
+        );
+
+        // Preserve the reason for unavailability.
+        assert.equal(
+            result.qualityIntelligence
+                .testStabilityIndex.reason,
+            'Insufficient historical execution data.'
+        );
+
+        // Other scores remain available.
+        assert.equal(
+            result.metrics.qualityScore,
+            92
+        );
+    }
+);
+
+/**
  * TEST 8
  *
  * Handles all reporting sources being unavailable.
