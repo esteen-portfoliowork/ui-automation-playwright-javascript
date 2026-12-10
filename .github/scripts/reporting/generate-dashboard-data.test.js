@@ -850,6 +850,43 @@ test(
 );
 
 /**
+ * TEST 6B
+ *
+ * A valid module risk score of zero represents
+ * an available metric, not missing reporting data.
+ */
+test(
+    'buildDashboardData should preserve a zero module risk score',
+    () => {
+
+        const sources = createSampleSources();
+
+        sources.riskAnalysis.data.topRiskModule = {
+
+            application: 'SauceDemo',
+
+            module: 'inventory',
+
+            riskScore: 0,
+
+            healthScore: 100
+        };
+
+        const result = buildDashboardData(sources);
+
+        assert.equal(
+            result.metrics.moduleRiskScore,
+            0
+        );
+
+        assert.equal(
+            result.metricAvailability.moduleRiskScore,
+            true
+        );
+    }
+);
+
+/**
  * TEST 7
  *
  * Ensures unavailable metrics remain null.
