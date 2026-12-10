@@ -211,8 +211,9 @@ test(
 
         const sources = createDashboardSources();
 
-        sources.qualityScoring.data
-            .execution.totalTests = '100';
+        sources.qualityScoring.data.execution.totalTests = '100';
+        sources.qualityScoring.data.execution.flakyTests = 0;
+        sources.qualityScoring.data.execution.flakyRate = 0;
 
         const dashboard = buildDashboardData(sources);
 
