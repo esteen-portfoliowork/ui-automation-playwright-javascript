@@ -67,25 +67,52 @@ const applicationLines = [
 ];
 
 for (const app of analytics.applications) {
-  const highestRiskModule =
-    applicationRiskMap[app.application];
+    const highestRiskModule =
+        applicationRiskMap[app.application];
 
-  const moduleRiskScore = highestRiskModule
-    ? `${highestRiskModule.riskScore.toFixed(2)}%`
-    : 'N/A';
+    /**
+     * Preserve the existing application metrics and the
+     * associated highest-risk module information.
+     *
+     * The nullish coalescing operator preserves valid zero
+     * scores while representing missing scores as null.
+     */
+    applicationHealth.applications.push({
+        ...app,
 
-  const moduleHealthScore =
-    highestRiskModule?.healthScore !== null &&
-    highestRiskModule?.healthScore !== undefined
-      ? `${highestRiskModule.healthScore.toFixed(2)}%`
-      : 'N/A';
+        highestRiskModule:
+            highestRiskModule?.module ?? null,
 
-  const moduleHealthStatus =
-    highestRiskModule?.healthStatus || '⚪ Unknown';
+        moduleRiskScore:
+            highestRiskModule?.riskScore ?? null,
 
-  applicationLines.push(
-    `| ${escapeMarkdown(app.application)} | ${app.total} | ${app.passed} | ${app.failed} | ${app.flaky} | ${app.skipped} | ${app.passRate}% | ${app.failRate}% | ${app.flakyRate}% | ${app.skippedRate}% | ${app.qualityScore}% | ${moduleRiskScore} | ${moduleHealthScore} | ${moduleHealthStatus} |`
-  );
+        moduleRiskLevel:
+            highestRiskModule?.riskLevel ?? null,
+
+        moduleHealthScore:
+            highestRiskModule?.healthScore ?? null,
+
+        moduleHealthStatus:
+            highestRiskModule?.healthStatus ??
+            '⚪ Unknown'
+    });
+
+    const moduleRiskScore = highestRiskModule
+        ? `${highestRiskModule.riskScore.toFixed(2)}%`
+        : 'N/A';
+
+    const moduleHealthScore =
+        highestRiskModule?.healthScore !== null &&
+        highestRiskModule?.healthScore !== undefined
+        ? `${highestRiskModule.healthScore.toFixed(2)}%`
+        : 'N/A';
+
+    const moduleHealthStatus =
+        highestRiskModule?.healthStatus || '⚪ Unknown';
+
+    applicationLines.push(
+        `| ${escapeMarkdown(app.application)} | ${app.total} | ${app.passed} | ${app.failed} | ${app.flaky} | ${app.skipped} | ${app.passRate}% | ${app.failRate}% | ${app.flakyRate}% | ${app.skippedRate}% | ${app.qualityScore}% | ${moduleRiskScore} | ${moduleHealthScore} | ${moduleHealthStatus} |`
+    );
 }
 
 writeMarkdown(
