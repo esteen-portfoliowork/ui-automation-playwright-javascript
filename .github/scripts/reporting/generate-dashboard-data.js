@@ -1088,6 +1088,8 @@ function buildDashboardData(
 
         metrics,
 
+        sourceMetadata,
+
         /**
          * Diagnostic information for missing or invalid
          * reporting source files.
