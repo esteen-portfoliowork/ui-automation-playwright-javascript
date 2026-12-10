@@ -970,50 +970,88 @@ test(
 /**
  * TEST 7
  *
- * Ensures unavailable metrics remain null.
+ * Missing quality scoring source must result
+ * in unavailable quality intelligence metrics.
  *
- * A missing value must not be silently converted to zero.
- *
- * Example:
- * Analytics exists, but a quality score was not generated.
- *
- * Expected:
- * - source availability is false.
- * - unavailable metric values remain null.
+ * Other valid reporting sources must remain
+ * available.
  */
-test('buildDashboardData should preserve unavailable metrics as null', () => {
+test(
+    'buildDashboardData should preserve unavailable metrics as null',
+    () => {
 
-    const sources = createSampleSources();
+        const sources = createSampleSources();
 
-    sources.qualityScoring = unavailableSource(
-        'Quality scoring report not found'
-    );
+        sources.qualityScoring = unavailableSource(
+            'Quality scoring report not found'
+        );
 
-    const result = buildDashboardData(
-        sources,
-        createExecutionMetadata()
-    );
+        const result = buildDashboardData(sources);
 
-    assert.equal(
-        result.availability.qualityScoring,
-        false
-    );
+        // ---------- Source availability ----------
 
-    assert.equal(
-        result.metrics.qualityScore,
-        null
-    );
+        assert.equal(
+            result.availability.analytics,
+            true
+        );
 
-    assert.equal(
-        result.metrics.testStabilityIndex,
-        null
-    );
+        assert.equal(
+            result.availability.riskAnalysis,
+            true
+        );
 
-    assert.equal(
-        result.metrics.releaseQualityScore,
-        null
-    );
-});
+        assert.equal(
+            result.availability.qualityScoring,
+            false
+        );
+
+        // ---------- Unavailable metrics ----------
+
+        assert.equal(
+            result.metrics.total,
+            null
+        );
+
+        assert.equal(
+            result.metrics.qualityScore,
+            null
+        );
+
+        assert.equal(
+            result.metrics.testStabilityIndex,
+            null
+        );
+
+        assert.equal(
+            result.metrics.moduleHealthScore,
+            null
+        );
+
+        assert.equal(
+            result.metrics.releaseQualityScore,
+            null
+        );
+
+        // ---------- Independent metrics ----------
+
+        // Module risk comes from risk-analysis.json,
+        // so it should remain available.
+        assert.equal(
+            result.metrics.moduleRiskScore,
+            12
+        );
+
+        assert.equal(
+            result.metricAvailability.moduleRiskScore,
+            true
+        );
+
+        assert.equal(
+            result.metricAvailability.qualityScore,
+            false
+        );
+    }
+);
 
 /**
  * TEST 8
