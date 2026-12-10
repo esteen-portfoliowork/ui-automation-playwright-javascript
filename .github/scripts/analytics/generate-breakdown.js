@@ -44,37 +44,102 @@ for (const module of riskModules) {
   }
 }
 
+/**
+ * Application health data for downstream consumers.
+ *
+ * The existing applicationRiskMap already identifies
+ * the highest-risk module for each application.
+ *
+ * Reuse that selection rather than calculating a new
+ * application health score.
+ */
+const applicationHealth = {
+    schemaVersion: '1.0.0',
+
+    generatedAt: new Date().toISOString(),
+
+    applications: []
+};
+
 const applicationLines = [
   '| Application | Total | Passed | Failed | Flaky | Skipped | Pass Rate | Fail Rate | Flaky Rate | Skipped Rate | Quality Score | Module Risk Score | Module Health Score | Module Health Status |',
   '|:-------------:|:--------:|:--------:|:--------:|:--------:|:--------:|:-----------:|:-----------:|:-----------:|:-----------:|:-----------:|:------------------:|:-------------------:|:-------------------:|'
 ];
 
 for (const app of analytics.applications) {
-  const highestRiskModule =
-    applicationRiskMap[app.application];
+    const highestRiskModule =
+        applicationRiskMap[app.application];
 
-  const moduleRiskScore = highestRiskModule
-    ? `${highestRiskModule.riskScore.toFixed(2)}%`
-    : 'N/A';
+    /**
+     * Preserve the existing application metrics and the
+     * associated highest-risk module information.
+     *
+     * The nullish coalescing operator preserves valid zero
+     * scores while representing missing scores as null.
+     */
+    applicationHealth.applications.push({
+        ...app,
 
-  const moduleHealthScore =
-    highestRiskModule?.healthScore !== null &&
-    highestRiskModule?.healthScore !== undefined
-      ? `${highestRiskModule.healthScore.toFixed(2)}%`
-      : 'N/A';
+        highestRiskModule:
+            highestRiskModule?.module ?? null,
 
-  const moduleHealthStatus =
-    highestRiskModule?.healthStatus || '⚪ Unknown';
+        moduleRiskScore:
+            highestRiskModule?.riskScore ?? null,
 
-  applicationLines.push(
-    `| ${escapeMarkdown(app.application)} | ${app.total} | ${app.passed} | ${app.failed} | ${app.flaky} | ${app.skipped} | ${app.passRate}% | ${app.failRate}% | ${app.flakyRate}% | ${app.skippedRate}% | ${app.qualityScore}% | ${moduleRiskScore} | ${moduleHealthScore} | ${moduleHealthStatus} |`
-  );
+        moduleRiskLevel:
+            highestRiskModule?.riskLevel ?? null,
+
+        moduleHealthScore:
+            highestRiskModule?.healthScore ?? null,
+
+        moduleHealthStatus:
+            highestRiskModule?.healthStatus ??
+            '⚪ Unknown'
+    });
+
+    const moduleRiskScore = highestRiskModule
+        ? `${highestRiskModule.riskScore.toFixed(2)}%`
+        : 'N/A';
+
+    const moduleHealthScore =
+        highestRiskModule?.healthScore !== null &&
+        highestRiskModule?.healthScore !== undefined
+        ? `${highestRiskModule.healthScore.toFixed(2)}%`
+        : 'N/A';
+
+    const moduleHealthStatus =
+        highestRiskModule?.healthStatus || '⚪ Unknown';
+
+    applicationLines.push(
+        `| ${escapeMarkdown(app.application)} | ${app.total} | ${app.passed} | ${app.failed} | ${app.flaky} | ${app.skipped} | ${app.passRate}% | ${app.failRate}% | ${app.flakyRate}% | ${app.skippedRate}% | ${app.qualityScore}% | ${moduleRiskScore} | ${moduleHealthScore} | ${moduleHealthStatus} |`
+    );
 }
 
 writeMarkdown(
   'application-health-dashboard.md',
   applicationLines.join('\n')
 );
+
+/**
+ * Write a machine-readable version of the existing
+ * Application Health Dashboard.
+ *
+ * The website adapter can now consume application health
+ * without duplicating risk or health calculations.
+ */
+fs.writeFileSync(
+    'application-health.json',
+
+    JSON.stringify(
+        applicationHealth,
+        null,
+        2
+    ) + '\n',
+
+    'utf8'
+);
+
+console.log('application-health.json generated');
 
 // ---------- ----------
 

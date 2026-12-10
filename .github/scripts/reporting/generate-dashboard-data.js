@@ -86,51 +86,53 @@ const DASHBOARD_OUTPUT = path.join(
 );
 
 /**
- * Reporting source paths.
+ * Reporting source configuration.
  *
- * These environment variables should contain the actual
- * relative or absolute paths of the existing generated
- * reporting JSON files.
+ * Environment variables can override the default paths.
  *
- * Example:
+ * When no environment variable is configured, the adapter
+ * uses the existing reporting files in the repository root.
  *
- * ANALYTICS_JSON=.github/reports/analytics.json
- *
- * IMPORTANT:
- * Replace the example paths in your workflow with the
- * actual locations identified in Step 1.
- *
- * A missing environment variable is treated as an
- * unavailable reporting source.
+ * This supports both local execution and GitHub Actions
+ * without requiring nine repository variables.
  */
 const SOURCES = {
-    analytics: process.env.ANALYTICS_JSON,
+    analytics:
+        process.env.ANALYTICS_JSON ||
+        'analytics.json',
 
     applicationHealth:
-        process.env.APPLICATION_HEALTH_JSON,
+        process.env.APPLICATION_HEALTH_JSON ||
+        'application-health.json',
 
     qualityScoring:
-        process.env.QUALITY_SCORING_JSON,
+        process.env.QUALITY_SCORING_JSON ||
+        'quality-scoring-dashboard.json',
 
     riskAnalysis:
-        process.env.RISK_ANALYSIS_JSON,
+        process.env.RISK_ANALYSIS_JSON ||
+        'risk-analysis.json',
 
     notificationData:
-        process.env.NOTIFICATION_DATA_JSON,
+        process.env.NOTIFICATION_DATA_JSON ||
+        'notification-data.json',
 
     releaseRecommendations:
-        process.env.RELEASE_RECOMMENDATIONS_JSON,
+        process.env.RELEASE_RECOMMENDATIONS_JSON ||
+        'release-recommendations.json',
 
     qualityGates:
-        process.env.QUALITY_GATES_JSON,
+        process.env.QUALITY_GATES_JSON ||
+        'quality-gates.json',
 
     releaseReadiness:
-        process.env.RELEASE_READINESS_JSON,
+        process.env.RELEASE_READINESS_JSON ||
+        'release-readiness.json',
 
     releaseGovernance:
-        process.env.RELEASE_GOVERNANCE_JSON
+        process.env.RELEASE_GOVERNANCE_JSON ||
+        'release-governance.json'
 };
-
 
 // ============================================================
 // 3. READ JSON SOURCE FILE
@@ -415,117 +417,197 @@ function buildDashboardData(
     // --------------------------------------------------------
 
     /**
-     * Safely retrieves a numeric metric from a reporting source.
+     * Accept finite numeric values only.
      *
-     * Rules:
-     * - Preserve valid zero values.
-     * - Preserve null when the metric is unavailable.
-     * - Reject undefined, strings, NaN, and Infinity.
+     * Examples:
+     * 0         -> 0
+     * 95.25     -> 95.25
+     * null      -> null
+     * undefined -> null
+     * "95"      -> null
+     * NaN       -> null
      *
-     * This function does not calculate any metrics.
-     * It only maps existing values from reporting JSON.
-     *
-     * @param {Object} source - Normalized reporting source.
-     * @param {string} field - Metric property name.
-     * @returns {number|null}
+     * No metric calculation is performed.
      */
-    function getNumericMetric(source, field) {
+    function getNumericMetric(value) {
 
-        // An unavailable source cannot provide a metric.
-        if (!source || source.available !== true || !source.data) {
+        return typeof value === 'number' &&
+            Number.isFinite(value)
+                ? value
+                : null;
+    }
+
+    /**
+     * Normalize optional text fields.
+     *
+     * Placeholder values are treated as unavailable.
+     */
+    function getTextMetric(value) {
+
+        if (typeof value !== 'string') {
             return null;
         }
 
-        const value = source.data[field];
+        const text = value.trim();
 
-        // Do not convert null or undefined into zero.
-        if (value === null || value === undefined) {
-            return null;
-        }
-
-        // Only accept finite numeric values.
         if (
-            typeof value !== 'number' ||
-            !Number.isFinite(value)
+            text === '' ||
+            ['N/A', 'UNKNOWN'].includes(text.toUpperCase())
         ) {
             return null;
         }
 
-        // Return the original number, including zero.
-        return value;
+        return text;
     }
 
     /**
-     * Map execution metrics from analytics.json.
+     * A quality score is usable only when the source
+     * explicitly marks that score as available.
      *
-     * The sample fixtures in generate-dashboard-data.test.js
-     * use these direct property names.
-     *
-     * Verify these names against your real analytics.json
-     * before using this mapping in production.
+     * This prevents an unavailable score from being
+     * accidentally displayed as a valid zero.
      */
-    const analytics = normalizedSources.analytics;
+    function getAvailableScore(
+        scoreData,
+        field = 'score'
+    ) {
+
+        if (scoreData?.available !== true) {
+            return null;
+        }
+
+        return getNumericMetric(
+            scoreData[field]
+        );
+    }
+
+    // --------------------------------------------------------
+    // Existing reporting source documents.
+    // --------------------------------------------------------
+
+    const qualityScoring =
+        normalizedSources.qualityScoring.data || {};
+
+    const riskAnalysis =
+        normalizedSources.riskAnalysis.data || {};
+
+    const notificationData =
+        normalizedSources.notificationData.data || {};
+
+    // --------------------------------------------------------
+    // Quality scoring dashboard execution metrics.
+    // --------------------------------------------------------
+
+    const executionMetrics =
+        qualityScoring.execution || {};
+
+    const executionMetricsAvailable =
+        qualityScoring.availability?.executionMetrics === true;
+
+    const scores =
+        qualityScoring.scores || {};
+
+    const notificationContext =
+        notificationData.context || {};
 
     /**
-     * Map quality scoring metrics from
-     * quality-scoring-dashboard.json.
+     * Execution metrics must come from the existing
+     * consolidated quality scoring report.
      *
-     * These field names follow the sample test fixtures.
-     * Confirm the actual production JSON structure separately.
+     * Do not use notification-data.metrics as a fallback
+     * because its environment-based defaults may be zero.
      */
-    const qualityScoring = normalizedSources.qualityScoring;
+    function getExecutionMetric(field) {
 
-    /**
-     * Map module risk and health metrics from risk-analysis.json.
-     */
-    const riskAnalysis = normalizedSources.riskAnalysis;
+        if (!executionMetricsAvailable) {
+            return null;
+        }
 
-    /**
-     * Normalized dashboard metrics.
-     *
-     * The adapter copies existing values only.
-     * No metric calculations are performed here.
-     */
+        return getNumericMetric(
+            executionMetrics[field]
+        );
+    }
+
+    // --------------------------------------------------------
+    // Normalize the dashboard metric contract.
+    // --------------------------------------------------------
+
     const metrics = {
-        // Execution metrics
-        total: getNumericMetric(analytics, 'total'),
-        passed: getNumericMetric(analytics, 'passed'),
-        failed: getNumericMetric(analytics, 'failed'),
-        flaky: getNumericMetric(analytics, 'flaky'),
-        skipped: getNumericMetric(analytics, 'skipped'),
 
-        passRate: getNumericMetric(analytics, 'passRate'),
-        executionDuration: getNumericMetric(
-            analytics,
-            'executionDuration'
-        ),
+        // ---------- Test execution metrics ----------
 
-        // Quality scoring metrics
-        qualityScore: getNumericMetric(
-            qualityScoring,
-            'qualityScore'
-        ),
+        total:
+            getExecutionMetric('totalTests'),
 
-        testStabilityIndex: getNumericMetric(
-            qualityScoring,
-            'testStabilityIndex'
-        ),
+        executed:
+            getExecutionMetric('executedTests'),
 
-        releaseQualityScore: getNumericMetric(
-            qualityScoring,
-            'releaseQualityScore'
-        ),
+        passed:
+            getExecutionMetric('passedTests'),
 
-        // Risk analysis metrics
-        moduleHealthScore: getNumericMetric(
-            riskAnalysis,
-            'moduleHealthScore'
-        ),
+        failed:
+            getExecutionMetric('failedTests'),
 
-        moduleRiskScore: getNumericMetric(
-            riskAnalysis,
-            'moduleRiskScore'
-        )
+        flaky:
+            getExecutionMetric('flakyTests'),
+
+        skipped:
+            getExecutionMetric('skippedTests'),
+
+        passRate:
+            getExecutionMetric('passRate'),
+
+        failureRate:
+            getExecutionMetric('failureRate'),
+
+        flakyRate:
+            getExecutionMetric('flakyRate'),
+
+        // ---------- Execution metadata ----------
+
+        // The existing notification generator returns a
+        // formatted duration string, not a numeric duration.
+        executionDuration:
+            getTextMetric(
+                notificationContext.executionDuration
+            ),
+
+        latestExecutionTimestamp:
+            getTextMetric(
+                notificationContext.endDate
+            ),
+
+        // ---------- Quality intelligence ----------
+
+        qualityScore:
+            getAvailableScore(
+                scores.testExecutionQuality
+            ),
+
+        testStabilityIndex:
+            getAvailableScore(
+                scores.testStabilityIndex
+            ),
+
+        moduleHealthScore:
+            getAvailableScore(
+                scores.moduleHealth,
+                'lowestModuleHealthScore'
+            ),
+
+        releaseQualityScore:
+            getAvailableScore(
+                scores.releaseQuality
+            ),
+
+        // ---------- Module risk ----------
+
+        // The existing risk generator already identifies
+        // the highest-risk module.
+        moduleRiskScore:
+            getNumericMetric(
+                riskAnalysis.topRiskModule?.riskScore
+            )
     };
 
     // --------------------------------------------------------
@@ -560,6 +642,8 @@ function buildDashboardData(
 
     const dashboard = {
 
+        schemaVersion: '1.0.0',
+
         /**
          * Timestamp showing when this dashboard data
          * was generated.
@@ -567,27 +651,66 @@ function buildDashboardData(
         generatedAt: new Date().toISOString(),
 
         /**
-         * Execution metadata.
+         * Preserve the original reporting execution context.
          *
-         * Values can be supplied by the caller.
-         * If not supplied, use the GitHub Actions
-         * environment variables or local defaults.
+         * Do not use the GitHub Pages deployment workflow's
+         * event name, run number, or run ID as test metadata.
          */
         execution: {
+
             eventName:
-                execution.eventName ||
-                process.env.GITHUB_EVENT_NAME ||
-                'local',
+                getTextMetric(
+                    qualityScoring.context?.eventName
+                ) ??
+                getTextMetric(
+                    notificationContext.eventName
+                ),
 
             runId:
-                execution.runId ??
-                process.env.GITHUB_RUN_ID ??
-                null,
+                getTextMetric(
+                    notificationContext.runId
+                ),
 
             runNumber:
-                execution.runNumber ??
-                process.env.GITHUB_RUN_NUMBER ??
-                null
+                getTextMetric(
+                    notificationContext.runNumber
+                ) ??
+                getTextMetric(
+                    qualityScoring.context?.runNumber
+                ),
+
+            repository:
+                getTextMetric(
+                    qualityScoring.context?.repository
+                ),
+
+            browser:
+                getTextMetric(
+                    qualityScoring.context?.browser
+                ),
+
+            environment:
+                getTextMetric(
+                    qualityScoring.context?.environment
+                ),
+
+            executedTag:
+                getTextMetric(
+                    qualityScoring.context?.executedTag
+                ),
+
+            startedAt:
+                getTextMetric(
+                    notificationContext.startDate
+                ),
+
+            completedAt:
+                getTextMetric(
+                    notificationContext.endDate
+                ),
+
+            reportGeneratedAt:
+                qualityScoring.generatedAt ?? null
         },
 
         /**
@@ -607,32 +730,146 @@ function buildDashboardData(
         metrics,
 
         /**
-         * Original reporting source objects.
+         * Application health and execution breakdown.
          *
-         * Keeping these objects allows the frontend to
-         * display additional details without losing the
-         * information generated by existing reporting scripts.
+         * Prefer the dedicated application health JSON.
+         * Fall back to analytics application metrics when the
+         * dedicated source is unavailable.
          */
-        applicationHealth:
-            normalizedSources.applicationHealth.data,
+        applicationHealth: {
 
-        riskAnalysis:
-            normalizedSources.riskAnalysis.data,
+            available:
+                normalizedSources.applicationHealth.available ||
+                normalizedSources.analytics.available,
 
-        notificationData:
-            normalizedSources.notificationData.data,
+            source:
+                normalizedSources.applicationHealth.available
+                    ? 'application-health.json'
+                    : normalizedSources.analytics.available
+                        ? 'analytics.json'
+                        : null,
 
-        releaseRecommendations:
-            normalizedSources.releaseRecommendations.data,
+            applications:
+                normalizedSources.applicationHealth.data
+                    ?.applications ??
+                normalizedSources.analytics.data
+                    ?.applications ??
+                null
+        },
 
+        /**
+         * Existing quality intelligence results.
+         *
+         * These objects preserve the original scores,
+         * availability, status and explanations.
+         */
+        qualityIntelligence: {
+
+            testExecutionQuality:
+                scores.testExecutionQuality ?? null,
+
+            testStabilityIndex:
+                scores.testStabilityIndex ?? null,
+
+            moduleHealth:
+                scores.moduleHealth ?? null,
+
+            releaseQuality:
+                scores.releaseQuality ?? null
+        },
+
+        /**
+         * Existing risk indicators and module breakdown.
+         *
+         * Publish only fields required by the portal.
+         */
+        riskAnalysis: {
+
+            summary:
+                riskAnalysis.summary ?? null,
+
+            modules:
+                scores.moduleHealth?.modules ?? null,
+
+            topRiskModules:
+                riskAnalysis.topRiskModules ?? null,
+
+            topRiskModule:
+                riskAnalysis.topRiskModule ?? null,
+
+            indicators:
+                qualityScoring.risks ?? null
+        },
+
+        /**
+         * Quality Gate evaluation is separate from the
+         * Release Quality Score.
+         */
         qualityGates:
-            normalizedSources.qualityGates.data,
+            qualityScoring.qualityGate ?? null,
 
-        releaseReadiness:
-            normalizedSources.releaseReadiness.data,
+        /**
+         * Score-based release assessment.
+         */
+        releaseReadiness: {
 
+            available:
+                scores.releaseQuality?.available === true,
+
+            score:
+                metrics.releaseQualityScore,
+
+            status:
+                scores.releaseQuality?.status ?? null,
+
+            reason:
+                scores.releaseQuality?.reason ?? null
+        },
+
+        /**
+         * Policy-based release recommendation.
+         */
+        releaseRecommendations:
+            qualityScoring.recommendation ?? null,
+
+        /**
+         * Governance assessment.
+         *
+         * Do not publish complete exception records, internal
+         * evidence details, or notification payloads.
+         */
         releaseGovernance:
-            normalizedSources.releaseGovernance.data,
+            qualityScoring.releaseGovernance
+                ? {
+                    available:
+                        qualityScoring.releaseGovernance.available === true,
+
+                    status:
+                        qualityScoring.releaseGovernance.status ?? null,
+
+                    recommendation:
+                        qualityScoring.releaseGovernance.recommendation ?? null,
+
+                    qualityGate:
+                        qualityScoring.releaseGovernance.qualityGate ?? null,
+
+                    eligible:
+                        qualityScoring.releaseGovernance.eligible ?? null,
+
+                    blocked:
+                        qualityScoring.releaseGovernance.blocked ?? null,
+
+                    eligibility:
+                        qualityScoring.releaseGovernance.eligibility ?? null,
+
+                    exceptionAccepted:
+                        qualityScoring.releaseGovernance.exceptionAccepted ?? null,
+
+                    deploymentAuthorization: false,
+
+                    automaticDeployment: false
+                }
+                : null,
 
         /**
          * Diagnostic information for missing or invalid
@@ -643,7 +880,6 @@ function buildDashboardData(
 
     return dashboard;
 }
-
 
 // ============================================================
 // 5. WRITE DASHBOARD JSON
