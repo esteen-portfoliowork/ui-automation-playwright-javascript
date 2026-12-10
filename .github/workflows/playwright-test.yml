@@ -253,6 +253,18 @@ jobs:
         run: |
           node --test .github/scripts/tests/generate-notification-data.test.js
 
+      - name: 🧪 Validate Dashboard Data Adapter
+        id: dashboard_adapter_unit_tests
+        if: always()
+        run: |
+          node --test .github/scripts/reporting/generate-dashboard-data.test.js
+
+      - name: 🧪 Validate Dashboard Data Integration
+        id: dashboard_adapter_integration_tests
+        if: always()
+        run: |
+          node --test .github/scripts/reporting/generate-dashboard-data.integration.test.js
+
       - name: 🧪 Execute Playwright Tests
         run: |
           CMD="npx playwright test"
