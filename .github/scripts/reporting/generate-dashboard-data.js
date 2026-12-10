@@ -642,6 +642,8 @@ function buildDashboardData(
 
     const dashboard = {
 
+        schemaVersion: '1.0.0',
+        
         /**
          * Timestamp showing when this dashboard data
          * was generated.
@@ -764,7 +766,6 @@ function buildDashboardData(
 
     return dashboard;
 }
-
 
 // ============================================================
 // 5. WRITE DASHBOARD JSON
