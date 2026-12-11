@@ -8,7 +8,9 @@
   },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "test:reporting:dashboard": "node --test .github/scripts/reporting/generate-dashboard-data.test.js"
+    "test:reporting:dashboard": "node --test .github/scripts/reporting/generate-dashboard-data.test.js",
+    "test:dashboard": "playwright test --config=playwright.dashboard.config.js",
+    "report:dashboard": "playwright show-report dashboard-test-report"
   },
   "repository": {
     "type": "git",
