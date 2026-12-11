@@ -412,14 +412,13 @@ function renderDashboard(data) {
 	// ---------- Risk Analysis ----------
 
 	results.push(
-
 		safeRender(
-
 			'Risk Analysis',
-
 			() => renderRiskAnalysis(data),
-
-			['risks']
+			[
+				'risk-chart',
+				'risks'
+			]
 		)
 	);
 
@@ -919,7 +918,10 @@ async function loadDashboard() {
 			DASHBOARD_STATES.LOADING
 		);
 
+		// Remove previous reporting data and handlers.
+		clearDashboard();
 
+		// Reset reporting source information and warnings.
 		resetReportingState();
 
 
@@ -1077,59 +1079,35 @@ async function loadDashboard() {
 	}
 }
 
-
 // ==================================================
 // 13. Initialize Dashboard
 // ==================================================
 
 function initializeDashboard() {
 
-	const retry = $('dashboard-retry');
+    // Connect retry action.
+    const retryButton = $('dashboard-retry');
 
+    retryButton?.addEventListener(
+        'click',
+        loadDashboard
+    );
 
-	if (retry) {
+    // Connect refresh action.
+    const refreshButton = $('reload-dashboard');
 
-		retry.addEventListener(
+    refreshButton?.addEventListener(
+        'click',
+        loadDashboard
+    );
 
-			'click',
-
-			loadDashboard
-		);
-	}
-
-
-	loadDashboard();
+    // Perform initial dashboard loading.
+    loadDashboard();
 }
 
 
-// ==================================================
-// Initialize dashboard
-// ==================================================
-
+// Initialize the reporting portal.
 document.addEventListener(
     'DOMContentLoaded',
-    () => {
-
-        // Retry failed reporting requests.
-        const retryButton =
-            document.getElementById('dashboard-retry');
-
-        retryButton?.addEventListener(
-            'click',
-            loadDashboard
-        );
-
-        // Refresh existing reporting data.
-        const refreshButton =
-            document.getElementById('reload-dashboard');
-
-        refreshButton?.addEventListener(
-            'click',
-            loadDashboard
-        );
-
-        // Initial dashboard loading.
-        loadDashboard();
-
-    }
+    initializeDashboard
 );
