@@ -35,9 +35,9 @@ export function isScore(value) {
 
 export function formatNumber(value, suffix = '') {
 
-	return isNumber(value) ?
-		value.toLocaleString() + suffix :
-		'N/A';
+	return isNumber(value) 
+		?	value.toLocaleString() + suffix
+		:	'N/A';
 }
 
 export function formatText(value) {
@@ -72,7 +72,7 @@ export function formatDate(value) {
 
 export function getMetric(data, key) {
 
-	if (data?.metricAvailability?.[key] === false) {
+	if (data?.metricAvailability?.[key] !== true) {
 		return null;
 	}
 
@@ -117,11 +117,17 @@ export function createElement(
 
 export function setText(id, value) {
 
-	const element = $(id);
+    const element = $(id);
 
-	if (element) {
-		element.textContent = value;
-	}
+    if (!element) {
+        console.warn(
+            `Dashboard element not found: ${id}`
+        );
+
+        return;
+    }
+
+    element.textContent = value ?? 'N/A';
 }
 
 export function showEmpty(
@@ -291,4 +297,79 @@ export function renderScoreBars(id, rows) {
 
 		host.append(row);
 	}
+}
+
+// ==================================================
+// Safely Render Individual Dashboard Sections
+// ==================================================
+
+export function safeRender(
+
+    sectionName,
+
+    renderer,
+
+    containerIds = []
+
+) {
+
+    try {
+
+        renderer();
+
+        return {
+
+            success: true,
+
+            section: sectionName,
+
+            error: null
+        };
+
+    } catch (error) {
+
+        console.error(
+
+            `Failed to render ${sectionName}:`,
+
+            error
+        );
+
+
+        // Replace affected visualizations with
+        // an explicit unavailable state.
+
+        for (const id of containerIds) {
+
+            const host = $(id);
+
+            if (host) {
+
+                host.replaceChildren(
+
+                    createElement(
+
+                        'p',
+
+                        'Unable to display this reporting section.',
+
+                        'muted'
+                    )
+                );
+            }
+        }
+
+
+        return {
+
+            success: false,
+
+            section: sectionName,
+
+            error:
+                error instanceof Error
+                    ? error.message
+                    : String(error)
+        };
+    }
 }

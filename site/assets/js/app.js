@@ -1,430 +1,782 @@
 'use strict';
 
 // ==================================================
-// 1. Import Dashboard Rendering Modules
+// 1. Import Shared Presentation Utilities
 // ==================================================
 
-// Test execution distribution
 import {
-    renderExecutionDistribution
+
+	$,
+	isNumber,
+	formatNumber,
+	formatText,
+	formatDate,
+	getMetric,
+	setText,
+	safeRender
+
+} from './dashboard/data-utils.js';
+
+// ==================================================
+// 2. Import Dashboard Validation
+// ==================================================
+
+import {
+
+	validateDashboardData
+
+} from './dashboard/dashboard-validation.js';
+
+// ==================================================
+// 3. Import Dashboard State Management
+// ==================================================
+
+import {
+
+	DASHBOARD_STATES,
+	setDashboardState,
+	getDashboardAvailability,
+	renderSourceAvailability,
+	renderDashboardWarnings
+
+} from './dashboard/dashboard-state.js';
+
+// ==================================================
+// 4. Import Dashboard Visualization Modules
+// ==================================================
+
+import {
+
+	renderExecutionDistribution
+
 } from './dashboard/execution-charts.js';
 
-// Application and module health analysis
 import {
-    renderApplicationHealth,
-    renderModuleAnalysis
+
+	renderApplicationHealth,
+	renderModuleAnalysis
+
 } from './dashboard/module-analysis.js';
 
-// Risk analysis
 import {
-    renderRiskAnalysis
+
+	renderRiskAnalysis
+
 } from './dashboard/risk-analysis.js';
 
-// Quality intelligence and release analysis
 import {
-    renderQualityIntelligence,
-    renderReleaseAnalysis
+
+	renderQualityIntelligence,
+	renderReleaseAnalysis
+
 } from './dashboard/release-analysis.js';
 
+// ==================================================
+// 5. Dashboard Configuration
+// ==================================================
+
+const DASHBOARD_URL =
+	'./data/dashboard.json';
+
+
+const REQUEST_TIMEOUT_MS =
+	15000;
+
+
+let isLoading = false;
 
 // ==================================================
-// 2. Dashboard Presentation Utilities
+// 6. Render Execution Context
 // ==================================================
-// Presentation only.
-// All quality metrics, scores and release decisions
-// originate from dashboard.json.
-// Do not recalculate reporting metrics in the frontend.
+
+function renderExecutionContext(data) {
+
+	const execution = data.execution ?? {};
 
 
-// ---------- DOM Element Lookup ----------
+	const mapping = {
 
-const $ = id => document.getElementById(id);
+		'context-run-number': 'runNumber',
 
+		'context-event': 'eventName',
 
-// ---------- Numeric Validation ----------
-// Preserve valid zero values.
+		'context-environment': 'environment',
 
-const numeric = value =>
-    typeof value === 'number' &&
-    Number.isFinite(value);
+		'context-browser': 'browser',
 
+		'context-tag': 'executedTag',
 
-// ---------- Numeric Formatting ----------
-
-const fmt = (value, suffix = '') =>
-    numeric(value)
-        ? value.toLocaleString() + suffix
-        : 'N/A';
+		'context-repository': 'repository'
+	};
 
 
-// ---------- Text Formatting ----------
+	for (
+		const [id, key] of Object.entries(mapping)
+	) {
 
-const text = value =>
-    typeof value === 'string' &&
-    value.trim() &&
-    !/^(N\/A|UNKNOWN)$/i.test(value.trim())
-        ? value
-        : 'N/A';
+		setText(
 
+			id,
 
-// ---------- Date Formatting ----------
-
-const date = value =>
-    typeof value === 'string' &&
-    Number.isFinite(Date.parse(value))
-        ? new Date(value).toLocaleString()
-        : 'N/A';
+			formatText(execution[key])
+		);
+	}
 
 
-// ---------- Update DOM Text ----------
+	setText(
 
-function set(id, value) {
+		'execution-duration',
 
-    const element = $(id);
+		formatText(
+			getMetric(data, 'executionDuration')
+		)
+	);
 
-    if (!element) {
-        console.warn(
-            `Dashboard element not found: ${id}`
-        );
 
-        return;
-    }
+	setText(
 
-    element.textContent = value;
+		'latest-execution',
+
+		formatDate(
+
+			execution.completedAt ??
+
+			getMetric(
+				data,
+				'latestExecutionTimestamp'
+			)
+		)
+	);
+
+
+	setText(
+
+		'generated-at',
+
+		formatDate(data.generatedAt)
+	);
+}
+
+// ==================================================
+// 7. Render Execution and Quality Metrics
+// ==================================================
+
+function renderMetricCards(data) {
+
+	const mapping = {
+
+		// Execution metrics
+
+		'total-tests': 'total',
+
+		'passed-tests': 'passed',
+
+		'failed-tests': 'failed',
+
+		'flaky-tests': 'flaky',
+
+		'skipped-tests': 'skipped',
+
+		'pass-rate': 'passRate',
+
+
+		// Quality intelligence
+
+		'quality-score': 'qualityScore',
+
+		'test-stability': 'testStabilityIndex',
+
+		'module-health': 'moduleHealthScore',
+
+		'module-risk': 'moduleRiskScore',
+
+		'release-quality': 'releaseQualityScore'
+	};
+
+	for (
+		const [id, key] of Object.entries(mapping)
+	) {
+
+		const value = getMetric(data, key);
+
+
+		const suffix =
+
+			key === 'passRate'
+
+			?
+			'%'
+
+			:
+			'';
+
+
+		setText(
+
+			id,
+
+			formatNumber(value, suffix)
+		);
+	}
 }
 
 
 // ==================================================
-// 3. Main Dashboard Renderer
+// 8. Render Score Availability Explanations
 // ==================================================
 
-function render(d) {
+function renderScoreReasons(data) {
 
-    // --------------------------------------------------
-    // 3.1 Validate Dashboard Data
-    // --------------------------------------------------
-
-    if (
-        !d ||
-        typeof d.metrics !== 'object' ||
-        !d.metrics ||
-        Array.isArray(d.metrics)
-    ) {
-        throw new Error(
-            'Invalid dashboard metrics'
-        );
-    }
-
-    const m = d.metrics;
-    const q = d.qualityIntelligence || {};
-    const ex = d.execution || {};
+	const scores =
+		data.qualityIntelligence ?? {};
 
 
-    // --------------------------------------------------
-    // 3.2 Original Reporting Execution Context
-    // --------------------------------------------------
+	const definitions = [
 
-    set(
-        'context-run-number',
-        text(ex.runNumber)
-    );
+		[
+			'quality-score',
+			'qualityScore',
+			scores.testExecutionQuality
+		],
 
-    set(
-        'context-event',
-        text(ex.eventName)
-    );
+		[
+			'test-stability',
+			'testStabilityIndex',
+			scores.testStabilityIndex
+		],
 
-    set(
-        'context-environment',
-        text(ex.environment)
-    );
+		[
+			'module-health',
+			'moduleHealthScore',
+			scores.moduleHealth
+		],
 
-    set(
-        'context-browser',
-        text(ex.browser)
-    );
-
-    set(
-        'context-tag',
-        text(ex.executedTag)
-    );
-
-    set(
-        'context-repository',
-        text(ex.repository)
-    );
+		[
+			'release-quality',
+			'releaseQualityScore',
+			scores.releaseQuality
+		]
+	];
 
 
-    // --------------------------------------------------
-    // 3.3 Metric Availability
-    // --------------------------------------------------
-    // Unavailable metrics remain null.
-    // Valid zero values are preserved.
+	for (
+		const [id, key, source] of definitions
+	) {
 
-    const metric = key =>
-        d.metricAvailability?.[key] === false
-            ? null
-            : m[key];
+		const value = getMetric(data, key);
 
 
-    // --------------------------------------------------
-    // 3.4 Execution and Quality Metric Cards
-    // --------------------------------------------------
+		const reason =
 
-    const mapping = {
+			typeof source?.reason === 'string' &&
 
-        // Execution metrics
-        'total-tests': 'total',
-        'passed-tests': 'passed',
-        'failed-tests': 'failed',
-        'flaky-tests': 'flaky',
-        'skipped-tests': 'skipped',
-        'pass-rate': 'passRate',
+			source.reason.trim()
 
-        // Quality intelligence metrics
-        'quality-score': 'qualityScore',
-        'test-stability': 'testStabilityIndex',
-        'module-health': 'moduleHealthScore',
-        'module-risk': 'moduleRiskScore',
-        'release-quality': 'releaseQualityScore'
-    };
+			?
+			source.reason
 
-    for (
-        const [id, key]
-        of Object.entries(mapping)
-    ) {
-
-        set(
-            id,
-            fmt(
-                metric(key),
-                key === 'passRate' ? '%' : ''
-            )
-        );
-    }
+			:
+			'Score unavailable.';
 
 
-    // --------------------------------------------------
-    // 3.5 Execution Duration and Timestamps
-    // --------------------------------------------------
+		setText(
 
-    set(
-        'execution-duration',
-        text(metric('executionDuration'))
-    );
+			`${id}-reason`,
 
-    set(
-        'latest-execution',
-        date(
-            ex.completedAt ||
-            metric('latestExecutionTimestamp')
-        )
-    );
+			isNumber(value)
 
-    set(
-        'generated-at',
-        date(d.generatedAt)
-    );
+			?
+			''
 
-
-    // --------------------------------------------------
-    // 3.6 Quality Score Availability Explanations
-    // --------------------------------------------------
-
-    const scores = [
-
-        [
-            'test-stability',
-            'testStabilityIndex',
-            q.testStabilityIndex
-        ],
-
-        [
-            'module-health',
-            'moduleHealthScore',
-            q.moduleHealth
-        ],
-
-        [
-            'release-quality',
-            'releaseQualityScore',
-            q.releaseQuality
-        ],
-
-        [
-            'quality-score',
-            'qualityScore',
-            q.testExecutionQuality
-        ]
-    ];
-
-    for (const [id, key, score] of scores) {
-
-        const reason = text(score?.reason);
-
-        set(
-            id + '-reason',
-
-            numeric(metric(key))
-                ? ''
-                : reason === 'N/A'
-                    ? 'Score unavailable.'
-                    : reason
-        );
-    }
-
-
-    // --------------------------------------------------
-    // 3.7 Dashboard Reporting Availability
-    // --------------------------------------------------
-
-    const available = Object
-        .values(d.availability || {})
-        .some(value => value === true);
-
-    set(
-        'dashboard-status',
-
-        available
-            ? 'Reporting data available'
-            : 'Unavailable'
-    );
-
-    set(
-        'dashboard-message',
-
-        available
-            ? 'Unavailable metrics are shown as N/A.'
-            : 'No reporting sources available.'
-    );
-
-
-    // --------------------------------------------------
-    // 3.8 Interactive Test Execution Distribution
-    // --------------------------------------------------
-    // Sub-Issue 03.02
-    // Delegated to execution-charts.js.
-
-    renderExecutionDistribution(d);
-
-
-    // --------------------------------------------------
-    // 3.9 Quality Intelligence Visualization
-    // --------------------------------------------------
-    // Sub-Issue 03.05
-    // Delegated to release-analysis.js.
-
-    renderQualityIntelligence(d);
-
-
-    // --------------------------------------------------
-    // 3.10 Application Health Analysis
-    // --------------------------------------------------
-    // Sub-Issue 03.03
-    // Delegated to module-analysis.js.
-
-    renderApplicationHealth(d);
-
-
-    // --------------------------------------------------
-    // 3.11 Interactive Module Health Analysis
-    // --------------------------------------------------
-    // Sub-Issue 03.03
-    // Supports filtering, searching, sorting and reset.
-
-    renderModuleAnalysis(d);
-
-
-    // --------------------------------------------------
-    // 3.12 Interactive Risk Analysis
-    // --------------------------------------------------
-    // Sub-Issue 03.04
-    // Delegated to risk-analysis.js.
-
-    renderRiskAnalysis(d);
-
-
-    // --------------------------------------------------
-    // 3.13 Release Assessment and Governance
-    // --------------------------------------------------
-    // Sub-Issue 03.05
-    // Delegated to release-analysis.js.
-    //
-    // Displays existing reporting decisions:
-    // - Release readiness
-    // - Quality Gate evaluation
-    // - Release recommendation
-    // - Release governance
-    //
-    // The dashboard does not authorize deployment
-    // or independently calculate release decisions.
-
-    renderReleaseAnalysis(d);
+			:
+			reason
+		);
+	}
 }
 
 
 // ==================================================
-// 4. Dashboard Data Loading
+// 9. Render Dashboard Visualizations
+// ==================================================
+
+function renderDashboard(data) {
+
+	const results = [];
+
+
+	// ---------- Execution Context ----------
+
+	results.push(
+
+		safeRender(
+
+			'Execution Context',
+
+			() => renderExecutionContext(data)
+		)
+	);
+
+
+	// ---------- Metric Cards ----------
+
+	results.push(
+
+		safeRender(
+
+			'Execution and Quality Metrics',
+
+			() => renderMetricCards(data)
+		)
+	);
+
+
+	// ---------- Availability Reasons ----------
+
+	results.push(
+
+		safeRender(
+
+			'Score Availability Explanations',
+
+			() => renderScoreReasons(data)
+		)
+	);
+
+
+	// ---------- Execution Distribution ----------
+
+	results.push(
+
+		safeRender(
+
+			'Execution Distribution',
+
+			() => renderExecutionDistribution(data),
+
+			['distribution']
+		)
+	);
+
+
+	// ---------- Quality Intelligence ----------
+
+	results.push(
+
+		safeRender(
+
+			'Quality Intelligence',
+
+			() => renderQualityIntelligence(data),
+
+			['quality-chart']
+		)
+	);
+
+
+	// ---------- Application Health ----------
+
+	results.push(
+
+		safeRender(
+
+			'Application Health',
+
+			() => renderApplicationHealth(data),
+
+			[
+				'application-chart',
+				'applications'
+			]
+		)
+	);
+
+
+	// ---------- Module Analysis ----------
+
+	results.push(
+
+		safeRender(
+
+			'Module Analysis',
+
+			() => renderModuleAnalysis(data),
+
+			[
+				'module-chart',
+				'modules'
+			]
+		)
+	);
+
+
+	// ---------- Risk Analysis ----------
+
+	results.push(
+
+		safeRender(
+
+			'Risk Analysis',
+
+			() => renderRiskAnalysis(data),
+
+			['risks']
+		)
+	);
+
+
+	// ---------- Release Analysis ----------
+
+	results.push(
+
+		safeRender(
+
+			'Release Analysis',
+
+			() => renderReleaseAnalysis(data),
+
+			[
+				'release-assessment',
+				'release-quality-chart',
+				'gates',
+				'recommendation-reasons',
+				'recommendation-actions'
+			]
+		)
+	);
+
+
+	return results;
+}
+
+
+// ==================================================
+// 10. Fetch Dashboard Data
+// ==================================================
+
+async function fetchDashboardData() {
+
+	const controller =
+		new AbortController();
+
+
+	const timeout = setTimeout(
+
+		() => controller.abort(),
+
+		REQUEST_TIMEOUT_MS
+	);
+
+
+	try {
+
+		const response = await fetch(
+
+			DASHBOARD_URL,
+
+			{
+
+				cache: 'no-store',
+
+				signal: controller.signal
+			}
+		);
+
+
+		// ---------- Missing Dataset ----------
+
+		if (response.status === 404) {
+
+			throw new Error(
+
+				'Dashboard reporting dataset was not found.'
+			);
+		}
+
+
+		// ---------- HTTP Errors ----------
+
+		if (!response.ok) {
+
+			throw new Error(
+
+				`Dashboard request failed: HTTP ${response.status}`
+			);
+		}
+
+
+		// ---------- Parse JSON ----------
+
+		try {
+
+			return await response.json();
+
+		} catch (error) {
+
+			if (error.name === 'AbortError') {
+
+				throw error;
+			}
+
+			throw new Error(
+
+				'Dashboard reporting dataset contains invalid JSON.'
+			);
+		}
+
+	} catch (error) {
+
+		if (error.name === 'AbortError') {
+
+			throw new Error(
+
+				'Dashboard request timed out. Please retry.'
+			);
+		}
+
+		throw error;
+
+	} finally {
+
+		clearTimeout(timeout);
+	}
+}
+
+
+// ==================================================
+// 11. Reset Previous Reporting State
+// ==================================================
+
+function resetReportingState() {
+
+	const sources = $('reporting-sources');
+
+	if (sources) {
+
+		sources.replaceChildren();
+	}
+
+
+	setText(
+
+		'reporting-source-summary',
+
+		'Reporting source availability is unknown.'
+	);
+
+
+	renderDashboardWarnings([]);
+}
+
+
+// ==================================================
+// 12. Load and Validate Dashboard
 // ==================================================
 
 async function loadDashboard() {
 
-    try {
+	// Prevent concurrent requests.
 
-        // Fetch the latest generated dashboard dataset.
+	if (isLoading) {
 
-        const response = await fetch(
-            './data/dashboard.json',
-            {
-                cache: 'no-store'
-            }
-        );
+		return;
+	}
 
 
-        // ---------- Validate HTTP Response ----------
-
-        if (!response.ok) {
-
-            throw new Error(
-                `HTTP ${response.status}`
-            );
-        }
+	isLoading = true;
 
 
-        // ---------- Parse Dashboard Data ----------
+	try {
 
-        const dashboardData = await response.json();
+		// ---------- Loading State ----------
+
+		setDashboardState(
+			DASHBOARD_STATES.LOADING
+		);
 
 
-        // ---------- Render Dashboard ----------
+		resetReportingState();
 
-        render(dashboardData);
 
-    } catch (error) {
+		// ---------- Retrieve Reporting Data ----------
 
-        console.error(
-            'Dashboard loading failed:',
-            error
-        );
+		const data =
+			await fetchDashboardData();
 
-        set(
-            'dashboard-status',
-            'Error'
-        );
 
-        set(
-            'dashboard-message',
-            'Unable to load dashboard data. Check the reporting pipeline.'
-        );
-    }
+		// ---------- Validate Dashboard Contract ----------
+
+		const validation =
+			validateDashboardData(data);
+
+
+		if (!validation.valid) {
+
+			console.error(
+
+				'Dashboard validation errors:',
+
+				validation.errors
+			);
+
+
+			throw new Error(
+
+				'Dashboard reporting data failed validation.'
+			);
+		}
+
+
+		// ---------- Reporting Source Availability ----------
+
+		renderSourceAvailability(data);
+
+
+		// ---------- Determine Availability ----------
+
+		const availability =
+			getDashboardAvailability(data);
+
+
+		// ---------- Collect Warnings ----------
+
+		const warnings = [
+			...validation.warnings
+		];
+
+
+		// ---------- No Available Sources ----------
+
+		if (
+			availability ===
+			DASHBOARD_STATES.UNAVAILABLE
+		) {
+
+			renderDashboardWarnings(warnings);
+
+
+			setDashboardState(
+
+				DASHBOARD_STATES.UNAVAILABLE
+			);
+
+
+			return;
+		}
+
+
+		// ---------- Render Available Data ----------
+
+		const results =
+			renderDashboard(data);
+
+
+		// ---------- Identify Rendering Failures ----------
+
+		const failures = results.filter(
+
+			result => result.success === false
+		);
+
+
+		for (const failure of failures) {
+
+			warnings.push(
+
+				`${failure.section} could not be displayed.`
+			);
+		}
+
+
+		// ---------- Display Warnings ----------
+
+		renderDashboardWarnings(warnings);
+
+
+		// ---------- Final Dashboard State ----------
+
+		if (
+			availability === DASHBOARD_STATES.PARTIAL ||
+
+			failures.length > 0 ||
+
+			warnings.length > 0
+		) {
+
+			setDashboardState(
+
+				DASHBOARD_STATES.PARTIAL,
+
+				'Some reporting data or dashboard sections are unavailable. Review the reporting source status and warnings.'
+			);
+
+		} else {
+
+			setDashboardState(
+
+				DASHBOARD_STATES.AVAILABLE
+			);
+		}
+
+	} catch (error) {
+
+		console.error(
+
+			'Dashboard loading failed:',
+
+			error
+		);
+
+
+		resetReportingState();
+
+
+		setDashboardState(
+
+			DASHBOARD_STATES.ERROR,
+
+			error instanceof Error
+
+			?
+			error.message
+
+			:
+			'An unexpected dashboard error occurred.'
+		);
+
+	} finally {
+
+		isLoading = false;
+	}
 }
 
 
 // ==================================================
-// 5. Initialize Dashboard
+// 13. Initialize Dashboard
 // ==================================================
 
+function initializeDashboard() {
+
+	const retry = $('dashboard-retry');
+
+
+	if (retry) {
+
+		retry.addEventListener(
+
+			'click',
+
+			loadDashboard
+		);
+	}
+
+
+	loadDashboard();
+}
+
+
 document.addEventListener(
-    'DOMContentLoaded',
-    loadDashboard
+
+	'DOMContentLoaded',
+
+	initializeDashboard
 );
