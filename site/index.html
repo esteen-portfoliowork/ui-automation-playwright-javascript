@@ -7,9 +7,8 @@
         <link rel="stylesheet" href="./assets/css/styles.css">
         <link rel="stylesheet" href="./assets/css/styles.css">
         <link rel="stylesheet" href="./assets/css/dashboard.css">
-        <script type="module"
-            src="./assets/js/app.js">
-        </script><script src="./assets/js/app.js" defer></script>
+        <script type="module" src="./assets/js/app.js"></script>
+        <script src="./assets/js/app.js" defer></script>
     </head>
     <body>
         <header class="header">
@@ -173,21 +172,52 @@
                     </article>
                 </div>
                 <div class="feature-card" id="quality-chart"></div>
-                <h3 id="application-health">Application health</h3>
-                <div class="feature-card table-wrap" id="applications"></div>
-                <h3 id="module-health-section">Module health and risk</h3>
+                <h3 id="application-health"> 🌐 Application Health </h3>
                 <div class="feature-card">
-                    <label for="application-filter">Application</label>
-                    <select id="application-filter">
-                        <option value="">All applications</option>
-                    </select>
-                    <label for="score-mode">Chart metric</label>
-                    <select id="score-mode">
-                        <option value="healthScore">Health</option>
-                        <option value="riskScore">Risk</option>
-                    </select>
+                    <p class="muted"> Health scores represent the existing highest-risk module assessment for each application. </p>
+                    <div id="application-chart"></div>
+                    <div class="table-wrap" id="applications"></div>
+                </div>
+                <h3 id="module-health-section"> 🧩 Module Health and Risk </h3>
+                <div class="feature-card">
+                    <div class="dashboard-controls">
+                        <div class="dashboard-control">
+                            <label for="application-filter"> Application </label>
+                            <select id="application-filter">
+                                <option value=""> All Applications </option>
+                            </select>
+                        </div>
+                        <div class="dashboard-control">
+                            <label for="health-filter"> Health Status </label>
+                            <select id="health-filter">
+                                <option value=""> All Statuses </option>
+                            </select>
+                        </div>
+                        <div class="dashboard-control">
+                            <label for="module-search"> Search Modules </label>
+                            <input id="module-search" type="search" placeholder="Search application or module">
+                        </div>
+                        <div class="dashboard-control">
+                            <label for="module-sort"> Sort By </label>
+                            <select id="module-sort">
+                                <option value="risk-desc"> Highest Risk </option>
+                                <option value="health-asc"> Lowest Health </option>
+                                <option value="health-desc"> Highest Health </option>
+                                <option value="name"> Module Name </option>
+                            </select>
+                        </div>
+                        <div class="dashboard-control">
+                            <label for="score-mode"> Chart Metric </label>
+                            <select id="score-mode">
+                                <option value="healthScore"> Health Score </option>
+                                <option value="riskScore"> Risk Score </option>
+                            </select>
+                        </div>
+                    </div>
+                    <button id="reset-module-filters" type="button" class="dashboard-button"> Reset Filters </button>
+                    <p id="module-result-count" role="status" class="muted"></p>
                     <div id="module-chart"></div>
-                    <div class="table-wrap" id="modules"></div>
+                    <div id="modules" class="table-wrap"></div>
                 </div>
                 <h3 id="risk-analysis">Top risk modules</h3>
                 <div class="feature-card table-wrap" id="risks"></div>
