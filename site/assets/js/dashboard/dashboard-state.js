@@ -160,6 +160,9 @@ export function setDashboardState(
 
             state === DASHBOARD_STATES.UNAVAILABLE;
     }
+
+    // Update refresh button visibility.
+    updateRefreshButton(state);
 }
 
 
@@ -366,4 +369,27 @@ export function renderDashboardWarnings(warnings = []) {
 
 
     host.append(heading, list);
+}
+
+// ==================================================
+// Dashboard refresh action visibility
+// ==================================================
+
+function updateRefreshButton(state) {
+
+    const refreshButton =
+        document.getElementById('reload-dashboard');
+
+    if (!refreshButton) return;
+
+    const canRefresh =
+
+        state === DASHBOARD_STATES.AVAILABLE ||
+
+        state === DASHBOARD_STATES.PARTIAL;
+
+    refreshButton.hidden = !canRefresh;
+
+    refreshButton.disabled = !canRefresh;
+
 }

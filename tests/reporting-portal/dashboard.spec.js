@@ -391,30 +391,68 @@ test.describe('QA Dashboard - Availability', () => {
 
     test('handles malformed JSON', async ({ page }) => {
 
+        // Simulate a malformed reporting dataset.
         await page.route(
             '**/data/dashboard.json',
-            route => route.fulfill({
-                status: 200,
-                contentType: 'application/json',
-                body: '{invalid-json'
-            })
+            async route => {
+
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: '{ invalid json'
+                });
+
+            }
         );
 
+        // Open the reporting portal.
         await page.goto('/');
 
+        // Verify the dashboard enters the error state.
         await expect(
             page.locator('#dashboard-status')
-        ).toHaveText('Error');
+        ).toHaveText('Dashboard Error');
 
+        // Verify an error explanation is displayed.
+        await expect(
+            page.locator('#dashboard-message')
+        ).toBeVisible();
+
+        // Verify reporting content is hidden.
+        await expect(
+            page.locator('#dashboard-content')
+        ).toBeHidden();
+
+        // Verify unavailable metrics are not displayed
+        // as valid execution results.
         await expect(
             page.locator('#total-tests')
         ).toHaveText('N/A');
+
+        // Verify the retry action is available.
+        await expect(
+            page.locator('#dashboard-retry')
+        ).toBeVisible();
+
+        await expect(
+            page.locator('#dashboard-retry')
+        ).toBeEnabled();
+
+        // Verify the loading indicator is removed.
+        await expect(
+            page.locator('#dashboard-loading')
+        ).toBeHidden();
+
     });
 
     test('recovers from a failed request', async ({ page }) => {
 
+        const data = createDashboardData();
+
         let requests = 0;
 
+        // First request fails.
+        // Second request returns valid reporting data.
         await page.route(
             '**/data/dashboard.json',
             route => {
@@ -424,46 +462,83 @@ test.describe('QA Dashboard - Availability', () => {
                 if (requests === 1) {
 
                     return route.fulfill({
-                        status: 500,
-                        body: 'Server error'
+                        status: 500
                     });
+
                 }
 
                 return route.fulfill({
                     status: 200,
                     contentType: 'application/json',
-                    body: JSON.stringify(
-                        createDashboardData()
-                    )
+                    body: JSON.stringify(data)
                 });
+
             }
         );
 
+        // Open the dashboard.
         await page.goto('/');
 
+        // Verify the initial error state.
         await expect(
             page.locator('#dashboard-status')
-        ).toHaveText('Error');
+        ).toHaveText('Dashboard Error');
 
-        await page
-            .locator('#reload-dashboard')
-            .click();
-
+        // Verify reporting content is hidden.
         await expect(
-            page.locator('#dashboard-status')
-        ).toHaveText(
-            'Reporting Data Available'
-        );
+            page.locator('#dashboard-content')
+        ).toBeHidden();
 
+        // Verify retry functionality is available.
+        const retryButton = page.locator('#dashboard-retry');
+
+        await expect(retryButton).toBeVisible();
+
+        await expect(retryButton).toBeEnabled();
+
+        // Retry the failed request.
+        await retryButton.click();
+
+        // Verify reporting content is restored.
+        await expect(
+            page.locator('#dashboard-content')
+        ).toBeVisible();
+
+        // Verify execution metrics are restored.
         await expect(
             page.locator('#total-tests')
         ).toHaveText('100');
+
+        await expect(
+            page.locator('#passed-tests')
+        ).toHaveText('88');
+
+        // Verify loading has completed.
+        await expect(
+            page.locator('#dashboard-loading')
+        ).toBeHidden();
+
+        // Verify the error state has been resolved.
+        await expect(
+            page.locator('#dashboard-status')
+        ).not.toHaveText('Dashboard Error');
+
+        // Verify the retry button is hidden.
+        await expect(retryButton).toBeHidden();
+
+        // Verify exactly two requests occurred.
+        expect(requests).toBe(2);
+
     });
 
     test('clears previous metrics after refresh failure', async ({ page }) => {
 
+        const data = createDashboardData();
+
         let requests = 0;
 
+        // Initial request succeeds.
+        // Subsequent refresh request fails.
         await page.route(
             '**/data/dashboard.json',
             route => {
@@ -475,45 +550,128 @@ test.describe('QA Dashboard - Availability', () => {
                     return route.fulfill({
                         status: 500
                     });
+
                 }
 
                 return route.fulfill({
                     status: 200,
                     contentType: 'application/json',
-                    body: JSON.stringify(
-                        createDashboardData()
-                    )
+                    body: JSON.stringify(data)
                 });
+
             }
         );
 
+        // Open the dashboard.
         await page.goto('/');
 
+        // Verify initial reporting content is visible.
+        await expect(
+            page.locator('#dashboard-content')
+        ).toBeVisible();
+
+        // Verify original metrics were loaded.
         await expect(
             page.locator('#total-tests')
         ).toHaveText('100');
 
-        await page
-            .locator('#reload-dashboard')
-            .click();
+        await expect(
+            page.locator('#passed-tests')
+        ).toHaveText('88');
 
         await expect(
-            page.locator('#dashboard-status')
-        ).toHaveText('Error');
+            page.locator('#failed-tests')
+        ).toHaveText('10');
 
+        // Verify original module data exists.
+        await expect(
+            page.locator('#modules tbody tr')
+        ).toHaveCount(3);
+
+        // Verify original release assessments exist.
+        await expect(
+            page.locator('#release-assessment article')
+        ).toHaveCount(4);
+
+        // Verify refresh action is available.
+        const refreshButton =
+            page.locator('#reload-dashboard');
+
+        await expect(refreshButton).toBeVisible();
+
+        await expect(refreshButton).toBeEnabled();
+
+        // Trigger a failed refresh.
+        await refreshButton.click();
+
+        // Verify the updated error status.
+        await expect(
+            page.locator('#dashboard-status')
+        ).toHaveText('Dashboard Error');
+
+        // Verify previous reporting content is hidden.
+        await expect(
+            page.locator('#dashboard-content')
+        ).toBeHidden();
+
+        // Verify previous execution metrics are cleared.
         await expect(
             page.locator('#total-tests')
         ).toHaveText('N/A');
 
-        await page
-            .locator('#module-search')
-            .fill('Inventory');
+        await expect(
+            page.locator('#passed-tests')
+        ).toHaveText('N/A');
 
         await expect(
-            page.locator('#modules')
-        ).toContainText(
-            'Reporting data unavailable.'
-        );
+            page.locator('#failed-tests')
+        ).toHaveText('N/A');
+
+        await expect(
+            page.locator('#pass-rate')
+        ).toHaveText('N/A');
+
+        // Verify previous module data is cleared.
+        await expect(
+            page.locator('#modules tbody tr')
+        ).toHaveCount(0);
+
+        // Verify previous risk data is cleared.
+        await expect(
+            page.locator('#risks tbody tr')
+        ).toHaveCount(0);
+
+        // Verify previous release assessments are cleared.
+        await expect(
+            page.locator('#release-assessment article')
+        ).toHaveCount(0);
+
+        // Verify module search is not accessible
+        // while reporting content is hidden.
+        await expect(
+            page.locator('#module-search')
+        ).toBeHidden();
+
+        // Verify refresh action is hidden.
+        await expect(refreshButton).toBeHidden();
+
+        // Verify retry functionality is available.
+        await expect(
+            page.locator('#dashboard-retry')
+        ).toBeVisible();
+
+        await expect(
+            page.locator('#dashboard-retry')
+        ).toBeEnabled();
+
+        // Verify loading has completed.
+        await expect(
+            page.locator('#dashboard-loading')
+        ).toBeHidden();
+
+        // Verify exactly two reporting requests occurred.
+        expect(requests).toBe(2);
+
     });
 });
 

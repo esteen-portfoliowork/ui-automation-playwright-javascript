@@ -45,8 +45,13 @@
                 <!-- Dashboard availability and loading state -->
                 <section id="dashboard-state" class="dashboard-state" data-state="loading" aria-live="polite">
                     <div class="dashboard-state-header">
-                        <h3 id="dashboard-status">Loading</h3>
-                        <button id="dashboard-retry" class="dashboard-retry-button" type="button" hidden>Retry Loading Dashboard</button>
+                        <h3 id="dashboard-status"> Loading </h3>
+                        <div class="dashboard-state-actions">
+                            <!-- Refresh existing reporting data -->
+                            <button id="reload-dashboard" class="dashboard-button" type="button" hidden> Refresh Dashboard </button>
+                            <!-- Recover from failed reporting requests -->
+                            <button id="dashboard-retry" class="dashboard-retry-button" type="button" hidden> Retry Loading Dashboard </button>
+                        </div>
                     </div>
                     <p id="dashboard-message">Retrieving dashboard reporting data...</p>
                     <div id="dashboard-loading" class="dashboard-loading" role="status">

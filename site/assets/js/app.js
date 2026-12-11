@@ -774,9 +774,34 @@ function initializeDashboard() {
 }
 
 
+// ==================================================
+// Initialize dashboard
+// ==================================================
+
 document.addEventListener(
+    'DOMContentLoaded',
+    () => {
 
-	'DOMContentLoaded',
+        // Retry failed reporting requests.
+        const retryButton =
+            document.getElementById('dashboard-retry');
 
-	initializeDashboard
+        retryButton?.addEventListener(
+            'click',
+            loadDashboard
+        );
+
+        // Refresh existing reporting data.
+        const refreshButton =
+            document.getElementById('reload-dashboard');
+
+        refreshButton?.addEventListener(
+            'click',
+            loadDashboard
+        );
+
+        // Initial dashboard loading.
+        loadDashboard();
+
+    }
 );
