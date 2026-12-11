@@ -7,7 +7,9 @@
         <link rel="stylesheet" href="./assets/css/styles.css">
         <link rel="stylesheet" href="./assets/css/styles.css">
         <link rel="stylesheet" href="./assets/css/dashboard.css">
-        <script src="./assets/js/app.js" defer></script>
+        <script type="module"
+            src="./assets/js/app.js">
+        </script><script src="./assets/js/app.js" defer></script>
     </head>
     <body>
         <header class="header">
@@ -133,7 +135,19 @@
                 <p id="dashboard-message" role="status" class="empty-state">Loading reporting data…</p>
                 <p class="muted">Dashboard generated: <span id="generated-at">N/A</span>
                 </p>
-                <h3 id="execution-overview">Test result distribution</h3>
+                <h3 id="execution-overview"> 📊 Test Result Distribution </h3>
+                <div class="feature-card">
+                    <div class="dashboard-controls">
+                        <div class="dashboard-control">
+                            <label for="distribution-mode"> Display Mode </label>
+                            <select id="distribution-mode">
+                                <option value="count"> Test Count </option>
+                                <option value="percentage"> Percentage </option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="distribution" aria-live="polite"></div>
+                </div>
                 <div class="feature-card" id="distribution"></div>
                 <h3 id="quality-intelligence">Quality intelligence</h3>
                 <div class="metrics-grid">

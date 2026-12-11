@@ -1,4 +1,9 @@
 'use strict';
+
+import {
+    renderExecutionDistribution
+} from './dashboard/execution-charts.js';
+
 // Presentation only: all quality metrics and decisions come from dashboard.json.
 const $ = id => document.getElementById(id);
 const numeric = v => typeof v === 'number' && Number.isFinite(v);
@@ -125,12 +130,7 @@ function render(d) {
 	const available = Object.values(d.availability || {}).some(v => v === true);
 	set('dashboard-status', available ? 'Reporting data available' : 'Unavailable');
 	set('dashboard-message', available ? 'Unavailable metrics are shown as N/A.' : 'No reporting sources available.');
-	const distribution = [
-		['Passed', metric('passed'), 'passed'],
-		['Failed', metric('failed'), 'failed'],
-		['Flaky', metric('flaky'), 'flaky'],
-		['Skipped', metric('skipped'), 'skipped']
-	];
+	renderExecutionDistribution(d);
 	if (!distribution.every(r => numeric(r[1]) && r[1] >= 0) || !numeric(metric('total'))) empty($('distribution'));
 	else if (metric('total') === 0) empty($('distribution'), 'No tests reported.');
 	else if (distribution.reduce((sum, r) => sum + r[1], 0) !== metric('total')) empty($('distribution'), 'Test counts do not match the reported total.');
