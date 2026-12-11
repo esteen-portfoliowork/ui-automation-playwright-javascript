@@ -9,6 +9,10 @@ import {
     renderModuleAnalysis
 } from './dashboard/module-analysis.js';
 
+import {
+    renderRiskAnalysis
+} from './dashboard/risk-analysis.js';
+
 // Presentation only: all quality metrics and decisions come from dashboard.json.
 const $ = id => document.getElementById(id);
 const numeric = v => typeof v === 'number' && Number.isFinite(v);
@@ -198,11 +202,7 @@ function render(d) {
 		['Risk level', r => text(r.riskLevel)]
 	];
 
-	table(
-		'risks',
-		riskColumns,
-		array(d.riskAnalysis?.topRiskModules)
-	);
+	renderRiskAnalysis(d);
 
 	const readiness = d.releaseReadiness || {},
 		rec = d.releaseRecommendations || {},

@@ -219,8 +219,28 @@
                     <div id="module-chart"></div>
                     <div id="modules" class="table-wrap"></div>
                 </div>
-                <h3 id="risk-analysis">Top risk modules</h3>
-                <div class="feature-card table-wrap" id="risks"></div>
+                <h3 id="risk-analysis"> 🚩 Risk Analysis </h3>
+                <div class="feature-card">
+                    <div class="dashboard-controls">
+                        <div class="dashboard-control">
+                            <label for="risk-level-filter"> Risk Level </label>
+                            <select id="risk-level-filter">
+                                <option value=""> All Risk Levels </option>
+                            </select>
+                        </div>
+                        <div class="dashboard-control">
+                            <label for="risk-limit"> Display Modules </label>
+                            <select id="risk-limit">
+                                <option value="5">Top 5</option>
+                                <option value="10">Top 10</option>
+                                <option value="all"> All Modules </option>
+                            </select>
+                        </div>
+                    </div>
+                    <p id="risk-result-count" role="status" class="muted"></p>
+                    <div id="risk-chart"></div>
+                    <div class="table-wrap" id="risks"></div>
+                </div>
                 <h3 id="release-governance">Release assessment and governance</h3>
                 <div class="release-grid" id="release-assessment"></div>
                 <div class="feature-card table-wrap" id="gates"></div>
