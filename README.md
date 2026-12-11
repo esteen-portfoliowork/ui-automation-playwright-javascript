@@ -736,6 +736,8 @@ The framework supports tag-based execution.
 - `roadmap.md`
 - `report-links.md`
 
+| [📊 Interactive Dashboard Guide](docs/reporting/interactive-dashboard-guide.md) | Dashboard visualizations, interactive filters, quality analysis, and regression testing. |
+
 ### Reports
 
 - Playwright HTML Report
