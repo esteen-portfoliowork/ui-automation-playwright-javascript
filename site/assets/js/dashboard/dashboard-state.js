@@ -101,8 +101,6 @@ export function setDashboardState(
 
     const loading = $('dashboard-loading');
 
-    const retry = $('dashboard-retry');
-
     const content = $('dashboard-content');
 
 
@@ -133,19 +131,6 @@ export function setDashboardState(
         loading.hidden =
             state !== DASHBOARD_STATES.LOADING;
     }
-
-
-    if (retry) {
-
-        retry.hidden =
-            state !== DASHBOARD_STATES.ERROR &&
-            state !== DASHBOARD_STATES.UNAVAILABLE &&
-            state !== DASHBOARD_STATES.PARTIAL;
-
-        retry.disabled =
-            state === DASHBOARD_STATES.LOADING;
-    }
-
 
     // Hide previous reporting values during
     // loading and fatal errors.
