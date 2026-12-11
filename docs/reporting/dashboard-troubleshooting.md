@@ -80,6 +80,17 @@ If either `deploymentAuthorization` or `automaticDeployment` is not explicitly f
 
 Record the commit SHA, workflow run ID and attempt, environment, browser, reproduction steps, expected and actual behavior, affected dataset, sanitized logs and screenshots. Include whether the failure occurs locally, in the producer workflow or in Pages deployment. Avoid attaching secrets or private notification payloads.
 
+## Troubleshooting
+
+| Problem | Resolution |
+|---|---|
+| Filters return no modules | Reset filters and verify module records |
+| Distribution chart unavailable | Verify count consistency and availability |
+| Dashboard schema error | Verify the generated schema version |
+| JavaScript module loading error | Check relative paths and use an HTTP server |
+| Dashboard tests included in application reports | Verify testIgnore in the primary Playwright configuration |
+| Dashboard refresh fails | Check HTTP response and regenerate the reporting dataset |
+
 ## Related documentation
 
 - [Architecture](dashboard-architecture.md)
