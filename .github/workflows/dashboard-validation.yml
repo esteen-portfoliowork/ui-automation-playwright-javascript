@@ -1,6 +1,9 @@
 name: 🖥️ QA Dashboard Validation
 
-run-name: 🖥️ Dashboard Validation #${{ github.run_number }}
+run-name: >-
+  🖥️ Dashboard Validation |
+  ${{ inputs.test_scope || 'all' }} |
+  #${{ github.run_number }}
 
 on:
   pull_request:
@@ -26,6 +29,38 @@ on:
       - '.github/workflows/dashboard-validation.yml'
 
   workflow_dispatch:
+    inputs:
+      test_scope:
+        description: Dashboard regression test scope
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - execution
+          - module-health
+          - risk-governance
+          - availability
+          - responsive
+
+      execution_mode:
+        description: Browser execution mode
+        required: true
+        default: headless
+        type: choice
+        options:
+          - headless
+          - headed
+
+      workers:
+        description: Number of parallel workers
+        required: true
+        default: '2'
+        type: choice
+        options:
+          - '1'
+          - '2'
+          - '4'
 
 permissions:
   contents: read
@@ -35,7 +70,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-
   dashboard-validation:
 
     name: 🧪 Validate QA Reporting Portal
@@ -58,11 +92,87 @@ jobs:
       - name: 📦 Install Dependencies
         run: npm ci
 
+      - name: 🛡️ Validate Dashboard JavaScript Syntax
+        shell: bash
+        run: |
+          set -e
+
+          while IFS= read -r -d '' file; do
+            echo "Checking $file"
+            node --input-type=module --check < "$file"
+          done < <(
+            find site/assets/js \
+              -type f \
+              -name '*.js' \
+              -print0
+          )
+
       - name: 🌍 Install Chromium Browser
         run: npx playwright install --with-deps chromium
 
+      - name: 📋 Discover Dashboard Regression Tests
+        run: |
+          npx playwright test \
+            --config=playwright.dashboard.config.js \
+            --list
+
       - name: ▶️ Execute Dashboard Regression Tests
-        run: npm run test:dashboard
+        id: dashboard_tests
+        shell: bash
+        env:
+          TEST_SCOPE: ${{ inputs.test_scope || 'all' }}
+          EXECUTION_MODE: ${{ inputs.execution_mode || 'headless' }}
+          WORKERS: ${{ inputs.workers || '2' }}
+        run: |
+          set -e
+
+          CMD=(
+            npx playwright test
+            --config=playwright.dashboard.config.js
+            "--workers=$WORKERS"
+          )
+
+          case "$TEST_SCOPE" in
+
+            all)
+              ;;
+
+            execution)
+              CMD+=(--grep "QA Dashboard - Execution Metrics")
+              ;;
+
+            module-health)
+              CMD+=(--grep "QA Dashboard - Module Health")
+              ;;
+
+            risk-governance)
+              CMD+=(--grep "QA Dashboard - Risk and Governance")
+              ;;
+
+            availability)
+              CMD+=(--grep "QA Dashboard - Availability")
+              ;;
+
+            responsive)
+              CMD+=(--grep "QA Dashboard - Responsive Layout")
+              ;;
+
+            *)
+              echo "Unsupported test scope: $TEST_SCOPE"
+              exit 1
+              ;;
+
+          esac
+
+          if [[ "$EXECUTION_MODE" == "headed" ]]; then
+
+            xvfb-run -a "${CMD[@]}" --headed
+
+          else
+
+            "${CMD[@]}"
+
+          fi
 
       - name: 📊 Upload Dashboard Test Report
         if: ${{ !cancelled() }}
@@ -81,3 +191,24 @@ jobs:
           path: dashboard-test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: 📝 Generate Dashboard Validation Summary
+        if: ${{ !cancelled() }}
+        env:
+          TEST_SCOPE: ${{ inputs.test_scope || 'all' }}
+          EXECUTION_MODE: ${{ inputs.execution_mode || 'headless' }}
+          WORKERS: ${{ inputs.workers || '2' }}
+          TEST_OUTCOME: ${{ steps.dashboard_tests.outcome }}
+        run: |
+          {
+            echo "## 🖥️ QA Dashboard Validation"
+            echo ""
+            echo "| Execution Information | Value |"
+            echo "|---|---|"
+            echo "| Workflow Run | $GITHUB_RUN_NUMBER |"
+            echo "| Test Scope | $TEST_SCOPE |"
+            echo "| Browser | Chromium |"
+            echo "| Execution Mode | $EXECUTION_MODE |"
+            echo "| Workers | $WORKERS |"
+            echo "| Test Outcome | $TEST_OUTCOME |"
+          } >> "$GITHUB_STEP_SUMMARY"
