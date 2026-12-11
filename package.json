@@ -7,10 +7,11 @@
     "test": "tests"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "test:reporting:dashboard": "node --test .github/scripts/reporting/generate-dashboard-data.test.js",
     "test:dashboard": "playwright test --config=playwright.dashboard.config.js",
-    "report:dashboard": "playwright show-report dashboard-test-report"
+    "test:dashboard:ui": "playwright test --config=playwright.dashboard.config.js --ui",
+    "test:dashboard:headed": "playwright test --config=playwright.dashboard.config.js --headed",
+    "report:dashboard": "playwright show-report dashboard-test-report",
+    "serve:dashboard": "http-server site -a 127.0.0.1 -p 8080 -c-1"
   },
   "repository": {
     "type": "git",
