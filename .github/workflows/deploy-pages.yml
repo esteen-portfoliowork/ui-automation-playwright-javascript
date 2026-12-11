@@ -47,6 +47,29 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
+      - name: 🛡️ Verify Current Main Revision
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          CURRENT_MAIN_SHA=$(
+            git ls-remote origin refs/heads/main |
+            awk '{print $1}'
+          )
+
+          echo "Source revision: $SOURCE_SHA"
+          echo "Current main revision: $CURRENT_MAIN_SHA"
+
+          if [[ -z "$CURRENT_MAIN_SHA" ]]; then
+            echo "::error::Unable to determine current main revision."
+            exit 1
+          fi
+
+          if [[ "$SOURCE_SHA" != "$CURRENT_MAIN_SHA" ]]; then
+            echo "::error::Stale deployment revision rejected."
+            exit 1
+          fi
+
       - name: ⚙️ Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -72,10 +95,29 @@ jobs:
           const fs = require('node:fs');
 
           const requiredFiles = [
-              'site/index.html',
-              'site/assets/css/styles.css',
-              'site/assets/js/app.js',
-              'site/data/dashboard.json'
+
+            // Website entry point
+            'site/index.html',
+
+            // Stylesheets
+            'site/assets/css/styles.css',
+            'site/assets/css/dashboard.css',
+
+            // Application entry point
+            'site/assets/js/app.js',
+
+            // Dashboard modules
+            'site/assets/js/dashboard/data-utils.js',
+            'site/assets/js/dashboard/dashboard-state.js',
+            'site/assets/js/dashboard/dashboard-validation.js',
+            'site/assets/js/dashboard/execution-charts.js',
+            'site/assets/js/dashboard/module-analysis.js',
+            'site/assets/js/dashboard/risk-analysis.js',
+            'site/assets/js/dashboard/release-analysis.js',
+
+            // Reporting dataset
+            'site/data/dashboard.json'
+
           ];
 
           for (const file of requiredFiles) {
@@ -115,6 +157,53 @@ jobs:
           console.log('Source execution:', process.env.SOURCE_RUN_ID);
           NODE
 
+      - name: 🛡️ Validate Frontend Dashboard Contract
+        shell: bash
+        run: |
+          node --experimental-default-type=module \
+            --input-type=module <<'NODE'
+
+          import fs from 'node:fs';
+
+          import {
+              validateDashboardData
+          } from './site/assets/js/dashboard/dashboard-validation.js';
+
+          const dashboard = JSON.parse(
+              fs.readFileSync(
+                  'site/data/dashboard.json',
+                  'utf8'
+              )
+          );
+
+          const result = validateDashboardData(dashboard);
+
+          if (!result.valid) {
+
+              console.error(
+                  'Dashboard validation errors:',
+                  result.errors
+              );
+
+              process.exit(1);
+          }
+
+          if (result.warnings.length > 0) {
+
+              console.error(
+                  'Dashboard validation warnings:',
+                  result.warnings
+              );
+
+              process.exit(1);
+          }
+
+          console.log(
+              'Frontend dashboard contract validation passed.'
+          );
+
+          NODE
+
       - name: ⚙️ Configure GitHub Pages
         uses: actions/configure-pages@v5
 
@@ -122,6 +211,29 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
+
+      - name: 🛡️ Verify Current Main Revision
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          CURRENT_MAIN_SHA=$(
+            git ls-remote origin refs/heads/main |
+            awk '{print $1}'
+          )
+
+          echo "Source revision: $SOURCE_SHA"
+          echo "Current main revision: $CURRENT_MAIN_SHA"
+
+          if [[ -z "$CURRENT_MAIN_SHA" ]]; then
+            echo "::error::Unable to determine current main revision."
+            exit 1
+          fi
+
+          if [[ "$SOURCE_SHA" != "$CURRENT_MAIN_SHA" ]]; then
+            echo "::error::Stale deployment revision rejected."
+            exit 1
+          fi
 
       - name: 🚀 Deploy GitHub Pages
         id: deployment
