@@ -3,6 +3,8 @@ node_modules/
 allure-results/
 test-results/
 playwright-report/
+dashboard-test-report/
+dashboard-test-results/
 .github/scripts/analytics/*OLD.js
 *.md
 *.json
