@@ -4,6 +4,11 @@ import {
     renderExecutionDistribution
 } from './dashboard/execution-charts.js';
 
+import {
+    renderApplicationHealth,
+    renderModuleAnalysis
+} from './dashboard/module-analysis.js';
+
 // Presentation only: all quality metrics and decisions come from dashboard.json.
 const $ = id => document.getElementById(id);
 const numeric = v => typeof v === 'number' && Number.isFinite(v);
@@ -130,28 +135,61 @@ function render(d) {
 	const available = Object.values(d.availability || {}).some(v => v === true);
 	set('dashboard-status', available ? 'Reporting data available' : 'Unavailable');
 	set('dashboard-message', available ? 'Unavailable metrics are shown as N/A.' : 'No reporting sources available.');
+
+	// ---------- Test Execution Distribution ----------
 	renderExecutionDistribution(d);
-	if (!distribution.every(r => numeric(r[1]) && r[1] >= 0) || !numeric(metric('total'))) empty($('distribution'));
-	else if (metric('total') === 0) empty($('distribution'), 'No tests reported.');
-	else if (distribution.reduce((sum, r) => sum + r[1], 0) !== metric('total')) empty($('distribution'), 'Test counts do not match the reported total.');
-	else bars('distribution', distribution, metric('total'));
+
+	// if (!distribution.every(r => numeric(r[1]) && r[1] >= 0) || !numeric(metric('total'))) empty($('distribution'));
+	// else if (metric('total') === 0) empty($('distribution'), 'No tests reported.');
+	// else if (distribution.reduce((sum, r) => sum + r[1], 0) !== metric('total')) empty($('distribution'), 'Test counts do not match the reported total.');
+	// else bars('distribution', distribution, metric('total'));
 	bars('quality-chart', [
 		['Execution quality', metric('qualityScore')],
 		['Test stability', metric('testStabilityIndex')],
 		['Lowest module health', metric('moduleHealthScore')],
 		['Release quality', metric('releaseQualityScore')]
 	]);
-	const apps = d.applicationHealth?.available === false ? [] : array(d.applicationHealth?.applications);
-	table('applications', [
-		['Application', r => text(r.application)],
-		['Total', r => fmt(r.total)],
-		['Pass rate', r => fmt(r.passRate, '%')],
-		['Module health', r => fmt(r.moduleHealthScore)],
-		['Status', r => text(r.moduleHealthStatus)],
-		['Highest risk module', r => text(r.highestRiskModule)]
-	], apps);
-	const modules = q.moduleHealth?.available === false ? [] : array(d.riskAnalysis?.modules ?? q.moduleHealth?.modules);
-	const columns = [
+	// const apps = d.applicationHealth?.available === false ? [] : array(d.applicationHealth?.applications);
+	// table('applications', [
+	// 	['Application', r => text(r.application)],
+	// 	['Total', r => fmt(r.total)],
+	// 	['Pass rate', r => fmt(r.passRate, '%')],
+	// 	['Module health', r => fmt(r.moduleHealthScore)],
+	// 	['Status', r => text(r.moduleHealthStatus)],
+	// 	['Highest risk module', r => text(r.highestRiskModule)]
+	// ], apps);
+	// const modules = q.moduleHealth?.available === false ? [] : array(d.riskAnalysis?.modules ?? q.moduleHealth?.modules);
+	// const columns = [
+	// 	['Application', r => text(r.application)],
+	// 	['Module', r => text(r.module)],
+	// 	['Health', r => fmt(r.healthScore)],
+	// 	['Health status', r => text(r.healthStatus)],
+	// 	['Risk', r => fmt(r.riskScore)],
+	// 	['Risk level', r => text(r.riskLevel)]
+	// ];
+	// const filter = $('application-filter'),
+	// 	mode = $('score-mode');
+	// filter.replaceChildren(new Option('All applications', ''));
+	// for (const name of new Set(modules.map(r => r.application).filter(v => typeof v === 'string' && v))) filter.add(new Option(name, name));
+
+	// function renderModules() {
+	// 	const rows = modules.filter(r => !filter.value || r.application === filter.value);
+	// 	table('modules', columns, rows);
+	// 	bars('module-chart', rows.map(r => [`${text(r.application)} / ${text(r.module)}`, r[mode.value], mode.value === 'riskScore' ? 'flaky' : 'passed']));
+	// }
+	// filter.onchange = mode.onchange = renderModules;
+	// renderModules();
+	// ---------- Application Health Analysis ----------
+	renderApplicationHealth(d);
+
+	// ---------- Interactive Module Health Analysis ----------
+	renderModuleAnalysis(d);
+	// table('risks', columns, array(d.riskAnalysis?.topRiskModules));
+
+	// ---------- Top Risk Modules ----------
+	// Retain until Phase 4: Interactive Risk Analysis.
+
+	const riskColumns = [
 		['Application', r => text(r.application)],
 		['Module', r => text(r.module)],
 		['Health', r => fmt(r.healthScore)],
@@ -159,19 +197,13 @@ function render(d) {
 		['Risk', r => fmt(r.riskScore)],
 		['Risk level', r => text(r.riskLevel)]
 	];
-	const filter = $('application-filter'),
-		mode = $('score-mode');
-	filter.replaceChildren(new Option('All applications', ''));
-	for (const name of new Set(modules.map(r => r.application).filter(v => typeof v === 'string' && v))) filter.add(new Option(name, name));
 
-	function renderModules() {
-		const rows = modules.filter(r => !filter.value || r.application === filter.value);
-		table('modules', columns, rows);
-		bars('module-chart', rows.map(r => [`${text(r.application)} / ${text(r.module)}`, r[mode.value], mode.value === 'riskScore' ? 'flaky' : 'passed']));
-	}
-	filter.onchange = mode.onchange = renderModules;
-	renderModules();
-	table('risks', columns, array(d.riskAnalysis?.topRiskModules));
+	table(
+		'risks',
+		riskColumns,
+		array(d.riskAnalysis?.topRiskModules)
+	);
+
 	const readiness = d.releaseReadiness || {},
 		rec = d.releaseRecommendations || {},
 		gov = d.releaseGovernance || {},
