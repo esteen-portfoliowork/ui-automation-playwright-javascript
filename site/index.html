@@ -5,10 +5,8 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>QA Reporting Portal</title>
         <link rel="stylesheet" href="./assets/css/styles.css">
-        <link rel="stylesheet" href="./assets/css/styles.css">
         <link rel="stylesheet" href="./assets/css/dashboard.css">
         <script type="module" src="./assets/js/app.js"></script>
-        <script src="./assets/js/app.js" defer></script>
     </head>
     <body>
         <header class="header">
@@ -43,246 +41,265 @@
                         <p class="eyebrow">QUALITY INTELLIGENCE</p>
                         <h2>Execution Overview</h2>
                     </div>
-                    <span id="dashboard-status" class="status"> Loading </span>
                 </div>
-                <!-- Dashboard section navigation -->
-                <nav class="dashboard-navigation" aria-label="Dashboard sections">
-                    <a href="#execution-overview">Execution</a>
-                    <a href="#quality-intelligence">Quality Intelligence</a>
-                    <a href="#application-health">Application Health</a>
-                    <a href="#module-health-section">Module Health</a>
-                    <a href="#risk-analysis">Risk Analysis</a>
-                    <a href="#release-governance">Release Governance</a>
-                </nav>
-                <!-- Original execution context -->
-                <div class="feature-card">
-                    <h3>📋 Execution Context</h3>
-                    <dl class="execution-context-grid">
-                        <div>
-                            <dt>Run Number</dt>
-                            <dd id="context-run-number">N/A</dd>
-                        </div>
-                        <div>
-                            <dt>Event</dt>
-                            <dd id="context-event">N/A</dd>
-                        </div>
-                        <div>
-                            <dt>Environment</dt>
-                            <dd id="context-environment">N/A</dd>
-                        </div>
-                        <div>
-                            <dt>Browser</dt>
-                            <dd id="context-browser">N/A</dd>
-                        </div>
-                        <div>
-                            <dt>Executed Tag</dt>
-                            <dd id="context-tag">N/A</dd>
-                        </div>
-                        <div>
-                            <dt>Repository</dt>
-                            <dd id="context-repository">N/A</dd>
-                        </div>
-                    </dl>
-                </div>
-                <div class="metrics-grid">
-                    <article class="metric-card">
-                        <p>Total Tests</p>
-                        <h3 id="total-tests">N/A</h3>
-                        <p id="total-tests-reason"></p>
-                    </article>
-                    <article class="metric-card">
-                        <p>Passed</p>
-                        <h3 id="passed-tests">N/A</h3>
-                        <p id="passed-tests-reason"></p>
-                    </article>
-                    <article class="metric-card">
-                        <p>Failed</p>
-                        <h3 id="failed-tests">N/A</h3>
-                        <p id="failed-tests-reason"></p>
-                    </article>
-                    <article class="metric-card">
-                        <p>Flaky</p>
-                        <h3 id="flaky-tests">N/A</h3>
-                        <p id="flaky-tests-reason"></p>
-                    </article>
-                    <article class="metric-card">
-                        <p>Skipped</p>
-                        <h3 id="skipped-tests">N/A</h3>
-                        <p id="skipped-tests-reason"></p>
-                    </article>
-                    <article class="metric-card">
-                        <p>Pass Rate</p>
-                        <h3 id="pass-rate">N/A</h3>
-                        <p id="pass-rate-reason"></p>
-                    </article>
-                    <article class="metric-card">
-                        <p>Test Execution Quality Score</p>
-                        <h3 id="quality-score">N/A</h3>
-                        <p id="quality-score-reason"></p>
-                    </article>
-                    <article class="metric-card">
-                        <p>Execution Duration</p>
-                        <h3 id="execution-duration">N/A</h3>
-                        <p id="execution-duration-reason"></p>
-                    </article>
-                    <article class="metric-card">
-                        <p>Latest Execution</p>
-                        <h3 id="latest-execution">N/A</h3>
-                        <p id="latest-execution-reason"></p>
-                    </article>
-                </div>
-                <p id="dashboard-message" role="status" class="empty-state">Loading reporting data…</p>
-                <p class="muted">Dashboard generated: <span id="generated-at">N/A</span>
-                </p>
-                <h3 id="execution-overview"> 📊 Test Result Distribution </h3>
-                <div class="feature-card">
-                    <div class="dashboard-controls">
-                        <div class="dashboard-control">
-                            <label for="distribution-mode"> Display Mode </label>
-                            <select id="distribution-mode">
-                                <option value="count"> Test Count </option>
-                                <option value="percentage"> Percentage </option>
-                            </select>
-                        </div>
+                <!-- Dashboard availability and loading state -->
+                <section id="dashboard-state" class="dashboard-state" data-state="loading" aria-live="polite">
+                    <div class="dashboard-state-header">
+                        <h3 id="dashboard-status">Loading</h3>
+                        <button id="dashboard-retry" class="dashboard-retry-button" type="button" hidden>Retry Loading Dashboard</button>
                     </div>
-                    <div id="distribution" aria-live="polite"></div>
-                </div>
-                <div class="feature-card" id="distribution"></div>
-                <h3 id="quality-intelligence">Quality intelligence</h3>
-                <div class="metrics-grid">
-                    <article class="metric-card">
-                        <p>Test Stability Index</p>
-                        <h3 id="test-stability">N/A</h3>
-                        <p id="test-stability-reason"></p>
-                    </article>
-                    <article class="metric-card">
-                        <p>Lowest Module Health</p>
-                        <h3 id="module-health">N/A</h3>
-                        <p id="module-health-reason"></p>
-                    </article>
-                    <article class="metric-card">
-                        <p>Highest Module Risk</p>
-                        <h3 id="module-risk">N/A</h3>
-                        <p id="module-risk-reason"></p>
-                    </article>
-                    <article class="metric-card">
-                        <p>Release Quality Score</p>
-                        <h3 id="release-quality">N/A</h3>
-                        <p id="release-quality-reason"></p>
-                    </article>
-                </div>
-                <div class="feature-card" id="quality-chart"></div>
-                <h3 id="application-health"> 🌐 Application Health </h3>
-                <div class="feature-card">
-                    <p class="muted"> Health scores represent the existing highest-risk module assessment for each application. </p>
-                    <div id="application-chart"></div>
-                    <div class="table-wrap" id="applications"></div>
-                </div>
-                <h3 id="module-health-section"> 🧩 Module Health and Risk </h3>
-                <div class="feature-card">
-                    <div class="dashboard-controls">
-                        <div class="dashboard-control">
-                            <label for="application-filter"> Application </label>
-                            <select id="application-filter">
-                                <option value=""> All Applications </option>
-                            </select>
-                        </div>
-                        <div class="dashboard-control">
-                            <label for="health-filter"> Health Status </label>
-                            <select id="health-filter">
-                                <option value=""> All Statuses </option>
-                            </select>
-                        </div>
-                        <div class="dashboard-control">
-                            <label for="module-search"> Search Modules </label>
-                            <input id="module-search" type="search" placeholder="Search application or module">
-                        </div>
-                        <div class="dashboard-control">
-                            <label for="module-sort"> Sort By </label>
-                            <select id="module-sort">
-                                <option value="risk-desc"> Highest Risk </option>
-                                <option value="health-asc"> Lowest Health </option>
-                                <option value="health-desc"> Highest Health </option>
-                                <option value="name"> Module Name </option>
-                            </select>
-                        </div>
-                        <div class="dashboard-control">
-                            <label for="score-mode"> Chart Metric </label>
-                            <select id="score-mode">
-                                <option value="healthScore"> Health Score </option>
-                                <option value="riskScore"> Risk Score </option>
-                            </select>
-                        </div>
+                    <p id="dashboard-message">Retrieving dashboard reporting data...</p>
+                    <div id="dashboard-loading" class="dashboard-loading" role="status">
+                        <span class="dashboard-spinner" aria-hidden="true"></span>
+                        <span>Loading reporting data...</span>
                     </div>
-                    <button id="reset-module-filters" type="button" class="dashboard-button"> Reset Filters </button>
-                    <p id="module-result-count" role="status" class="muted"></p>
-                    <div id="module-chart"></div>
-                    <div id="modules" class="table-wrap"></div>
-                </div>
-                <h3 id="risk-analysis"> 🚩 Risk Analysis </h3>
-                <div class="feature-card">
-                    <div class="dashboard-controls">
-                        <div class="dashboard-control">
-                            <label for="risk-level-filter"> Risk Level </label>
-                            <select id="risk-level-filter">
-                                <option value=""> All Risk Levels </option>
-                            </select>
-                        </div>
-                        <div class="dashboard-control">
-                            <label for="risk-limit"> Display Modules </label>
-                            <select id="risk-limit">
-                                <option value="5">Top 5</option>
-                                <option value="10">Top 10</option>
-                                <option value="all"> All Modules </option>
-                            </select>
-                        </div>
+                </section>
+                <section id="dashboard-warnings" class="dashboard-warnings" aria-live="polite" hidden></section>
+                <!-- Reporting source availability -->
+                <section class="feature-card">
+                    <h3>📡 Reporting Source Availability</h3>
+                    <p id="reporting-source-summary" class="muted">Reporting source availability is unknown.</p>
+                    <div id="reporting-sources"></div>
+                </section>
+                <!-- Dashboard reporting content -->
+                <div id="dashboard-content" hidden>
+                    <!-- Dashboard section navigation -->
+                    <nav class="dashboard-navigation" aria-label="Dashboard sections">
+                        <a href="#execution-overview">Execution</a>
+                        <a href="#quality-intelligence">Quality Intelligence</a>
+                        <a href="#application-health">Application Health</a>
+                        <a href="#module-health-section">Module Health</a>
+                        <a href="#risk-analysis">Risk Analysis</a>
+                        <a href="#release-governance">Release Governance</a>
+                    </nav>
+                    <!-- Original execution context -->
+                    <div class="feature-card">
+                        <h3>📋 Execution Context</h3>
+                        <dl class="execution-context-grid">
+                            <div>
+                                <dt>Run Number</dt>
+                                <dd id="context-run-number">N/A</dd>
+                            </div>
+                            <div>
+                                <dt>Event</dt>
+                                <dd id="context-event">N/A</dd>
+                            </div>
+                            <div>
+                                <dt>Environment</dt>
+                                <dd id="context-environment">N/A</dd>
+                            </div>
+                            <div>
+                                <dt>Browser</dt>
+                                <dd id="context-browser">N/A</dd>
+                            </div>
+                            <div>
+                                <dt>Executed Tag</dt>
+                                <dd id="context-tag">N/A</dd>
+                            </div>
+                            <div>
+                                <dt>Repository</dt>
+                                <dd id="context-repository">N/A</dd>
+                            </div>
+                        </dl>
                     </div>
-                    <p id="risk-result-count" role="status" class="muted"></p>
-                    <div id="risk-chart"></div>
-                    <div class="table-wrap" id="risks"></div>
-                </div>
-                <h3 id="release-governance"> 🏛️ Release Assessment and Governance </h3>
-                <div id="release-assessment" class="release-grid"></div>
-                <div class="feature-card">
-                    <h3>Release Quality Score</h3>
-                    <div id="release-quality-chart"></div>
-                </div>
-                <div class="feature-card">
-                    <h3>🚦 Quality Gate Evaluation</h3>
-                    <div id="gates" class="table-wrap"></div>
-                </div>
-                <div class="feature-card">
-                    <h3>🤖 Recommendation Reasons</h3>
-                    <div id="recommendation-reasons"></div>
-                    <h3>📋 Recommended Actions</h3>
-                    <div id="recommendation-actions"></div>
-                </div>
-                <div class="feature-card">
-                    <h3>🔒 Governance Controls</h3>
-                    <dl class="execution-context-grid">
-                        <div>
-                            <dt>Release Eligibility</dt>
-                            <dd id="governance-eligibility">N/A</dd>
+                    <div class="metrics-grid">
+                        <article class="metric-card">
+                            <p>Total Tests</p>
+                            <h3 id="total-tests">N/A</h3>
+                            <p id="total-tests-reason"></p>
+                        </article>
+                        <article class="metric-card">
+                            <p>Passed</p>
+                            <h3 id="passed-tests">N/A</h3>
+                            <p id="passed-tests-reason"></p>
+                        </article>
+                        <article class="metric-card">
+                            <p>Failed</p>
+                            <h3 id="failed-tests">N/A</h3>
+                            <p id="failed-tests-reason"></p>
+                        </article>
+                        <article class="metric-card">
+                            <p>Flaky</p>
+                            <h3 id="flaky-tests">N/A</h3>
+                            <p id="flaky-tests-reason"></p>
+                        </article>
+                        <article class="metric-card">
+                            <p>Skipped</p>
+                            <h3 id="skipped-tests">N/A</h3>
+                            <p id="skipped-tests-reason"></p>
+                        </article>
+                        <article class="metric-card">
+                            <p>Pass Rate</p>
+                            <h3 id="pass-rate">N/A</h3>
+                            <p id="pass-rate-reason"></p>
+                        </article>
+                        <article class="metric-card">
+                            <p>Test Execution Quality Score</p>
+                            <h3 id="quality-score">N/A</h3>
+                            <p id="quality-score-reason"></p>
+                        </article>
+                        <article class="metric-card">
+                            <p>Execution Duration</p>
+                            <h3 id="execution-duration">N/A</h3>
+                            <p id="execution-duration-reason"></p>
+                        </article>
+                        <article class="metric-card">
+                            <p>Latest Execution</p>
+                            <h3 id="latest-execution">N/A</h3>
+                            <p id="latest-execution-reason"></p>
+                        </article>
+                    </div>
+                    <p class="muted">Dashboard generated: <span id="generated-at">N/A</span>
+                    </p>
+                    <h3 id="execution-overview"> 📊 Test Result Distribution </h3>
+                    <div class="feature-card">
+                        <div class="dashboard-controls">
+                            <div class="dashboard-control">
+                                <label for="distribution-mode"> Display Mode </label>
+                                <select id="distribution-mode">
+                                    <option value="count"> Test Count </option>
+                                    <option value="percentage"> Percentage </option>
+                                </select>
+                            </div>
                         </div>
-                        <div>
-                            <dt>Governance Blocked</dt>
-                            <dd id="governance-blocked">N/A</dd>
+                        <div id="distribution" aria-live="polite"></div>
+                    </div>
+                    <h3 id="quality-intelligence">🎯 Quality Intelligence</h3>
+                    <div class="metrics-grid">
+                        <article class="metric-card">
+                            <p>Test Stability Index</p>
+                            <h3 id="test-stability">N/A</h3>
+                            <p id="test-stability-reason"></p>
+                        </article>
+                        <article class="metric-card">
+                            <p>Lowest Module Health</p>
+                            <h3 id="module-health">N/A</h3>
+                            <p id="module-health-reason"></p>
+                        </article>
+                        <article class="metric-card">
+                            <p>Highest Module Risk</p>
+                            <h3 id="module-risk">N/A</h3>
+                            <p id="module-risk-reason"></p>
+                        </article>
+                        <article class="metric-card">
+                            <p>Release Quality Score</p>
+                            <h3 id="release-quality">N/A</h3>
+                            <p id="release-quality-reason"></p>
+                        </article>
+                    </div>
+                    <div class="feature-card" id="quality-chart"></div>
+                    <h3 id="application-health"> 🌐 Application Health </h3>
+                    <div class="feature-card">
+                        <p class="muted"> Health scores represent the existing highest-risk module assessment for each application. </p>
+                        <div id="application-chart"></div>
+                        <div class="table-wrap" id="applications"></div>
+                    </div>
+                    <h3 id="module-health-section"> 🧩 Module Health and Risk </h3>
+                    <div class="feature-card">
+                        <div class="dashboard-controls">
+                            <div class="dashboard-control">
+                                <label for="application-filter"> Application </label>
+                                <select id="application-filter">
+                                    <option value=""> All Applications </option>
+                                </select>
+                            </div>
+                            <div class="dashboard-control">
+                                <label for="health-filter"> Health Status </label>
+                                <select id="health-filter">
+                                    <option value=""> All Statuses </option>
+                                </select>
+                            </div>
+                            <div class="dashboard-control">
+                                <label for="module-search"> Search Modules </label>
+                                <input id="module-search" type="search" placeholder="Search application or module">
+                            </div>
+                            <div class="dashboard-control">
+                                <label for="module-sort"> Sort By </label>
+                                <select id="module-sort">
+                                    <option value="risk-desc"> Highest Risk </option>
+                                    <option value="health-asc"> Lowest Health </option>
+                                    <option value="health-desc"> Highest Health </option>
+                                    <option value="name"> Module Name </option>
+                                </select>
+                            </div>
+                            <div class="dashboard-control">
+                                <label for="score-mode"> Chart Metric </label>
+                                <select id="score-mode">
+                                    <option value="healthScore"> Health Score </option>
+                                    <option value="riskScore"> Risk Score </option>
+                                </select>
+                            </div>
                         </div>
-                        <div>
-                            <dt>Exception Accepted</dt>
-                            <dd id="governance-exception">N/A</dd>
+                        <button id="reset-module-filters" type="button" class="dashboard-button"> Reset Filters </button>
+                        <p id="module-result-count" role="status" class="muted"></p>
+                        <div id="module-chart"></div>
+                        <div id="modules" class="table-wrap"></div>
+                    </div>
+                    <h3 id="risk-analysis"> 🚩 Risk Analysis </h3>
+                    <div class="feature-card">
+                        <div class="dashboard-controls">
+                            <div class="dashboard-control">
+                                <label for="risk-level-filter"> Risk Level </label>
+                                <select id="risk-level-filter">
+                                    <option value=""> All Risk Levels </option>
+                                </select>
+                            </div>
+                            <div class="dashboard-control">
+                                <label for="risk-limit"> Display Modules </label>
+                                <select id="risk-limit">
+                                    <option value="5">Top 5</option>
+                                    <option value="10">Top 10</option>
+                                    <option value="all"> All Modules </option>
+                                </select>
+                            </div>
                         </div>
-                        <div>
-                            <dt>Deployment Authorization</dt>
-                            <dd id="deployment-authorization"> Disabled </dd>
-                        </div>
-                        <div>
-                            <dt>Automatic Deployment</dt>
-                            <dd id="automatic-deployment"> Disabled </dd>
-                        </div>
-                    </dl>
-                    <p id="governance-warning" role="alert" hidden></p>
-                    <p class="muted"> Informational only. This portal does not authorize or automatically initiate application deployments. </p>
+                        <p id="risk-result-count" role="status" class="muted"></p>
+                        <div id="risk-chart"></div>
+                        <div class="table-wrap" id="risks"></div>
+                    </div>
+                    <h3 id="release-governance"> 🏛️ Release Assessment and Governance </h3>
+                    <div id="release-assessment" class="release-grid"></div>
+                    <div class="feature-card">
+                        <h3>Release Quality Score</h3>
+                        <div id="release-quality-chart"></div>
+                    </div>
+                    <div class="feature-card">
+                        <h3>🚦 Quality Gate Evaluation</h3>
+                        <div id="gates" class="table-wrap"></div>
+                    </div>
+                    <div class="feature-card">
+                        <h3>🤖 Recommendation Reasons</h3>
+                        <div id="recommendation-reasons"></div>
+                        <h3>📋 Recommended Actions</h3>
+                        <div id="recommendation-actions"></div>
+                    </div>
+                    <div class="feature-card">
+                        <h3>🔒 Governance Controls</h3>
+                        <dl class="execution-context-grid">
+                            <div>
+                                <dt>Release Eligibility</dt>
+                                <dd id="governance-eligibility">N/A</dd>
+                            </div>
+                            <div>
+                                <dt>Governance Blocked</dt>
+                                <dd id="governance-blocked">N/A</dd>
+                            </div>
+                            <div>
+                                <dt>Exception Accepted</dt>
+                                <dd id="governance-exception">N/A</dd>
+                            </div>
+                            <div>
+                                <dt>Deployment Authorization</dt>
+                                <dd id="deployment-authorization"> Disabled </dd>
+                            </div>
+                            <div>
+                                <dt>Automatic Deployment</dt>
+                                <dd id="automatic-deployment"> Disabled </dd>
+                            </div>
+                        </dl>
+                        <p id="governance-warning" role="alert" hidden></p>
+                        <p class="muted"> Informational only. This portal does not authorize or automatically initiate application deployments. </p>
+                    </div>
                 </div>
             </section>
             <section id="allure" class="section">
