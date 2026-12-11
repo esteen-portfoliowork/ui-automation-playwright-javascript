@@ -307,8 +307,9 @@ export function renderReleaseAnalysis(data) {
 		'No recommended actions available.'
 	);
 
-	const governanceAvailable =
-		governance.available !== false;
+	// Governance data must be explicitly available.
+    const governanceAvailable =
+        governance.available === true;
 
 	setText(
 		'governance-eligibility',
@@ -348,15 +349,33 @@ export function renderReleaseAnalysis(data) {
 	// Surface invalid governance flags rather
 	// than silently hiding a contract violation.
 
-	const warning = $('governance-warning');
+	// ---------- Governance Contract Validation ----------
 
-	const invalidAuthorization =
-		governance.deploymentAuthorization === true ||
-		governance.automaticDeployment === true;
+    const warning = $('governance-warning');
 
-	warning.hidden = !invalidAuthorization;
+    const invalidAuthorization =
+        governance.deploymentAuthorization === true ||
+        governance.automaticDeployment === true;
 
-	warning.textContent = invalidAuthorization ?
-		'Invalid governance authorization flags detected in the reporting dataset.' :
-		'';
+    if (invalidAuthorization) {
+
+        console.error(
+            'Invalid governance authorization flags detected.'
+        );
+    }
+
+    if (warning) {
+
+        warning.hidden = !invalidAuthorization;
+
+        warning.textContent = invalidAuthorization
+            ? 'Invalid governance authorization flags detected in the reporting dataset.'
+            : '';
+
+    } else {
+
+        console.warn(
+            'Dashboard element not found: governance-warning'
+        );
+    }
 }
