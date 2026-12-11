@@ -412,14 +412,13 @@ function renderDashboard(data) {
 	// ---------- Risk Analysis ----------
 
 	results.push(
-
 		safeRender(
-
 			'Risk Analysis',
-
 			() => renderRiskAnalysis(data),
-
-			['risks']
+			[
+				'risk-chart',
+				'risks'
+			]
 		)
 	);
 
@@ -919,7 +918,10 @@ async function loadDashboard() {
 			DASHBOARD_STATES.LOADING
 		);
 
+		// Remove previous reporting data and handlers.
+		clearDashboard();
 
+		// Reset reporting source information and warnings.
 		resetReportingState();
 
 
