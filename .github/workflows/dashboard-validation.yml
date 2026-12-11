@@ -1,0 +1,83 @@
+name: 🖥️ QA Dashboard Validation
+
+run-name: 🖥️ Dashboard Validation #${{ github.run_number }}
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'site/**'
+      - 'tests/reporting-portal/**'
+      - 'playwright.dashboard.config.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/dashboard-validation.yml'
+
+  push:
+    branches:
+      - main
+    paths:
+      - 'site/**'
+      - 'tests/reporting-portal/**'
+      - 'playwright.dashboard.config.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/dashboard-validation.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dashboard-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  dashboard-validation:
+
+    name: 🧪 Validate QA Reporting Portal
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 15
+
+    steps:
+
+      - name: 📥 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: ⚙️ Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 📦 Install Dependencies
+        run: npm ci
+
+      - name: 🌍 Install Chromium Browser
+        run: npx playwright install --with-deps chromium
+
+      - name: ▶️ Execute Dashboard Regression Tests
+        run: npm run test:dashboard
+
+      - name: 📊 Upload Dashboard Test Report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-regression-report
+          path: dashboard-test-report/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: 📁 Upload Dashboard Test Evidence
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-regression-evidence
+          path: dashboard-test-results/
+          if-no-files-found: ignore
+          retention-days: 7
