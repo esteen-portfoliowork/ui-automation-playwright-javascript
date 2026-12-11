@@ -202,11 +202,7 @@ function render(d) {
 		['Risk level', r => text(r.riskLevel)]
 	];
 
-	table(
-		'risks',
-		riskColumns,
-		array(d.riskAnalysis?.topRiskModules)
-	);
+	renderRiskAnalysis(d);
 
 	const readiness = d.releaseReadiness || {},
 		rec = d.releaseRecommendations || {},
