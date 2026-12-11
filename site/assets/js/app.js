@@ -13,6 +13,11 @@ import {
     renderRiskAnalysis
 } from './dashboard/risk-analysis.js';
 
+import {
+    renderQualityIntelligence,
+    renderReleaseAnalysis
+} from './dashboard/release-analysis.js';
+
 // Presentation only: all quality metrics and decisions come from dashboard.json.
 const $ = id => document.getElementById(id);
 const numeric = v => typeof v === 'number' && Number.isFinite(v);
