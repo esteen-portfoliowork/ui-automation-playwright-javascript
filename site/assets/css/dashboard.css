@@ -285,3 +285,225 @@
         scroll-behavior: auto;
     }
 }
+
+/* ==================================================
+   Dashboard Availability States
+   ================================================== */
+
+[hidden] {
+    display: none !important;
+}
+
+.dashboard-state {
+
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+
+    border: 1px solid #94a3b8;
+    border-left-width: 5px;
+
+    border-radius: 10px;
+}
+
+.dashboard-state-header {
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.dashboard-state[data-state="loading"] {
+
+    border-left-color: #64748b;
+}
+
+.dashboard-state[data-state="available"] {
+
+    border-left-color: #16a34a;
+}
+
+.dashboard-state[data-state="partial"] {
+
+    border-left-color: #d97706;
+}
+
+.dashboard-state[data-state="unavailable"] {
+
+    border-left-color: #64748b;
+}
+
+.dashboard-state[data-state="error"] {
+
+    border-left-color: #dc2626;
+}
+
+/* ==================================================
+   Loading Indicator
+   ================================================== */
+
+.dashboard-loading {
+
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+
+    margin-top: 1rem;
+}
+
+.dashboard-spinner {
+
+    display: inline-block;
+
+    width: 22px;
+    height: 22px;
+
+    border: 3px solid #cbd5e1;
+    border-top-color: #2563eb;
+
+    border-radius: 50%;
+
+    animation: dashboard-spin 0.8s linear infinite;
+}
+
+@keyframes dashboard-spin {
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ==================================================
+   Retry Button
+   ================================================== */
+
+.dashboard-retry-button {
+
+    padding: 0.65rem 1rem;
+
+    background: #2563eb;
+    color: #ffffff;
+
+    border: none;
+    border-radius: 6px;
+
+    font: inherit;
+    cursor: pointer;
+}
+
+.dashboard-retry-button:hover {
+
+    background: #1d4ed8;
+}
+
+.dashboard-retry-button:disabled {
+
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.dashboard-retry-button:focus-visible {
+
+    outline: 3px solid #60a5fa;
+    outline-offset: 3px;
+}
+
+/* ==================================================
+   Reporting Source Availability
+   ================================================== */
+
+.source-status-row {
+
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    flex-wrap: wrap;
+
+    gap: 0.75rem;
+
+    padding: 0.75rem 0;
+
+    border-bottom: 1px solid #94a3b833;
+}
+
+.source-status-row:last-child {
+
+    border-bottom: none;
+}
+
+.source-status-available {
+
+    color: #15803d;
+    background: #dcfce7;
+
+    padding: 0.25rem 0.65rem;
+    border-radius: 5px;
+
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.source-status-unavailable {
+
+    color: #475569;
+    background: #e2e8f0;
+
+    padding: 0.25rem 0.65rem;
+    border-radius: 5px;
+
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+/* ==================================================
+   Dashboard Warnings
+   ================================================== */
+
+.dashboard-warnings {
+
+    margin-bottom: 1.5rem;
+    padding: 1rem;
+
+    border: 1px solid #d97706;
+    border-left-width: 5px;
+
+    border-radius: 8px;
+}
+
+.dashboard-warnings ul {
+
+    padding-left: 1.5rem;
+}
+
+/* ==================================================
+   Reduced Motion Accessibility
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .dashboard-spinner {
+
+        animation: none;
+    }
+}
+
+/* ==================================================
+   Responsive Layout
+   ================================================== */
+
+@media (max-width: 600px) {
+
+    .dashboard-state-header {
+
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .dashboard-retry-button {
+
+        width: 100%;
+    }
+}
