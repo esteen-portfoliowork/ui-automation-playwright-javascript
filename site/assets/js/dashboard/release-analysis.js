@@ -49,12 +49,11 @@ export function renderQualityIntelligence(data) {
 		definitions.map(definition => ({
 			label: definition.label,
 
-			value: definition.source?.available === false ?
-				null :
-				getMetric(
-					data,
-					definition.key
-				),
+			value: definition.source?.available === true
+
+                ? getMetric(data, definition.key)
+
+                : null,
 
 			reason: definition.source?.reason ??
 				'Score unavailable.'
@@ -196,9 +195,9 @@ export function renderReleaseAnalysis(data) {
 	renderAssessmentCard(
 		host,
 		'Score-based Release Readiness',
-		readiness.available === false ?
-		null :
-		readiness.status,
+		readiness.available === true
+            ? readiness.status
+            : null,
 		readiness.reason
 	);
 
@@ -214,18 +213,18 @@ export function renderReleaseAnalysis(data) {
 	renderAssessmentCard(
 		host,
 		'Final Release Recommendation',
-		recommendation.available === false ?
-		null :
-		recommendation.status,
+		recommendation.available === true
+			? recommendation.status
+			: null,
 		recommendation.explanation
 	);
 
 	renderAssessmentCard(
 		host,
 		'Release Governance',
-		governance.available === false ?
-		null :
-		governance.status,
+		governance.available === true
+            ? governance.status
+            : null,
 		governance.eligibility
 	);
 
@@ -236,12 +235,9 @@ export function renderReleaseAnalysis(data) {
 		[{
 			label: 'Release Quality Score',
 
-			value: readiness.available === false ?
-				null :
-				getMetric(
-					data,
-					'releaseQualityScore'
-				),
+			value: readiness.available === true
+                ? getMetric(data, 'releaseQualityScore')
+				: null,
 
 			reason: readiness.reason
 		}]
@@ -293,17 +289,17 @@ export function renderReleaseAnalysis(data) {
 
 	renderTextList(
 		'recommendation-reasons',
-		recommendation.available === false ?
-		[] :
-		recommendation.reasons,
+		recommendation.available === true
+            ? recommendation.reasons
+            : [],
 		'No recommendation reasons available.'
 	);
 
 	renderTextList(
 		'recommendation-actions',
-		recommendation.available === false ?
-		[] :
-		recommendation.actions,
+		recommendation.available === true
+            ? recommendation.actions
+            : [],
 		'No recommended actions available.'
 	);
 
@@ -349,13 +345,22 @@ export function renderReleaseAnalysis(data) {
 	// Surface invalid governance flags rather
 	// than silently hiding a contract violation.
 
-	// ---------- Governance Contract Validation ----------
+	// ==================================================
+    // Governance Contract Validation
+    // ==================================================
 
     const warning = $('governance-warning');
 
     const invalidAuthorization =
-        governance.deploymentAuthorization === true ||
-        governance.automaticDeployment === true;
+
+        data.releaseGovernance != null &&
+
+        (
+            governance.deploymentAuthorization !== false ||
+
+            governance.automaticDeployment !== false
+        );
+
 
     if (invalidAuthorization) {
 
@@ -369,9 +374,10 @@ export function renderReleaseAnalysis(data) {
         warning.hidden = !invalidAuthorization;
 
         warning.textContent = invalidAuthorization
-            ? 'Invalid governance authorization flags detected in the reporting dataset.'
-            : '';
 
+            ? 'Invalid or missing governance authorization flags detected in the reporting dataset.'
+
+            : '';
     } else {
 
         console.warn(
