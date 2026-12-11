@@ -7,9 +7,8 @@
         <link rel="stylesheet" href="./assets/css/styles.css">
         <link rel="stylesheet" href="./assets/css/styles.css">
         <link rel="stylesheet" href="./assets/css/dashboard.css">
-        <script type="module"
-            src="./assets/js/app.js">
-        </script><script src="./assets/js/app.js" defer></script>
+        <script type="module" src="./assets/js/app.js"></script>
+        <script src="./assets/js/app.js" defer></script>
     </head>
     <body>
         <header class="header">
@@ -173,7 +172,12 @@
                     </article>
                 </div>
                 <div class="feature-card" id="quality-chart"></div>
-                <h3 id="application-health">Application health</h3>
+                <h3 id="application-health"> 🌐 Application Health </h3>
+                <div class="feature-card">
+                    <p class="muted"> Health scores represent the existing highest-risk module assessment for each application. </p>
+                    <div id="application-chart"></div>
+                    <div class="table-wrap" id="applications"></div>
+                </div>
                 <div class="feature-card table-wrap" id="applications"></div>
                 <h3 id="module-health-section">Module health and risk</h3>
                 <div class="feature-card">
