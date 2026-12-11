@@ -567,6 +567,332 @@ function resetReportingState() {
 	renderDashboardWarnings([]);
 }
 
+// ==================================================
+// Clear previously rendered dashboard reporting data
+// ==================================================
+
+function clearDashboard() {
+
+    // --------------------------------------------------
+    // 1. Reset execution metrics and quality scores
+    // --------------------------------------------------
+
+    const metricIds = [
+
+        'total-tests',
+
+        'passed-tests',
+
+        'failed-tests',
+
+        'flaky-tests',
+
+        'skipped-tests',
+
+        'pass-rate',
+
+        'quality-score',
+
+        'execution-duration',
+
+        'latest-execution',
+
+        'test-stability',
+
+        'module-health',
+
+        'module-risk',
+
+        'release-quality',
+
+        'generated-at'
+
+    ];
+
+    for (const id of metricIds) {
+
+        const element =
+            document.getElementById(id);
+
+        if (element) {
+
+            element.textContent = 'N/A';
+
+        }
+
+    }
+
+
+    // --------------------------------------------------
+    // 2. Reset metric availability explanations
+    // --------------------------------------------------
+
+    const reasonIds = [
+
+        ...metricIds.map(id => `${id}-reason`)
+
+    ];
+
+    for (const id of reasonIds) {
+
+        const element =
+            document.getElementById(id);
+
+        if (element) {
+
+            element.textContent =
+                'Reporting data unavailable.';
+
+        }
+
+    }
+
+
+    // --------------------------------------------------
+    // 3. Reset execution context
+    // --------------------------------------------------
+
+    const contextIds = [
+
+        'context-run-number',
+
+        'context-event',
+
+        'context-environment',
+
+        'context-browser',
+
+        'context-tag',
+
+        'context-repository'
+
+    ];
+
+    for (const id of contextIds) {
+
+        const element =
+            document.getElementById(id);
+
+        if (element) {
+
+            element.textContent = 'N/A';
+
+        }
+
+    }
+
+
+    // --------------------------------------------------
+    // 4. Clear charts, tables and release assessments
+    // --------------------------------------------------
+
+    const reportingContainerIds = [
+
+        'distribution',
+
+        'quality-chart',
+
+        'application-chart',
+
+        'applications',
+
+        'module-chart',
+
+        'modules',
+
+        'risk-chart',
+
+        'risks',
+
+        'release-assessment',
+
+        'release-quality-chart',
+
+        'gates',
+
+        'recommendation-reasons',
+
+        'recommendation-actions'
+
+    ];
+
+    for (const id of reportingContainerIds) {
+
+        const element =
+            document.getElementById(id);
+
+        if (!element) continue;
+
+        // Create an explicit unavailable state.
+
+        const message =
+            document.createElement('p');
+
+        message.className = 'empty-state';
+
+        message.textContent =
+            'Reporting data unavailable.';
+
+        // Remove previously rendered content.
+
+        element.replaceChildren(message);
+
+    }
+
+
+    // --------------------------------------------------
+    // 5. Reset module and risk result counts
+    // --------------------------------------------------
+
+    const resultCountIds = [
+
+        'module-result-count',
+
+        'risk-result-count'
+
+    ];
+
+    for (const id of resultCountIds) {
+
+        const element =
+            document.getElementById(id);
+
+        if (element) {
+
+            element.textContent =
+                'Reporting data unavailable.';
+
+        }
+
+    }
+
+
+    // --------------------------------------------------
+    // 6. Reset release governance information
+    // --------------------------------------------------
+
+    const governanceIds = [
+
+        'governance-eligibility',
+
+        'governance-blocked',
+
+        'governance-exception'
+
+    ];
+
+    for (const id of governanceIds) {
+
+        const element =
+            document.getElementById(id);
+
+        if (element) {
+
+            element.textContent = 'N/A';
+
+        }
+
+    }
+
+
+    // --------------------------------------------------
+    // 7. Preserve governance safety restrictions
+    // --------------------------------------------------
+
+    const authorizationIds = [
+
+        'deployment-authorization',
+
+        'automatic-deployment'
+
+    ];
+
+    for (const id of authorizationIds) {
+
+        const element =
+            document.getElementById(id);
+
+        if (element) {
+
+            element.textContent = 'Disabled';
+
+        }
+
+    }
+
+
+    // --------------------------------------------------
+    // 8. Clear previous governance warnings
+    // --------------------------------------------------
+
+    const governanceWarning =
+        document.getElementById('governance-warning');
+
+    if (governanceWarning) {
+
+        governanceWarning.hidden = true;
+
+        governanceWarning.textContent = '';
+
+    }
+
+
+    // --------------------------------------------------
+    // 9. Remove handlers referencing previous data
+    // --------------------------------------------------
+
+    const controlIds = [
+
+        'distribution-mode',
+
+        'application-filter',
+
+        'health-filter',
+
+        'module-search',
+
+        'module-sort',
+
+        'score-mode',
+
+        'reset-module-filters',
+
+        'risk-level-filter',
+
+        'risk-limit'
+
+    ];
+
+    for (const id of controlIds) {
+
+        const element =
+            document.getElementById(id);
+
+        if (!element) continue;
+
+        element.onchange = null;
+
+        element.oninput = null;
+
+        element.onclick = null;
+
+    }
+
+
+    // --------------------------------------------------
+    // 10. Reset module search input
+    // --------------------------------------------------
+
+    const moduleSearch =
+        document.getElementById('module-search');
+
+    if (moduleSearch) {
+
+        moduleSearch.value = '';
+
+    }
+
+}
 
 // ==================================================
 // 12. Load and Validate Dashboard
@@ -726,6 +1052,8 @@ async function loadDashboard() {
 			error
 		);
 
+		// Clear previously rendered reporting data.
+		clearDashboard();
 
 		resetReportingState();
 

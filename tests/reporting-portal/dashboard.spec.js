@@ -7,6 +7,44 @@ const {
     createDashboardData
 } = require('./fixtures/dashboard-data');
 
+// ==================================================
+// Temporary dashboard debugging
+// ==================================================
+
+test.beforeEach(async ({ page }) => {
+
+    // Capture uncaught JavaScript errors.
+    page.on('pageerror', error => {
+        console.error(
+            '[BROWSER ERROR]',
+            error.stack || error.message
+        );
+    });
+
+    // Capture browser console errors.
+    page.on('console', message => {
+
+        if (message.type() === 'error') {
+            console.error(
+                '[CONSOLE ERROR]',
+                message.text()
+            );
+        }
+
+    });
+
+    // Capture failed network requests.
+    page.on('requestfailed', request => {
+
+        console.error(
+            '[REQUEST FAILED]',
+            request.url(),
+            request.failure()?.errorText
+        );
+
+    });
+
+});
 
 // ==================================================
 // Shared dashboard loading helper

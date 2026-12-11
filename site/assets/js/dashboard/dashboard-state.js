@@ -162,7 +162,7 @@ export function setDashboardState(
     }
 
     // Update refresh button visibility.
-    updateRefreshButton(state);
+    updateDashboardActions(state);
 }
 
 
@@ -372,24 +372,35 @@ export function renderDashboardWarnings(warnings = []) {
 }
 
 // ==================================================
-// Dashboard refresh action visibility
+// Dashboard refresh and retry action visibility
 // ==================================================
 
-function updateRefreshButton(state) {
+function updateDashboardActions(state) {
 
     const refreshButton =
         document.getElementById('reload-dashboard');
 
-    if (!refreshButton) return;
+    const retryButton =
+        document.getElementById('dashboard-retry');
 
+    // Allow refresh when reporting data is available.
     const canRefresh =
-
         state === DASHBOARD_STATES.AVAILABLE ||
-
         state === DASHBOARD_STATES.PARTIAL;
 
-    refreshButton.hidden = !canRefresh;
+    // Allow retry when reporting data is unavailable.
+    const canRetry =
+        state === DASHBOARD_STATES.ERROR ||
+        state === DASHBOARD_STATES.UNAVAILABLE;
 
-    refreshButton.disabled = !canRefresh;
+    if (refreshButton) {
+        refreshButton.hidden = !canRefresh;
+        refreshButton.disabled = !canRefresh;
+    }
+
+    if (retryButton) {
+        retryButton.hidden = !canRetry;
+        retryButton.disabled = !canRetry;
+    }
 
 }

@@ -145,6 +145,14 @@
     cursor: not-allowed;
 }
 
+/* ==================================================
+   Dashboard Visibility Protection
+   ================================================== */
+
+#dashboard [hidden] {
+    display: none !important;
+}
+
 @media (max-width: 600px) {
 
     .dashboard-state-actions {
