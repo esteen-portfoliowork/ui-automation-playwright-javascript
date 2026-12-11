@@ -45,6 +45,33 @@ npx playwright test --grep @inventory
 npx playwright test --grep @filter
 ```
 
+## 🖥️ QA Reporting Portal
+
+The QA Reporting Portal provides interactive
+visualization of application execution metrics,
+quality intelligence, risk analysis and release
+governance.
+
+### Local Website
+
+npm run serve:dashboard
+
+### Dashboard Regression Tests
+
+npm run test:dashboard
+
+### Dashboard Regression Report
+
+npm run report:dashboard
+
+### Documentation
+
+| Document | Description |
+|---|---|
+| [Interactive Dashboard Guide](docs/reporting/interactive-dashboard-guide.md) | Dashboard features and usage |
+| [GitHub Pages Deployment](docs/reporting/github-pages-deployment.md) | Website publication and deployment |
+| [Dashboard Regression Testing](docs/reporting/dashboard-regression-testing.md) | Local and CI/CD regression validation |
+
 ## Features
 
 ### 🧪 Automation
