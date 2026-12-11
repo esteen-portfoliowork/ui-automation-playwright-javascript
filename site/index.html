@@ -241,10 +241,49 @@
                     <div id="risk-chart"></div>
                     <div class="table-wrap" id="risks"></div>
                 </div>
-                <h3 id="release-governance">Release assessment and governance</h3>
-                <div class="release-grid" id="release-assessment"></div>
-                <div class="feature-card table-wrap" id="gates"></div>
-                <p class="muted">Informational only. This portal does not authorize or automatically initiate deployments.</p>
+                <h3 id="release-governance"> 🏛️ Release Assessment and Governance </h3>
+                <div id="release-assessment" class="release-grid"></div>
+                <div class="feature-card">
+                    <h3>Release Quality Score</h3>
+                    <div id="release-quality-chart"></div>
+                </div>
+                <div class="feature-card">
+                    <h3>🚦 Quality Gate Evaluation</h3>
+                    <div id="gates" class="table-wrap"></div>
+                </div>
+                <div class="feature-card">
+                    <h3>🤖 Recommendation Reasons</h3>
+                    <div id="recommendation-reasons"></div>
+                    <h3>📋 Recommended Actions</h3>
+                    <div id="recommendation-actions"></div>
+                </div>
+                <div class="feature-card">
+                    <h3>🔒 Governance Controls</h3>
+                    <dl class="execution-context-grid">
+                        <div>
+                            <dt>Release Eligibility</dt>
+                            <dd id="governance-eligibility">N/A</dd>
+                        </div>
+                        <div>
+                            <dt>Governance Blocked</dt>
+                            <dd id="governance-blocked">N/A</dd>
+                        </div>
+                        <div>
+                            <dt>Exception Accepted</dt>
+                            <dd id="governance-exception">N/A</dd>
+                        </div>
+                        <div>
+                            <dt>Deployment Authorization</dt>
+                            <dd id="deployment-authorization"> Disabled </dd>
+                        </div>
+                        <div>
+                            <dt>Automatic Deployment</dt>
+                            <dd id="automatic-deployment"> Disabled </dd>
+                        </div>
+                    </dl>
+                    <p id="governance-warning" role="alert" hidden></p>
+                    <p class="muted"> Informational only. This portal does not authorize or automatically initiate application deployments. </p>
+                </div>
             </section>
             <section id="allure" class="section">
                 <p class="eyebrow">DETAILED TEST REPORTING</p>
