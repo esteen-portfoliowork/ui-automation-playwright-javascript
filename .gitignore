@@ -1,16 +1,56 @@
 # Playwright
 node_modules/
-allure-results/
-test-results/
-playwright-report/
 
-## Dashboard test outputs
+# ==========================================
+# Local Generated Reporting Artifacts
+# ==========================================
+
+# Playwright Generated Artifacts
+/playwright-report/
+/test-results/
+
+# Allure Generated Artifacts
+/allure-results/
+/allure-report/
+
+# Generated Markdown Reports
+/application-health-dashboard.md
+/module-breakdown.md
+/tag-execution-summary.md
+/top-risk-modules.md
+/failed-modules.md
+/failed-tests.md
+/flaky-tests.md
+/slowest-module.md
+/historical-test-trend.md
+/release-readiness.md
+/quality-scoring-dashboard.md
+/quality-gate-enforcement.md
+/release-recommendations.md
+/quality-gates.md
+/release-governance.md
+/report-links.md
+
+# Generated JSON Reports
+/results.json
+/analytics.json
+/risk-analysis.json
+/historical-trend.json
+/application-health.json
+/quality-scoring-dashboard.json
+/release-recommendations.json
+/quality-gates.json
+/quality-gate-evaluation.json
+/quality-gate-enforcement.json
+/release-readiness.json
+/release-governance.json
+/release-governance-enforcement.json
+/notification-data.json
+
+# Dashboard test outputs
 dashboard-test-report/
 dashboard-test-results/
 
-## Reporting integration test outputs
+# Reporting integration test outputs
 reporting-integration-results/
 reporting-integration-report/
-.github/scripts/analytics/*OLD.js
-*.md
-*.json
