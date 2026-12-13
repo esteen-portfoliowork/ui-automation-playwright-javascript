@@ -30,7 +30,8 @@ export default defineConfig({
     ['allure-playwright']
   ],
   testIgnore: [
-    '**/reporting-portal/**'
+    '**/reporting-portal/**',
+    '**/reporting-integration/**'
   ],
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {

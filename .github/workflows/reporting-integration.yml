@@ -1,0 +1,323 @@
+name: 🔗 Reporting Pipeline Integration
+
+run-name: >-
+  🔗 Reporting Integration |
+  ${{ inputs.test_scope || 'all' }} |
+  #${{ github.run_number }}
+
+on:
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/scripts/**'
+      - '.github/workflows/playwright-test.yml'
+      - '.github/workflows/reporting-integration.yml'
+      - 'tests/reporting-integration/**'
+      - 'site/assets/js/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'config/**'
+
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/scripts/**'
+      - '.github/workflows/playwright-test.yml'
+      - '.github/workflows/reporting-integration.yml'
+      - 'tests/reporting-integration/**'
+      - 'site/assets/js/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'config/**'
+
+  workflow_dispatch:
+
+    inputs:
+
+      test_scope:
+
+        description: Reporting integration test scope
+
+        required: true
+
+        default: all
+
+        type: choice
+
+        options:
+
+          - all
+
+          - report-generation
+
+          - metrics
+
+          - quality-intelligence
+
+          - governance
+
+          - execution-context
+
+          - availability
+
+          - dashboard-adapter
+
+          - notifications
+
+          - stale-artifacts
+
+      concurrency:
+
+        description: Number of concurrent test files
+
+        required: true
+
+        default: '1'
+
+        type: choice
+
+        options:
+
+          - '1'
+
+          - '2'
+
+permissions:
+
+  contents: read
+
+concurrency:
+
+  group: reporting-integration-${{ github.ref }}
+
+  cancel-in-progress: true
+
+jobs:
+
+  reporting-integration:
+
+    name: 🔗 Validate Reporting Pipeline
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 30
+
+    steps:
+
+      - name: 📥 Checkout Repository
+
+        uses: actions/checkout@v4
+
+
+      - name: ⚙️ Setup Node.js
+
+        uses: actions/setup-node@v4
+
+        with:
+
+          node-version: 22
+
+          cache: npm
+
+
+      - name: 📦 Install Dependencies
+
+        run: npm ci
+
+
+      - name: 🛡️ Validate Integration JavaScript Syntax
+
+        shell: bash
+
+        run: |
+
+          set -e
+
+          while IFS= read -r -d '' file; do
+
+            echo "Checking $file"
+
+            node --check "$file"
+
+          done < <(
+
+            find tests/reporting-integration \
+              -type f \
+              \( -name '*.js' -o -name '*.mjs' \) \
+              -print0
+
+          )
+
+
+      - name: 🧪 Execute Reporting Integration Tests
+
+        id: integration_tests
+
+        shell: bash
+
+        env:
+
+          TEST_SCOPE: ${{ inputs.test_scope || 'all' }}
+
+          TEST_CONCURRENCY: ${{ inputs.concurrency || '1' }}
+
+        run: |
+
+          set -euo pipefail
+
+          mkdir -p reporting-integration-results
+
+          BASE="tests/reporting-integration"
+
+          case "$TEST_SCOPE" in
+
+            all)
+
+              FILES=("$BASE"/*.test.js)
+
+              ;;
+
+            report-generation)
+
+              FILES=("$BASE/report-generation.test.js")
+
+              ;;
+
+            metrics)
+
+              FILES=("$BASE/metrics-consistency.test.js")
+
+              ;;
+
+            quality-intelligence)
+
+              FILES=("$BASE/quality-intelligence.test.js")
+
+              ;;
+
+            governance)
+
+              FILES=("$BASE/governance-integration.test.js")
+
+              ;;
+
+            execution-context)
+
+              FILES=("$BASE/execution-context.test.js")
+
+              ;;
+
+            availability)
+
+              FILES=("$BASE/availability-integration.test.js")
+
+              ;;
+
+            dashboard-adapter)
+
+              FILES=("$BASE/dashboard-adapter.test.js")
+
+              ;;
+
+            notifications)
+
+              FILES=("$BASE/notification-consistency.test.js")
+
+              ;;
+
+            stale-artifacts)
+
+              FILES=("$BASE/stale-artifacts.test.js")
+
+              ;;
+
+            *)
+
+              echo "Unsupported integration scope: $TEST_SCOPE"
+
+              exit 1
+
+              ;;
+
+          esac
+
+          node --test \
+            --test-concurrency="$TEST_CONCURRENCY" \
+            --test-reporter=tap \
+            "${FILES[@]}" \
+            2>&1 | tee reporting-integration-results/results.tap
+
+
+      - name: 📄 Upload Integration Test Results
+
+        if: ${{ !cancelled() }}
+
+        uses: actions/upload-artifact@v4
+
+        with:
+
+          name: reporting-integration-results
+
+          path: reporting-integration-results/
+
+          if-no-files-found: warn
+
+          retention-days: 7
+
+
+      - name: 📝 Generate Reporting Integration Summary
+
+        if: ${{ !cancelled() }}
+
+        env:
+
+          TEST_SCOPE: ${{ inputs.test_scope || 'all' }}
+
+          TEST_CONCURRENCY: ${{ inputs.concurrency || '1' }}
+
+          TEST_OUTCOME: ${{ steps.integration_tests.outcome }}
+
+        shell: bash
+
+        run: |
+
+          {
+
+            echo "## 🔗 Reporting Pipeline Integration"
+
+            echo ""
+
+            echo "| Execution Information | Value |"
+
+            echo "|---|---|"
+
+            echo "| Workflow Run | $GITHUB_RUN_NUMBER |"
+
+            echo "| Test Scope | $TEST_SCOPE |"
+
+            echo "| Test Concurrency | $TEST_CONCURRENCY |"
+
+            echo "| Commit | $GITHUB_SHA |"
+
+            echo "| Integration Result | $TEST_OUTCOME |"
+
+            echo ""
+
+            if [[ -f reporting-integration-results/results.tap ]]; then
+
+              echo "### Test Results"
+
+              echo ""
+
+              echo '```text'
+
+              tail -n 15 reporting-integration-results/results.tap
+
+              echo '```'
+
+            fi
+
+          } >> "$GITHUB_STEP_SUMMARY"

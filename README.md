@@ -72,6 +72,28 @@ npm run report:dashboard
 | [GitHub Pages Deployment](docs/reporting/github-pages-deployment.md) | Website publication and deployment |
 | [Dashboard Regression Testing](docs/reporting/dashboard-regression-testing.md) | Local and CI/CD regression validation |
 
+## 🔗 Reporting Pipeline Integration
+
+The reporting integration suite validates the
+complete reporting pipeline using controlled
+Playwright execution results and actual reporting
+generators.
+
+### Execute Integration Tests
+
+npm run test:reporting-integration
+
+### Execute Serially
+
+npm run test:reporting-integration:serial
+
+### Documentation
+
+| Document | Description |
+|---|---|
+| [Reporting Pipeline Integration](docs/reporting/reporting-pipeline-integration.md) | Integration architecture and execution |
+| [Integration Test Matrix](docs/reporting/reporting-integration-test-matrix.md) | Integration scenarios and coverage |
+
 ## Features
 
 ### 🧪 Automation
