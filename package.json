@@ -10,6 +10,11 @@
     "test:dashboard": "playwright test --config=playwright.dashboard.config.js",
     "test:dashboard:ui": "playwright test --config=playwright.dashboard.config.js --ui",
     "test:dashboard:headed": "playwright test --config=playwright.dashboard.config.js --headed",
+    "test:reporting-integration": "node --test --test-concurrency=2 tests/reporting-integration/*.test.js",
+    "test:reporting-integration:serial": "node --test --test-concurrency=1 tests/reporting-integration/*.test.js",
+    "test:reporting-integration:metrics": "node --test tests/reporting-integration/metrics-consistency.test.js",
+    "test:reporting-integration:governance": "node --test tests/reporting-integration/governance-integration.test.js",
+    "test:reporting-integration:availability": "node --test tests/reporting-integration/availability-integration.test.js",
     "report:dashboard": "playwright show-report dashboard-test-report",
     "serve:dashboard": "http-server site -a 127.0.0.1 -p 8080 -c-1"
   },
