@@ -7,9 +7,12 @@
     "test": "tests"
   },
   "scripts": {
+    "clean:reports:preview": "node .github/scripts/maintenance/cleanup-generated-reports.js --dry-run",
+    "clean:reports": "node .github/scripts/maintenance/cleanup-generated-reports.js --execute",
     "test:dashboard": "playwright test --config=playwright.dashboard.config.js",
     "test:dashboard:ui": "playwright test --config=playwright.dashboard.config.js --ui",
     "test:dashboard:headed": "playwright test --config=playwright.dashboard.config.js --headed",
+    "test:maintenance": "node --test .github/scripts/tests/cleanup-generated-reports.test.js",
     "test:reporting-integration": "node --test --test-concurrency=2 tests/reporting-integration/*.test.js",
     "test:reporting-integration:serial": "node --test --test-concurrency=1 tests/reporting-integration/*.test.js",
     "test:reporting-integration:metrics": "node --test tests/reporting-integration/metrics-consistency.test.js",
