@@ -872,3 +872,32 @@ test('CLN-023: removes local validation result artifacts', t => {
         'DELETED'
     );
 });
+
+// ---------- Temporary Official Execution Artifacts removal ----------
+
+test('CLN-024: removes temporary official execution artifacts', t => {
+
+    const workspace = createWorkspace(t);
+
+    createFile(
+        workspace,
+        'official-reporting-results/execution-context.json',
+        '{"executionType":"SCHEDULED"}'
+    );
+
+    const report =
+        executeCleanup(workspace);
+
+    assert.equal(
+        report.success,
+        true
+    );
+
+    assert.equal(
+        exists(
+            workspace,
+            'official-reporting-results'
+        ),
+        false
+    );
+});
