@@ -1,44 +1,20 @@
 // Official Reporting Execution Context
 
-// ---------- Execution Types ----------
+// ---------- Imports ----------
 
-const EXECUTION_TYPES = Object.freeze({
-    PULL_REQUEST: 'PULL_REQUEST',
-    PUSH: 'PUSH',
-    MANUAL: 'MANUAL',
-    SCHEDULED: 'SCHEDULED',
-    RELEASE_TAG: 'RELEASE_TAG',
-    UNKNOWN: 'UNKNOWN'
-});
+const {
 
-// ---------- Release Version Pattern ----------
+    EXECUTION_TYPES,
 
-const RELEASE_VERSION_PATTERN =
-    /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+    RELEASE_VERSION_PATTERN,
 
-// ---------- Validate Release Version Tag ----------
+    isValidReleaseTag,
 
-function isValidReleaseTag(tag) {
+    resolveReleaseTag,
 
-    return (
-        typeof tag === 'string' &&
-        RELEASE_VERSION_PATTERN.test(tag)
-    );
-}
+    evaluatePublicationEligibility
 
-// ---------- Resolve Release Tag ----------
-
-function resolveReleaseTag(ref) {
-
-    if (
-        typeof ref !== 'string' ||
-        !ref.startsWith('refs/tags/')
-    ) {
-        return null;
-    }
-
-    return ref.slice('refs/tags/'.length);
-}
+} = require('./reporting-publication-policy');
 
 // ---------- Resolve Execution Type ----------
 
@@ -77,6 +53,7 @@ function resolveExecutionType({
                 typeof ref === 'string' &&
                 ref.startsWith('refs/heads/')
             ) {
+
                 return EXECUTION_TYPES.PUSH;
             }
 
@@ -89,136 +66,43 @@ function resolveExecutionType({
     }
 }
 
-// ---------- Evaluate Official Execution Eligibility ----------
+// ---------- Backward-Compatible Eligibility Function ----------
+
+// Retains the Ticket 01 function interface.
+//
+// All eligibility rules are now delegated
+// to the centralized publication policy.
 
 function evaluateOfficialEligibility({
     executionType,
     eventName,
     ref,
+    releaseTag,
     eventPayload = {},
     config = {}
 } = {}) {
 
-    const reject = reason => ({
-        eligible: false,
-        reason
-    });
+    const decision =
+        evaluatePublicationEligibility({
 
-    if (config.enabled !== true) {
+            executionContext: {
+                executionType,
+                eventName,
+                ref,
+                releaseTag,
+                eventPayload
+            },
 
-        return reject(
-            'Official reporting is disabled.'
-        );
-    }
+            config
+        });
 
-    const eligibleTypes =
-        config.publication?.eligibleExecutionTypes;
+    return {
+        eligible:
+            decision.officialReportingEligible,
 
-    if (
-        !Array.isArray(eligibleTypes) ||
-        !eligibleTypes.includes(executionType)
-    ) {
-
-        return reject(
-            `Execution type ${executionType} is not eligible for official reporting.`
-        );
-    }
-
-    // ---------- Scheduled Execution ----------
-
-    if (
-        executionType === EXECUTION_TYPES.SCHEDULED
-    ) {
-
-        if (eventName !== 'schedule') {
-
-            return reject(
-                'Invalid scheduled execution event.'
-            );
-        }
-
-        if (
-            config.scheduledExecution?.enabled !== true
-        ) {
-
-            return reject(
-                'Scheduled reporting execution is disabled.'
-            );
-        }
-
-        return {
-            eligible: true,
-            reason:
-                'Scheduled execution is eligible for official reporting.'
-        };
-    }
-
-    // ---------- Release Tag Execution ----------
-
-    if (
-        executionType === EXECUTION_TYPES.RELEASE_TAG
-    ) {
-
-        if (eventName !== 'push') {
-
-            return reject(
-                'Invalid release tag execution event.'
-            );
-        }
-
-        if (
-            config.releaseTagExecution?.enabled !== true
-        ) {
-
-            return reject(
-                'Release tag execution is disabled.'
-            );
-        }
-
-        const releaseTag =
-            resolveReleaseTag(ref);
-
-        if (!isValidReleaseTag(releaseTag)) {
-
-            return reject(
-                'Invalid release version tag.'
-            );
-        }
-
-        if (eventPayload.deleted === true) {
-
-            return reject(
-                'Deleted release tags are not eligible.'
-            );
-        }
-
-        if (eventPayload.forced === true) {
-
-            return reject(
-                'Force-updated release tags are not eligible.'
-            );
-        }
-
-        if (
-            config.releaseTagExecution.requireNewTag === true &&
-            eventPayload.created !== true
-        ) {
-
-            return reject(
-                'Only newly created release tags are eligible.'
-            );
-        }
-
-        return {
-            eligible: true,
-            reason:
-                `Release tag ${releaseTag} is eligible for official reporting.`
-        };
-    }
-
-    return reject(
-        'Unsupported official reporting execution.'
-    );
+        reason:
+            decision.reason
+    };
 }
 
 // ---------- Create Execution Context ----------
@@ -237,6 +121,8 @@ function createExecutionContext({
     generatedAt = new Date().toISOString()
 } = {}) {
 
+    // ---------- Execution Classification ----------
+
     const executionType =
         resolveExecutionType({
             eventName,
@@ -246,28 +132,57 @@ function createExecutionContext({
     const releaseTag =
         resolveReleaseTag(ref);
 
-    const eligibility =
-        evaluateOfficialEligibility({
-            executionType,
-            eventName,
-            ref,
-            eventPayload,
+    // ---------- Publication Policy ----------
+
+    const publicationPolicy =
+        evaluatePublicationEligibility({
+
+            executionContext: {
+
+                executionType,
+
+                eventName,
+
+                ref,
+
+                releaseTag,
+
+                eventPayload
+            },
+
             config
         });
 
+    // ---------- Execution Metadata ----------
+
     return {
 
-        schemaVersion: '1.0.0',
+        schemaVersion: '1.1.0',
 
         generatedAt,
 
         executionType,
 
+        // Backward-compatible Ticket 01 fields.
+
         officialReportingEligible:
-            eligibility.eligible,
+            publicationPolicy
+                .officialReportingEligible,
 
         eligibilityReason:
-            eligibility.reason,
+            publicationPolicy.reason,
+
+        // Ticket 02 publication fields.
+
+        publicationEligible:
+            publicationPolicy
+                .publicationEligible,
+
+        historicalRetentionEligible:
+            publicationPolicy
+                .historicalRetentionEligible,
+
+        publicationPolicy,
 
         eventName:
             eventName || null,
@@ -306,7 +221,21 @@ function createExecutionContext({
 
         release:
             executionType ===
-            EXECUTION_TYPES.RELEASE_TAG
+            EXECUTION_TYPES.RELEASE_TAG,
+
+        // Minimal event evidence for audit purposes.
+
+        eventEvidence: {
+
+            created:
+                eventPayload?.created ?? null,
+
+            deleted:
+                eventPayload?.deleted ?? null,
+
+            forced:
+                eventPayload?.forced ?? null
+        }
     };
 }
 
