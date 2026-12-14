@@ -54,3 +54,6 @@ dashboard-test-results/
 # Reporting integration test outputs
 reporting-integration-results/
 reporting-integration-report/
+
+# Local Validation Artifacts
+/local-validation-results/

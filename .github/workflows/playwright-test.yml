@@ -219,6 +219,12 @@ jobs:
         id: maintenance_unit_tests
         run: npm run test:maintenance
 
+      # ---------- Unit Test Runner Validation ----------
+
+      - name: 🧪 Validate Centralized Unit Test Runner
+        id: unit_test_runner_validation
+        run: npm run test:unit-runner
+
       # ---------- Repository Validation Summary ----------
 
       - name: 📝 Generate Repository Validation Summary

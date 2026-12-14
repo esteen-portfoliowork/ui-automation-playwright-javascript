@@ -51,7 +51,8 @@ const GENERATED_DIRECTORIES = [
     'playwright-report',
     'test-results',
     'allure-results',
-    'allure-report'
+    'allure-report',
+    'local-validation-results'
 ];
 
 // ---------- Protected Files ----------
