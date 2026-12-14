@@ -162,6 +162,37 @@ jobs:
             echo "ENVIRONMENT=N/A" >> $GITHUB_ENV
           fi
 
+      - name: 🧾 Identify Regular Execution Type
+        shell: bash
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+
+            pull_request)
+              EXECUTION_TYPE="PULL_REQUEST"
+              ;;
+
+            push)
+              EXECUTION_TYPE="PUSH"
+              ;;
+
+            workflow_dispatch)
+              EXECUTION_TYPE="MANUAL"
+              ;;
+
+            *)
+              EXECUTION_TYPE="UNKNOWN"
+              ;;
+
+          esac
+
+          echo "EXECUTION_TYPE=$EXECUTION_TYPE" >> "$GITHUB_ENV"
+
+          echo "OFFICIAL_REPORTING_ELIGIBLE=false" >> "$GITHUB_ENV"
+
+          echo "Execution type: $EXECUTION_TYPE"
+
+          echo "Official reporting eligible: false"
+
       - name: 🧾 Capture Pull Request Details
         if: github.event_name == 'pull_request'
         env:
@@ -229,6 +260,10 @@ jobs:
         id: frontend_contract_unit_tests
         run: npm run test:frontend-contract
 
+      - name: 🧪 Validate Official Reporting Execution
+        id: official_execution_unit_tests
+        run: npm run test:official-execution
+
       # ---------- Repository Validation Summary ----------
 
       - name: 📝 Generate Repository Validation Summary
@@ -240,6 +275,7 @@ jobs:
           MAINTENANCE_OUTCOME: ${{ steps.maintenance_unit_tests.outcome }}
           RUNNER_OUTCOME: ${{ steps.unit_test_runner_validation.outcome }}
           CONTRACT_OUTCOME: ${{ steps.frontend_contract_unit_tests.outcome }}
+          OFFICIAL_EXECUTION_OUTCOME: ${{ steps.official_execution_unit_tests.outcome }}
         run: |
           {
             echo "## 🛡️ Repository Validation"
@@ -253,6 +289,7 @@ jobs:
             echo "| Frontend Contract Unit Tests | $CONTRACT_OUTCOME |"
             echo "| Runner OS | $RUNNER_OS |"
             echo "| Node.js Version | $(node -v) |"
+            echo "| Official Execution Unit Tests | $OFFICIAL_EXECUTION_OUTCOME |"
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
 
