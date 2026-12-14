@@ -284,6 +284,10 @@ function executeUnitTest({
         '------------------------------------------'
     );
 
+    const env = { ...process.env };
+
+    delete env.NODE_TEST_CONTEXT;
+
     const result = spawnSync(
         process.execPath,
         [
@@ -295,6 +299,7 @@ function executeUnitTest({
         {
             cwd: rootDir,
             stdio: 'inherit',
+            env,
             windowsHide: true,
             timeout: timeoutMs
         }
