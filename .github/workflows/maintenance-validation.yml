@@ -1,0 +1,92 @@
+name: 🧹 Maintenance Validation
+
+run-name: >-
+  🧹 Maintenance Validation |
+  #${{ github.run_number }}
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/scripts/maintenance/**'
+      - '.github/scripts/tests/cleanup-generated-reports.test.js'
+      - '.github/workflows/maintenance-validation.yml'
+      - 'package.json'
+      - 'package-lock.json'
+
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/scripts/maintenance/**'
+      - '.github/scripts/tests/cleanup-generated-reports.test.js'
+      - '.github/workflows/maintenance-validation.yml'
+      - 'package.json'
+      - 'package-lock.json'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maintenance-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  maintenance-validation:
+
+    name: 🧪 Maintenance Validation (${{ matrix.os }})
+
+    runs-on: ${{ matrix.os }}
+
+    timeout-minutes: 10
+
+    strategy:
+      fail-fast: false
+
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
+
+    steps:
+
+      - name: 📥 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: ⚙️ Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 🛡️ Validate Maintenance JavaScript Syntax
+        run: |
+          node --check .github/scripts/maintenance/cleanup-allowlist.js
+          node --check .github/scripts/maintenance/cleanup-generated-reports.js
+          node --check .github/scripts/tests/cleanup-generated-reports.test.js
+
+      - name: 🧪 Execute Maintenance Unit Tests
+        id: maintenance_unit_tests
+        run: npm run test:maintenance
+
+      - name: 📝 Generate Maintenance Summary
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          TEST_OUTCOME: ${{ steps.maintenance_unit_tests.outcome }}
+          TARGET_OS: ${{ matrix.os }}
+        run: |
+          {
+            echo "## 🧹 Maintenance Validation"
+            echo ""
+            echo "| Information | Value |"
+            echo "|---|---|"
+            echo "| Operating System | $TARGET_OS |"
+            echo "| Node.js Version | $(node -v) |"
+            echo "| Git Version | $(git --version) |"
+            echo "| Test Result | $TEST_OUTCOME |"
+          } >> "$GITHUB_STEP_SUMMARY"
