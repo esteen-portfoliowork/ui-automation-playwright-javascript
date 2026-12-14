@@ -106,6 +106,12 @@ jobs:
             // Application entry point
             'site/assets/js/app.js',
 
+            // Frontend ES module configuration
+            'site/assets/js/package.json',
+
+            // Application entry point
+            'site/assets/js/app.js',
+
             // Dashboard modules
             'site/assets/js/dashboard/data-utils.js',
             'site/assets/js/dashboard/dashboard-state.js',
@@ -158,51 +164,8 @@ jobs:
           NODE
 
       - name: 🛡️ Validate Frontend Dashboard Contract
-        shell: bash
-        run: |
-          node --experimental-default-type=module \
-            --input-type=module <<'NODE'
-
-          import fs from 'node:fs';
-
-          import {
-              validateDashboardData
-          } from './site/assets/js/dashboard/dashboard-validation.js';
-
-          const dashboard = JSON.parse(
-              fs.readFileSync(
-                  'site/data/dashboard.json',
-                  'utf8'
-              )
-          );
-
-          const result = validateDashboardData(dashboard);
-
-          if (!result.valid) {
-
-              console.error(
-                  'Dashboard validation errors:',
-                  result.errors
-              );
-
-              process.exit(1);
-          }
-
-          if (result.warnings.length > 0) {
-
-              console.error(
-                  'Dashboard validation warnings:',
-                  result.warnings
-              );
-
-              process.exit(1);
-          }
-
-          console.log(
-              'Frontend dashboard contract validation passed.'
-          );
-
-          NODE
+        id: frontend_contract_validation
+        run: npm run validate:frontend-contract
 
       - name: ⚙️ Configure GitHub Pages
         uses: actions/configure-pages@v5
