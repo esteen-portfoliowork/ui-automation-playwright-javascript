@@ -71,7 +71,8 @@ const REQUIRED_JSON_FILES = [
     'package.json',
     'package-lock.json',
     '.github/config/quality-gates.json',
-    '.github/config/release-governance.json'
+    '.github/config/release-governance.json',
+    'site/assets/js/package.json'
 ];
 
 // ---------- JSON Configuration Directories ----------
