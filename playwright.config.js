@@ -24,10 +24,10 @@ export default defineConfig({
   workers: process.env.CI ? 4 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: [
-    ['html'],
+    ['html', { outputFile: 'playwright-report', open: 'never' }],
     ['list'],
     ['json', { outputFile: 'playwright-report/results.json' }],
-    ['allure-playwright']
+    ['allure-playwright', { resultsDir: 'allure-results' }]
   ],
   testIgnore: [
     '**/reporting-portal/**',
