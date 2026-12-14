@@ -284,6 +284,71 @@ Local unit test validation does not publish GitHub Pages data, send Slack notifi
 
 Official scheduled-run and release-tag reporting data remains independent of local unit validation.
 
+## 🛡️ Frontend Dashboard Contract Validation
+
+The QA Reporting Portal uses ECMAScript modules for frontend JavaScript while retaining CommonJS for backend reporting and framework utilities.
+
+### Frontend Module Configuration
+
+An explicit ES module package scope is configured in:
+
+`site/assets/js/package.json`
+
+This ensures consistent frontend module loading across local Node.js execution, automated validation, and GitHub Pages deployment.
+
+The root repository module configuration remains unchanged to preserve compatibility with existing reporting utilities.
+
+### Available Commands
+
+| Command | Description |
+|---|---|
+| `npm run validate:frontend-contract` | Validate the generated dashboard dataset against the actual frontend contract |
+| `npm run test:frontend-contract` | Execute frontend contract regression tests |
+| `npm run validate:syntax` | Validate repository JavaScript and JSON configuration |
+| `npm run test:unit` | Execute approved framework unit tests |
+
+### Local Contract Validation
+
+Ensure that a generated dashboard dataset is available at:
+
+`site/data/dashboard.json`
+
+Execute:
+
+`npm run validate:frontend-contract`
+
+A separate dashboard dataset can also be supplied as an argument.
+
+### Validation Policy
+
+Frontend contract validation fails when:
+
+- The dashboard dataset is missing.
+- The dashboard JSON is malformed.
+- The dashboard dataset has an invalid structure.
+- The frontend validation contract is invalid.
+- Validation errors are detected.
+- Validation warnings are detected under the strict deployment policy.
+
+### CI/CD Integration
+
+Frontend contract regression tests execute during repository validation.
+
+Generated dashboard datasets are validated before artifact publishing and independently validated again before GitHub Pages deployment.
+
+Existing execution identity, source revision, and release governance safety checks remain enforced.
+
+### Exit Codes
+
+| Exit Code | Description |
+|---|---|
+| 0 | Frontend dashboard contract validation passed |
+| 1 | Frontend dashboard contract validation failed |
+
+### Historical Reporting Safety
+
+Frontend contract validation is read-only and does not modify official scheduled-run or release-tag historical records.
+
 ## Features
 
 ### 🧪 Automation

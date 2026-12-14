@@ -14,6 +14,7 @@
     "test:dashboard": "playwright test --config=playwright.dashboard.config.js",
     "test:dashboard:ui": "playwright test --config=playwright.dashboard.config.js --ui",
     "test:dashboard:headed": "playwright test --config=playwright.dashboard.config.js --headed",
+    "test:frontend-contract": "node --test .github/scripts/tests/validate-frontend-contract.test.mjs",
     "test:maintenance": "node --test .github/scripts/tests/cleanup-generated-reports.test.js",
     "test:reporting-integration": "node --test --test-concurrency=2 tests/reporting-integration/*.test.js",
     "test:reporting-integration:serial": "node --test --test-concurrency=1 tests/reporting-integration/*.test.js",
@@ -23,6 +24,7 @@
     "test:unit": "node .github/scripts/testing/run-unit-tests.js",
     "test:unit-runner": "node --test .github/scripts/tests/run-unit-tests.test.js",
     "test:validation": "node --test .github/scripts/tests/validate-repository.test.js",
+    "validate:frontend-contract": "node .github/scripts/validation/validate-frontend-contract.mjs",
     "validate:syntax": "node .github/scripts/validation/validate-repository.js"
   },
   "repository": {
