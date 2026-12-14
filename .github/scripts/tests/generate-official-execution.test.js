@@ -378,3 +378,151 @@ test('OEG-009: rejects multiline GitHub Actions output values', t => {
         /Invalid multiline workflow output/
     );
 });
+
+
+// ---------- Publication Metadata Integration ----------
+
+test('OEG-010: generates publication policy metadata', t => {
+
+    const workspace = createWorkspace(t);
+
+    const report = generateOfficialExecution({
+
+        env: createEnvironment(workspace),
+
+        configPath: workspace.configPath,
+
+        outputPath: workspace.outputPath
+    });
+
+    assert.equal(
+        report.publicationEligible,
+        true
+    );
+
+    assert.equal(
+        report.historicalRetentionEligible,
+        true
+    );
+
+    assert.equal(
+        report.publicationPolicy.status,
+        'ELIGIBLE'
+    );
+
+    const saved = JSON.parse(
+        fs.readFileSync(
+            workspace.outputPath,
+            'utf8'
+        )
+    );
+
+    assert.deepEqual(
+        saved.publicationPolicy,
+        report.publicationPolicy
+    );
+});
+
+test('OEG-011: exports publication policy workflow outputs', t => {
+
+    const workspace = createWorkspace(t);
+
+    const report = generateOfficialExecution({
+
+        env: createEnvironment(workspace),
+
+        configPath: workspace.configPath,
+
+        outputPath: workspace.outputPath
+    });
+
+    const outputFile = path.join(
+        workspace.workspace,
+        'github-output.txt'
+    );
+
+    writeGitHubOutputs(
+        report,
+        outputFile
+    );
+
+    const content = fs.readFileSync(
+        outputFile,
+        'utf8'
+    );
+
+    assert.match(
+        content,
+        /^publication_eligible=true$/m
+    );
+
+    assert.match(
+        content,
+        /^historical_retention_eligible=true$/m
+    );
+
+    assert.match(
+        content,
+        /^publication_policy_status=ELIGIBLE$/m
+    );
+
+    assert.match(
+        content,
+        /^publication_reason_code=SCHEDULED_EXECUTION_ALLOWED$/m
+    );
+});
+
+test('OEG-012: regular executions export false eligibility', t => {
+
+    const workspace = createWorkspace(t);
+
+    const env = createEnvironment(workspace);
+
+    env.GITHUB_EVENT_NAME = 'push';
+
+    env.GITHUB_REF = 'refs/heads/main';
+
+    const report = generateOfficialExecution({
+
+        env,
+
+        configPath: workspace.configPath,
+
+        outputPath: workspace.outputPath
+    });
+
+    assert.equal(
+        report.publicationEligible,
+        false
+    );
+
+    assert.equal(
+        report.historicalRetentionEligible,
+        false
+    );
+
+    const outputFile = path.join(
+        workspace.workspace,
+        'github-output.txt'
+    );
+
+    writeGitHubOutputs(
+        report,
+        outputFile
+    );
+
+    const content = fs.readFileSync(
+        outputFile,
+        'utf8'
+    );
+
+    assert.match(
+        content,
+        /^publication_eligible=false$/m
+    );
+
+    assert.match(
+        content,
+        /^historical_retention_eligible=false$/m
+    );
+});

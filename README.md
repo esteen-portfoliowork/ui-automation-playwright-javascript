@@ -349,6 +349,81 @@ Existing execution identity, source revision, and release governance safety chec
 
 Frontend contract validation is read-only and does not modify official scheduled-run or release-tag historical records.
 
+## 🛡️ Centralized Reporting Publication Eligibility Policy
+
+The framework implements a centralized reporting publication policy that determines whether an execution is eligible for official report publication and historical retention.
+
+### Policy Implementation
+
+The centralized policy is implemented in:
+
+`.github/scripts/core/reporting-publication-policy.js`
+
+Policy configuration is maintained in:
+
+`.github/config/official-reporting.json`
+
+### Supported Execution Types
+
+| Execution Type | Publication Eligible | Historical Retention Eligible |
+|---|---|---|
+| SCHEDULED | Yes | Yes |
+| RELEASE_TAG | Yes, when valid and newly created | Yes, when valid and newly created |
+| PULL_REQUEST | No | No |
+| PUSH | No | No |
+| MANUAL | No | No |
+| UNKNOWN | No | No |
+
+### Policy Decision Metadata
+
+The publication policy provides:
+
+- Policy version.
+- Policy status.
+- Execution type.
+- Official reporting eligibility.
+- Publication eligibility.
+- Historical retention eligibility.
+- Machine-readable reason code.
+- Human-readable decision reason.
+
+### Publication Governance Independence
+
+Reporting publication eligibility is independent of application deployment authorization, Quality Gate evaluation, release quality scores, and automated release recommendations.
+
+An eligible scheduled or release-tag execution may produce failed application tests and remain eligible for official reporting, provided its dataset passes the required reporting validation checks.
+
+### Configuration Safety
+
+The publication policy rejects unsupported execution types, invalid policy configuration, malformed release versions, prerelease tags, deleted tags, force-updated tags, and release tag events without valid creation evidence.
+
+The configuration cannot authorize official publication for regular PR, push, manual, or unknown execution types.
+
+### Available Commands
+
+| Command | Description |
+|---|---|
+| `npm run test:publication-policy` | Execute publication policy regression tests |
+| `npm run test:official-execution` | Execute execution context and metadata regression tests |
+| `npm run generate:official-execution` | Generate execution metadata and publication eligibility |
+| `npm run test:unit` | Execute all approved unit test suites |
+
+### CI/CD Integration
+
+The centralized publication policy is evaluated by regular Playwright Validation and Official Reporting Execution workflows.
+
+Official reporting artifacts require an eligible publication decision and valid execution results.
+
+Regular CI test reports and troubleshooting artifacts remain available independently of official publication eligibility.
+
+### Historical Retention
+
+Only eligible scheduled and release-tag executions may contribute to future official historical reporting.
+
+Permanent historical retention and GitHub Pages publication require additional dataset, execution identity, and publication safety validation.
+
+Eligibility alone does not authorize application deployment.
+
 ## Features
 
 ### 🧪 Automation

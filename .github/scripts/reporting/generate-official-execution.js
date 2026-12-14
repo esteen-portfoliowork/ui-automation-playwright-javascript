@@ -9,6 +9,10 @@ const {
     createExecutionContext
 } = require('../core/execution-context');
 
+const {
+    validatePublicationPolicyConfig
+} = require('../core/reporting-publication-policy');
+
 // ---------- Repository Paths ----------
 
 const ROOT_DIR = path.resolve(
@@ -67,56 +71,52 @@ function readEventPayload(env) {
     );
 }
 
-// ---------- Validate Configuration ----------
+
+// ---------- Validate Official Reporting Configuration ----------
 
 function validateOfficialConfig(config) {
 
-    if (
-        typeof config.enabled !== 'boolean' ||
-        typeof config.scheduledExecution?.enabled !== 'boolean' ||
-        typeof config.releaseTagExecution?.enabled !== 'boolean' ||
-        config.releaseTagExecution?.stableVersionsOnly !== true ||
-        typeof config.releaseTagExecution?.requireNewTag !== 'boolean'
-    ) {
+    // Validate the centralized publication policy.
+
+    const policyValidation =
+        validatePublicationPolicyConfig(config);
+
+    if (!policyValidation.valid) {
 
         throw new Error(
-            'Invalid official reporting configuration.'
+            `Invalid official reporting configuration: ${
+                policyValidation.reason
+            }`
         );
     }
 
-    const eligibleTypes =
-        config.publication?.eligibleExecutionTypes;
-
-    if (
-        !Array.isArray(eligibleTypes) ||
-        eligibleTypes.length === 0 ||
-        eligibleTypes.some(
-            type =>
-                !['SCHEDULED', 'RELEASE_TAG']
-                    .includes(type)
-        )
-    ) {
-
-        throw new Error(
-            'Invalid official publication execution types.'
-        );
-    }
+    // Validate application execution settings.
 
     const execution = config.execution;
 
     if (
         !execution ||
+
         !['chromium', 'firefox', 'webkit']
             .includes(execution.browser) ||
+
         !['dev', 'qa', 'uat', 'prod']
             .includes(execution.environment) ||
+
         execution.mode !== 'headless' ||
+
         !Number.isInteger(execution.workers) ||
+
         execution.workers < 1 ||
+
         execution.workers > 8 ||
+
         !Number.isInteger(execution.retries) ||
+
         execution.retries < 0 ||
+
         execution.retries > 4 ||
+
         execution.excludedTag !== '@skip'
     ) {
 
@@ -252,8 +252,30 @@ function writeGitHubOutputs(
 
         official_eligible:
             String(
-                report.officialReportingEligible
+                report.officialReportingEligible === true
             ),
+
+        publication_eligible:
+            String(
+                report.publicationEligible === true
+            ),
+
+        historical_retention_eligible:
+            String(
+                report.historicalRetentionEligible === true
+            ),
+
+        publication_policy_status:
+            report.publicationPolicy.status,
+
+        publication_policy_version:
+            report.publicationPolicy.policyVersion,
+
+        publication_reason_code:
+            report.publicationPolicy.reasonCode,
+
+        publication_reason:
+            report.publicationPolicy.reason,
 
         release_tag:
             report.releaseTag || '',
@@ -327,6 +349,26 @@ function printExecutionContext(report) {
 
     console.log(
         `Official       : ${report.officialReportingEligible}`
+    );
+
+    console.log(
+        `Publication eligible : ${report.publicationEligible}`
+    );
+
+    console.log(
+        `Historical retention : ${report.historicalRetentionEligible}`
+    );
+
+    console.log(
+        `Policy status        : ${report.publicationPolicy.status}`
+    );
+
+    console.log(
+        `Policy version       : ${report.publicationPolicy.policyVersion}`
+    );
+
+    console.log(
+        `Reason code          : ${report.publicationPolicy.reasonCode}`
     );
 
     console.log(

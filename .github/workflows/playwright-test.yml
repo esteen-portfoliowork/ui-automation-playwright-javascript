@@ -165,25 +165,7 @@ jobs:
       - name: 🧾 Identify Regular Execution Type
         shell: bash
         run: |
-          case "$GITHUB_EVENT_NAME" in
-
-            pull_request)
-              EXECUTION_TYPE="PULL_REQUEST"
-              ;;
-
-            push)
-              EXECUTION_TYPE="PUSH"
-              ;;
-
-            workflow_dispatch)
-              EXECUTION_TYPE="MANUAL"
-              ;;
-
-            *)
-              EXECUTION_TYPE="UNKNOWN"
-              ;;
-
-          esac
+          echo "OFFICIAL_REPORTING_ELIGIBLE=false" >> "$GITHUB_ENV"
 
           echo "EXECUTION_TYPE=$EXECUTION_TYPE" >> "$GITHUB_ENV"
 
@@ -234,6 +216,35 @@ jobs:
       - name: 📦 Install Dependencies
         run: npm ci
 
+      # ---------- Centralized Reporting Policy ----------
+
+      - name: 🛡️ Evaluate Reporting Publication Policy
+        id: reporting_publication_policy
+        run: npm run generate:official-execution
+
+      - name: 🧾 Export Reporting Publication Context
+        shell: bash
+        env:
+          POLICY_EXECUTION_TYPE: ${{ steps.reporting_publication_policy.outputs.execution_type }}
+          POLICY_OFFICIAL_ELIGIBLE: ${{ steps.reporting_publication_policy.outputs.official_eligible }}
+          POLICY_PUBLICATION_ELIGIBLE: ${{ steps.reporting_publication_policy.outputs.publication_eligible }}
+          POLICY_HISTORY_ELIGIBLE: ${{ steps.reporting_publication_policy.outputs.historical_retention_eligible }}
+          POLICY_STATUS: ${{ steps.reporting_publication_policy.outputs.publication_policy_status }}
+          POLICY_REASON_CODE: ${{ steps.reporting_publication_policy.outputs.publication_reason_code }}
+        run: |
+          {
+            echo "EXECUTION_TYPE=$POLICY_EXECUTION_TYPE"
+            echo "OFFICIAL_REPORTING_ELIGIBLE=$POLICY_OFFICIAL_ELIGIBLE"
+            echo "PUBLICATION_ELIGIBLE=$POLICY_PUBLICATION_ELIGIBLE"
+            echo "HISTORICAL_RETENTION_ELIGIBLE=$POLICY_HISTORY_ELIGIBLE"
+            echo "PUBLICATION_POLICY_STATUS=$POLICY_STATUS"
+            echo "PUBLICATION_REASON_CODE=$POLICY_REASON_CODE"
+          } >> "$GITHUB_ENV"
+
+          echo "Execution type: $POLICY_EXECUTION_TYPE"
+          echo "Publication eligible: $POLICY_PUBLICATION_ELIGIBLE"
+          echo "Historical retention eligible: $POLICY_HISTORY_ELIGIBLE"
+
       # ---------- Repository Validation ----------
 
       - name: 🛡️ Validate Repository Syntax and Configuration
@@ -264,6 +275,10 @@ jobs:
         id: official_execution_unit_tests
         run: npm run test:official-execution
 
+      - name: 🧪 Validate Reporting Publication Policy
+        id: publication_policy_unit_tests
+        run: npm run test:publication-policy
+
       # ---------- Repository Validation Summary ----------
 
       - name: 📝 Generate Repository Validation Summary
@@ -276,6 +291,7 @@ jobs:
           RUNNER_OUTCOME: ${{ steps.unit_test_runner_validation.outcome }}
           CONTRACT_OUTCOME: ${{ steps.frontend_contract_unit_tests.outcome }}
           OFFICIAL_EXECUTION_OUTCOME: ${{ steps.official_execution_unit_tests.outcome }}
+          PUBLICATION_POLICY_TEST_OUTCOME: ${{ steps.publication_policy_unit_tests.outcome }}
         run: |
           {
             echo "## 🛡️ Repository Validation"
@@ -290,7 +306,18 @@ jobs:
             echo "| Runner OS | $RUNNER_OS |"
             echo "| Node.js Version | $(node -v) |"
             echo "| Official Execution Unit Tests | $OFFICIAL_EXECUTION_OUTCOME |"
+            echo "| Publication Policy Unit Tests | $PUBLICATION_POLICY_TEST_OUTCOME |"
             echo ""
+            echo "### Reporting Publication Policy"
+            echo ""
+            echo "| Policy Information | Value |"
+            echo "|---|---|"
+            echo "| Execution Type | ${EXECUTION_TYPE:-UNKNOWN} |"
+            echo "| Official Eligible | ${OFFICIAL_REPORTING_ELIGIBLE:-false} |"
+            echo "| Publication Eligible | ${PUBLICATION_ELIGIBLE:-false} |"
+            echo "| Historical Retention Eligible | ${HISTORICAL_RETENTION_ELIGIBLE:-false} |"
+            echo "| Policy Status | ${PUBLICATION_POLICY_STATUS:-UNAVAILABLE} |"
+            echo "| Reason Code | ${PUBLICATION_REASON_CODE:-Unavailable} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
       # ---------- Playwright Configuration ----------
@@ -603,7 +630,13 @@ jobs:
         run: node .github/scripts/analytics/generate-breakdown.js
 
       - name: 💾 Save Historical Test Data
-        if: always() && github.ref == 'refs/heads/main' && env.TOTAL_TESTS != '0'
+        if: >-
+          ${{
+            !cancelled() &&
+            steps.reporting_publication_policy.outputs.historical_retention_eligible == 'true' &&
+            env.TOTAL_TESTS != '' &&
+            env.TOTAL_TESTS != '0'
+          }}
         uses: actions/cache/save@v4
         with:
           path: history/previous-summary.json
@@ -1165,7 +1198,7 @@ jobs:
           }}
         run: npm run validate:frontend-contract
 
-      - name: 🌐 Upload QA Dashboard Data
+      - name: 🌐 Upload QA Dashboard Validation Data
         id: upload_dashboard_data
         if: >-
           ${{
@@ -1175,7 +1208,7 @@ jobs:
           }}
         uses: actions/upload-artifact@v4
         with:
-          name: qa-dashboard-data
+          name: qa-dashboard-validation-data
           path: site/data/dashboard.json
           if-no-files-found: error
           retention-days: 7
