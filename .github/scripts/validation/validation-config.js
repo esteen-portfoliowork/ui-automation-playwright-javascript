@@ -72,7 +72,7 @@ const REQUIRED_JSON_FILES = [
     'package-lock.json',
     '.github/config/quality-gates.json',
     '.github/config/release-governance.json',
-    '.github/config/official-reporting.json'
+    '.github/config/official-reporting.json',
     'site/assets/js/package.json'
 ];
 
