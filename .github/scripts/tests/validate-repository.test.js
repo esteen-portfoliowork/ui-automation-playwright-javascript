@@ -678,6 +678,15 @@ test('VAL-024: CLI returns non-zero for invalid repository', t => {
 
     createFile(
         workspace,
+        'site/assets/js/package.json',
+        JSON.stringify({
+            private: true,
+            type: 'module'
+        })
+    );
+
+    createFile(
+        workspace,
         'package-lock.json',
         '{}'
     );
