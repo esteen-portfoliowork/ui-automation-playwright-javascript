@@ -834,3 +834,41 @@ test('CLN-022: preserves linked report directories', t => {
         true
     );
 });
+
+// ---------- Local Validation Results removal ----------
+
+test('CLN-023: removes local validation result artifacts', t => {
+
+    const workspace = createWorkspace(t);
+
+    createFile(
+        workspace,
+        'local-validation-results/unit-test-results.json',
+        '{"status":"PASSED"}'
+    );
+
+    const report = executeCleanup(
+        workspace
+    );
+
+    assert.equal(
+        report.success,
+        true
+    );
+
+    assert.equal(
+        exists(
+            workspace,
+            'local-validation-results'
+        ),
+        false
+    );
+
+    assert.equal(
+        getArtifactResult(
+            report,
+            'local-validation-results'
+        ).status,
+        'DELETED'
+    );
+});
