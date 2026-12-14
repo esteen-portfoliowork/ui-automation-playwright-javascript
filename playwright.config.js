@@ -9,6 +9,10 @@ import { defineConfig, devices } from '@playwright/test';
 // import path from 'path';
 // dotenv.config({ path: path.resolve(__dirname, '.env') });
 
+// Report Output Configuration
+const testOutputDir =
+  process.env.QA_TEST_OUTPUT_DIR || 'test-results';
+
 /**
  * @see https://playwright.dev/docs/test-configuration
  */
@@ -24,10 +28,10 @@ export default defineConfig({
   workers: process.env.CI ? 4 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: [
-    ['html', { outputFile: 'playwright-report', open: 'never' }],
+    ['html', { outputFolder: process.env.QA_HTML_REPORT_DIR || 'playwright-report', open: 'never' }],
     ['list'],
-    ['json', { outputFile: 'playwright-report/results.json' }],
-    ['allure-playwright', { resultsDir: 'allure-results' }]
+    ['json', { outputFile: process.env.QA_JSON_REPORT_FILE || 'playwright-report/results.json' }],
+    ['allure-playwright', { resultsDir: process.env.QA_ALLURE_RESULTS_DIR || 'allure-results' }]
   ],
   testIgnore: [
     '**/reporting-portal/**',
@@ -50,7 +54,7 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      outputDir: 'test-results/chromium',
+      outputDir: `${testOutputDir}/chromium`,
     },
 
     {
@@ -61,7 +65,7 @@ export default defineConfig({
         actionTimeout: 15000,
         navigationTimeout: 45000,
       },
-      outputDir: 'test-results/firefox',
+      outputDir: `${testOutputDir}/firefox`,
     },
 
     {
@@ -72,7 +76,7 @@ export default defineConfig({
         actionTimeout: 15000,
         navigationTimeout: 45000,
       },
-      outputDir: 'test-results/webkit',
+      outputDir: `${testOutputDir}/webkit`,
     },
 
     /* Test against mobile viewports. */
