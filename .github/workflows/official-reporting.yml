@@ -55,6 +55,24 @@ jobs:
       official_eligible:
         ${{ steps.execution_context.outputs.official_eligible }}
 
+      publication_eligible:
+        ${{ steps.execution_context.outputs.publication_eligible }}
+
+      historical_retention_eligible:
+        ${{ steps.execution_context.outputs.historical_retention_eligible }}
+
+      publication_policy_status:
+        ${{ steps.execution_context.outputs.publication_policy_status }}
+
+      publication_policy_version:
+        ${{ steps.execution_context.outputs.publication_policy_version }}
+
+      publication_reason_code:
+        ${{ steps.execution_context.outputs.publication_reason_code }}
+
+      publication_reason:
+        ${{ steps.execution_context.outputs.publication_reason }}
+
       release_tag:
         ${{ steps.execution_context.outputs.release_tag }}
 
@@ -124,7 +142,9 @@ jobs:
       - name: 📦 Upload Official Execution Context
         if: >-
           ${{
-            steps.execution_context.outputs.official_eligible == 'true'
+            steps.execution_context.outputs.official_eligible == 'true' &&
+            steps.execution_context.outputs.publication_eligible == 'true' &&
+            steps.execution_context.outputs.historical_retention_eligible == 'true'
           }}
         uses: actions/upload-artifact@v4
         with:
@@ -132,26 +152,43 @@ jobs:
           path: official-reporting-results/execution-context.json
           if-no-files-found: error
           retention-days: 14
+          overwrite: true
 
+      
       - name: 📝 Generate Execution Eligibility Summary
         if: ${{ !cancelled() }}
         shell: bash
         env:
           EXECUTION_TYPE: ${{ steps.execution_context.outputs.execution_type }}
           OFFICIAL_ELIGIBLE: ${{ steps.execution_context.outputs.official_eligible }}
+          PUBLICATION_ELIGIBLE: ${{ steps.execution_context.outputs.publication_eligible }}
+          HISTORY_ELIGIBLE: ${{ steps.execution_context.outputs.historical_retention_eligible }}
+          POLICY_STATUS: ${{ steps.execution_context.outputs.publication_policy_status }}
+          POLICY_VERSION: ${{ steps.execution_context.outputs.publication_policy_version }}
+          REASON_CODE: ${{ steps.execution_context.outputs.publication_reason_code }}
+          POLICY_REASON: ${{ steps.execution_context.outputs.publication_reason }}
           RELEASE_TAG: ${{ steps.execution_context.outputs.release_tag }}
           SOURCE_SHA: ${{ steps.execution_context.outputs.commit_sha }}
         run: |
           {
-            echo "## 🛡️ Official Execution Eligibility"
+            echo "## 🛡️ Reporting Publication Eligibility"
             echo ""
-            echo "| Information | Value |"
+            echo "| Policy Information | Value |"
             echo "|---|---|"
             echo "| Workflow Run | $GITHUB_RUN_NUMBER |"
             echo "| Execution Type | ${EXECUTION_TYPE:-UNKNOWN} |"
             echo "| Official Eligible | ${OFFICIAL_ELIGIBLE:-false} |"
+            echo "| Publication Eligible | ${PUBLICATION_ELIGIBLE:-false} |"
+            echo "| Historical Retention Eligible | ${HISTORY_ELIGIBLE:-false} |"
+            echo "| Policy Status | ${POLICY_STATUS:-UNAVAILABLE} |"
+            echo "| Policy Version | ${POLICY_VERSION:-Unavailable} |"
+            echo "| Reason Code | ${REASON_CODE:-Unavailable} |"
             echo "| Release Tag | ${RELEASE_TAG:-N/A} |"
             echo "| Source Revision | ${SOURCE_SHA:-Unavailable} |"
+            echo ""
+            echo "### Eligibility Decision"
+            echo ""
+            echo "${POLICY_REASON:-Publication policy decision unavailable.}"
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -169,7 +206,9 @@ jobs:
     if: >-
       ${{
         needs.validate-execution.result == 'success' &&
-        needs.validate-execution.outputs.official_eligible == 'true'
+        needs.validate-execution.outputs.official_eligible == 'true' &&
+        needs.validate-execution.outputs.publication_eligible == 'true' &&
+        needs.validate-execution.outputs.historical_retention_eligible == 'true'
       }}
 
     runs-on: ubuntu-latest
@@ -183,6 +222,24 @@ jobs:
 
       OFFICIAL_REPORTING_ELIGIBLE:
         ${{ needs.validate-execution.outputs.official_eligible }}
+
+      PUBLICATION_ELIGIBLE:
+        ${{ needs.validate-execution.outputs.publication_eligible }}
+
+      HISTORICAL_RETENTION_ELIGIBLE:
+        ${{ needs.validate-execution.outputs.historical_retention_eligible }}
+
+      PUBLICATION_POLICY_STATUS:
+        ${{ needs.validate-execution.outputs.publication_policy_status }}
+
+      PUBLICATION_POLICY_VERSION:
+        ${{ needs.validate-execution.outputs.publication_policy_version }}
+
+      PUBLICATION_REASON_CODE:
+        ${{ needs.validate-execution.outputs.publication_reason_code }}
+
+      PUBLICATION_REASON:
+        ${{ needs.validate-execution.outputs.publication_reason }}
 
       RELEASE_TAG:
         ${{ needs.validate-execution.outputs.release_tag }}
@@ -408,7 +465,9 @@ jobs:
         if: >-
           ${{
             !cancelled() &&
-            steps.result_validation.outcome == 'success'
+            steps.result_validation.outcome == 'success' &&
+            needs.validate-execution.outputs.publication_eligible == 'true' &&
+            needs.validate-execution.outputs.historical_retention_eligible == 'true'
           }}
         uses: actions/upload-artifact@v4
         with:
@@ -418,6 +477,7 @@ jobs:
             playwright-report/results.json
           if-no-files-found: error
           retention-days: 14
+          overwrite: true
 
       - name: 🎭 Upload Official Playwright Report
         if: >-
@@ -480,6 +540,10 @@ jobs:
             echo "|---|---|"
             echo "| Execution Type | $EXECUTION_TYPE |"
             echo "| Official Eligible | $OFFICIAL_REPORTING_ELIGIBLE |"
+            echo "| Publication Eligible | $PUBLICATION_ELIGIBLE |"
+            echo "| Historical Retention Eligible | $HISTORICAL_RETENTION_ELIGIBLE |"
+            echo "| Publication Policy | $PUBLICATION_POLICY_STATUS |"
+            echo "| Publication Reason Code | $PUBLICATION_REASON_CODE |"
             echo "| Workflow Run | $GITHUB_RUN_NUMBER |"
             echo "| Run Attempt | $GITHUB_RUN_ATTEMPT |"
             echo "| Release Tag | ${RELEASE_TAG:-N/A} |"
