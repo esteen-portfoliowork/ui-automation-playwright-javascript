@@ -176,6 +176,114 @@ Syntax validation does not execute source files, launch browsers, generate repor
 
 Syntax validation does not replace automated unit tests, integration tests, frontend contract tests, or end-to-end regression tests.
 
+## 🧪 One-Click Local Unit Test Validation
+
+The framework provides an automated Windows batch script for executing local repository validation and approved unit test suites through a single command.
+
+### Purpose
+
+The one-click validation utility provides a consistent local validation process before committing changes, creating pull requests, or executing CI/CD workflows.
+
+### Execution Stages
+
+| Stage | Description |
+|---|---|
+| Repository Root Resolution | Automatically resolves the repository location |
+| Environment Validation | Verifies Node.js, npm and Git availability |
+| Generated Artifact Cleanup | Safely removes approved local generated artifacts |
+| Syntax and Configuration Validation | Validates CommonJS, ES modules and required JSON configuration |
+| Unit Test Execution | Executes all explicitly approved unit test files |
+| Execution Summary | Displays validation status and exit code |
+
+### Windows Execution
+
+Open the repository in Windows File Explorer and double-click:
+
+`run-local-unit-tests.bat`
+
+Alternatively, execute the script from Command Prompt:
+
+`run-local-unit-tests.bat`
+
+For automated terminal execution without a completion prompt:
+
+`run-local-unit-tests.bat --no-pause`
+
+### Available npm Commands
+
+| Command | Description |
+|---|---|
+| `npm run clean:reports:preview` | Preview local generated artifact cleanup |
+| `npm run clean:reports` | Safely remove generated reporting artifacts |
+| `npm run validate:syntax` | Validate JavaScript and JSON configuration |
+| `npm run test:maintenance` | Execute maintenance regression tests |
+| `npm run test:validation` | Execute repository validation regression tests |
+| `npm run test:unit-runner` | Execute centralized unit test runner regression tests |
+| `npm run test:unit` | Execute all approved unit test files |
+
+### Unit Test Scope
+
+The centralized unit test runner executes explicitly approved framework unit test files defined in:
+
+`.github/scripts/testing/unit-test-config.js`
+
+Approved suites include core framework utilities, analytics, quality intelligence, release governance, Quality Gates, reporting, maintenance, repository validation, and unit test runner validation.
+
+### Excluded Test Categories
+
+The unit-only command excludes:
+
+- Reporting pipeline integration tests.
+- Dashboard browser regression tests.
+- Playwright end-to-end tests.
+- Browser-dependent validation.
+- Report publishing operations.
+- Official historical reporting operations.
+
+### Execution Behavior
+
+Unit test files are executed sequentially. A failed unit test file does not prevent the remaining approved unit test files from executing.
+
+However, environment validation, generated artifact cleanup, or syntax validation failures prevent subsequent batch stages from executing.
+
+Missing approved unit test files, duplicate registrations, integration test paths, and unsupported test filenames cause unit test configuration validation to fail.
+
+### Adding New Unit Tests
+
+New unit test files must be reviewed for independent execution before being added to the centralized unit test allowlist.
+
+Unit tests should use isolated fixtures or temporary workspaces and should not depend on previously generated Playwright reports or modify persistent historical records.
+
+### Execution Results
+
+Individual test results are displayed using the Node.js test reporter.
+
+The centralized execution summary includes:
+
+- Total approved test files executed.
+- Passed test files.
+- Failed test files.
+- File-level pass rate.
+- Execution duration.
+- Failed test details.
+- Final execution status.
+
+File-level execution metrics are separate from individual test case metrics.
+
+### Exit Codes
+
+| Exit Code | Description |
+|---|---|
+| 0 | All validation stages completed successfully |
+| 1 | Environment, syntax, configuration or unit test validation failed |
+| 2 | Cleanup was blocked by protected generated artifacts |
+
+### Historical Reporting Safety
+
+Local unit test validation does not publish GitHub Pages data, send Slack notifications, or update official historical records.
+
+Official scheduled-run and release-tag reporting data remains independent of local unit validation.
+
 ## Features
 
 ### 🧪 Automation
