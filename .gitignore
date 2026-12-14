@@ -57,3 +57,6 @@ reporting-integration-report/
 
 # Local Validation Artifacts
 /local-validation-results/
+
+# Official Reporting Execution Artifacts
+/official-reporting-results/
