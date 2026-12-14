@@ -560,6 +560,44 @@ function printUnitTestSummary(report) {
     }
 }
 
+// ---------- Save Local Unit Test Results ----------
+
+function saveUnitTestResults(report) {
+
+    const outputDirectory = path.join(
+        report.repositoryRoot,
+        'local-validation-results'
+    );
+
+    fs.mkdirSync(
+        outputDirectory,
+        {
+            recursive: true
+        }
+    );
+
+    const outputFile = path.join(
+        outputDirectory,
+        'unit-test-results.json'
+    );
+
+    fs.writeFileSync(
+        outputFile,
+        JSON.stringify(
+            report,
+            null,
+            2
+        ) + '\n',
+        'utf8'
+    );
+
+    console.log(
+        `\nUnit test results saved: ${outputFile}`
+    );
+
+    return outputFile;
+}
+
 // ---------- CLI Execution ----------
 
 if (require.main === module) {
@@ -569,6 +607,8 @@ if (require.main === module) {
         const report = runUnitTests();
 
         printUnitTestSummary(report);
+
+        saveUnitTestResults(report);
 
         process.exitCode =
             report.success ? 0 : 1;
