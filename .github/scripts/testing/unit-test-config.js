@@ -82,6 +82,16 @@ const UNIT_TEST_SUITES = [
         ]
     },
 
+    // ---------- Reporting Publication Governance ----------
+
+    {
+        name: 'Reporting Publication Governance',
+
+        files: [
+            '.github/scripts/tests/reporting-publication-policy.test.js'
+        ]
+    },
+
     // ---------- Maintenance ----------
 
     {
