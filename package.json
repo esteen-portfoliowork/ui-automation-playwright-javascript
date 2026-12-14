@@ -18,6 +18,7 @@
     "test:frontend-contract": "node --test .github/scripts/tests/validate-frontend-contract.test.mjs",
     "test:maintenance": "node --test .github/scripts/tests/cleanup-generated-reports.test.js",
     "test:official-execution": "node --test .github/scripts/tests/execution-context.test.js .github/scripts/tests/generate-official-execution.test.js",
+    "test:publication-policy": "node --test .github/scripts/tests/reporting-publication-policy.test.js",
     "test:reporting-integration": "node --test --test-concurrency=2 tests/reporting-integration/*.test.js",
     "test:reporting-integration:serial": "node --test --test-concurrency=1 tests/reporting-integration/*.test.js",
     "test:reporting-integration:metrics": "node --test tests/reporting-integration/metrics-consistency.test.js",
