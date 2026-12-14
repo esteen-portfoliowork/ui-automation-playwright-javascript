@@ -1,4 +1,4 @@
-name: Reusable Official QA Suite
+name: 🧪 Reusable Official QA Suite
 
 on:
 
@@ -63,12 +63,14 @@ jobs:
           ACTUAL_COMMIT=$(git rev-parse HEAD)
 
           echo "Expected commit: $EXPECTED_COMMIT"
-          echo "Actual commit: $ACTUAL_COMMIT"
+          echo "Actual commit:   $ACTUAL_COMMIT"
 
           if [[ "$EXPECTED_COMMIT" != "$ACTUAL_COMMIT" ]]; then
             echo "::error::Official suite source revision mismatch."
             exit 1
           fi
+
+          echo "Official source revision verified."
 
       - name: ⚙️ Setup Node.js
         uses: actions/setup-node@v4
@@ -79,12 +81,12 @@ jobs:
       - name: 📦 Install Dependencies
         run: npm ci
 
-      # ---------- Shared Official Context ----------
+      # ---------- Shared Official Execution Context ----------
 
       - name: 📥 Download Official Execution Context
         uses: actions/download-artifact@v4
         with:
-          name: official-execution-context
+          name: official-execution-context-attempt-${{ github.run_attempt }}
           path: official-reporting-results
 
       # ---------- Browser Preparation ----------
@@ -95,12 +97,12 @@ jobs:
         run: |
           npx playwright install --with-deps "$BROWSER"
 
-      - name: 🌍 Install Portal Browser
+      - name: 🌍 Install Reporting Portal Browser
         if: ${{ inputs.suite-id == 'reporting-portal' }}
         run: |
           npx playwright install --with-deps chromium
 
-      # ---------- Suite Execution ----------
+      # ---------- Official Suite Execution ----------
 
       - name: ▶️ Execute Official QA Suite
         id: suite_execution
@@ -113,7 +115,7 @@ jobs:
             .github/scripts/testing/run-official-suite.js \
             "$SUITE_ID"
 
-      # ---------- Suite Reporting Artifacts ----------
+      # ---------- Official Suite Artifacts ----------
 
       - name: 📦 Upload Official Suite Results
         id: upload_suite_results
@@ -132,9 +134,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # ---------- Suite Execution Summary ----------
+      # ---------- Official Suite Summary ----------
 
-      - name: 📝 Generate Suite Summary
+      - name: 📝 Generate Suite Execution Summary
         if: ${{ !cancelled() }}
         shell: bash
         env:
@@ -142,12 +144,13 @@ jobs:
           UPLOAD_OUTCOME: ${{ steps.upload_suite_results.outcome }}
         run: |
           {
-            echo "## 🧪 Official Suite Execution"
+            echo "## 🧪 Official QA Suite Execution"
             echo ""
-            echo "| Information | Value |"
+            echo "| Execution Information | Value |"
             echo "|---|---|"
             echo "| Suite | $SUITE_ID |"
-            echo "| Workflow Run | $GITHUB_RUN_ID |"
+            echo "| Workflow Run | $GITHUB_RUN_NUMBER |"
+            echo "| Workflow Run ID | $GITHUB_RUN_ID |"
             echo "| Run Attempt | $GITHUB_RUN_ATTEMPT |"
             echo "| Source Revision | $SOURCE_SHA |"
             echo "| Execution Result | ${TEST_OUTCOME:-skipped} |"
@@ -155,23 +158,23 @@ jobs:
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # ---------- Enforce Suite Status ----------
+      # ---------- Enforce Suite Execution Status ----------
 
-      - name: 🔒 Enforce Suite Execution Status
+      - name: 🔒 Enforce Official Suite Status
         if: ${{ !cancelled() }}
         shell: bash
         env:
           TEST_OUTCOME: ${{ steps.suite_execution.outcome }}
           UPLOAD_OUTCOME: ${{ steps.upload_suite_results.outcome }}
         run: |
-          if [[ "$TEST_OUTCOME" != "success" ]]; then
-            echo "::error::Official suite did not pass."
-            exit 1
-          fi
-
           if [[ "$UPLOAD_OUTCOME" != "success" ]]; then
-            echo "::error::Official suite artifact is unavailable."
+            echo "::error::Official suite artifacts are unavailable."
             exit 1
           fi
 
-          echo "Official suite execution passed."
+          if [[ "$TEST_OUTCOME" != "success" ]]; then
+            echo "::error::Official suite execution did not pass."
+            exit 1
+          fi
+
+          echo "Official suite execution completed successfully."
