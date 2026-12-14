@@ -225,6 +225,10 @@ jobs:
         id: unit_test_runner_validation
         run: npm run test:unit-runner
 
+      - name: 🧪 Validate Frontend Dashboard Contract Utility
+        id: frontend_contract_unit_tests
+        run: npm run test:frontend-contract
+
       # ---------- Repository Validation Summary ----------
 
       - name: 📝 Generate Repository Validation Summary
@@ -234,6 +238,8 @@ jobs:
           SYNTAX_OUTCOME: ${{ steps.repository_syntax_validation.outcome }}
           VALIDATION_OUTCOME: ${{ steps.validation_unit_tests.outcome }}
           MAINTENANCE_OUTCOME: ${{ steps.maintenance_unit_tests.outcome }}
+          RUNNER_OUTCOME: ${{ steps.unit_test_runner_validation.outcome }}
+          CONTRACT_OUTCOME: ${{ steps.frontend_contract_unit_tests.outcome }}
         run: |
           {
             echo "## 🛡️ Repository Validation"
@@ -243,6 +249,8 @@ jobs:
             echo "| JavaScript and JSON Configuration | $SYNTAX_OUTCOME |"
             echo "| Validation Utility Unit Tests | $VALIDATION_OUTCOME |"
             echo "| Maintenance Unit Tests | $MAINTENANCE_OUTCOME |"
+            echo "| Unit Test Runner Validation | $RUNNER_OUTCOME |"
+            echo "| Frontend Contract Unit Tests | $CONTRACT_OUTCOME |"
             echo "| Runner OS | $RUNNER_OS |"
             echo "| Node.js Version | $(node -v) |"
             echo ""
