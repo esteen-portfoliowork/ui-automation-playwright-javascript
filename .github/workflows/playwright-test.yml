@@ -203,12 +203,13 @@ jobs:
       - name: 📦 Install Dependencies
         run: npm ci
 
-      - name: 🛡️ Validate Maintenance JavaScript Syntax
-        id: maintenance_syntax_validation
-        run: |
-          node --check .github/scripts/maintenance/cleanup-allowlist.js
-          node --check .github/scripts/maintenance/cleanup-generated-reports.js
-          node --check .github/scripts/tests/cleanup-generated-reports.test.js
+      - name: 🛡️ Validate Repository Syntax and Configuration
+        id: repository_syntax_validation
+        run: npm run validate:syntax
+
+      - name: 🧪 Validate Repository Validation Utility
+        id: validation_unit_tests
+        run: npm run test:validation
 
       - name: 🧪 Validate Generated Report Cleanup
         id: maintenance_unit_tests
