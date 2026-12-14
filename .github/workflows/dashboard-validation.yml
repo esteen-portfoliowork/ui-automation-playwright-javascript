@@ -16,6 +16,9 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/dashboard-validation.yml'
+      - '.github/scripts/validation/**'
+      - '.github/config/**'
+      - 'config/**'
 
   push:
     branches:
@@ -92,20 +95,9 @@ jobs:
       - name: 📦 Install Dependencies
         run: npm ci
 
-      - name: 🛡️ Validate Dashboard JavaScript Syntax
-        shell: bash
-        run: |
-          set -e
-
-          while IFS= read -r -d '' file; do
-            echo "Checking $file"
-            node --input-type=module --check < "$file"
-          done < <(
-            find site/assets/js \
-              -type f \
-              -name '*.js' \
-              -print0
-          )
+      - name: 🛡️ Validate Repository Syntax and Configuration
+        id: repository_syntax_validation
+        run: npm run validate:syntax
 
       - name: 🌍 Install Chromium Browser
         run: npx playwright install --with-deps chromium
