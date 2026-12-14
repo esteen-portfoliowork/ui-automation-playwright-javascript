@@ -547,3 +547,110 @@ test('EXC-026: rejects release execution without tag creation evidence', () => {
         false
     );
 });
+
+
+// ---------- Publication Policy Integration ----------
+
+test('EXC-027: scheduled context includes publication eligibility', () => {
+
+    const context = createContext();
+
+    assert.equal(
+        context.publicationEligible,
+        true
+    );
+
+    assert.equal(
+        context.historicalRetentionEligible,
+        true
+    );
+
+    assert.equal(
+        context.publicationPolicy.status,
+        'ELIGIBLE'
+    );
+
+    assert.equal(
+        context.publicationPolicy.reasonCode,
+        'SCHEDULED_EXECUTION_ALLOWED'
+    );
+});
+
+test('EXC-028: release context includes publication eligibility', () => {
+
+    const context = createReleaseContext();
+
+    assert.equal(
+        context.publicationEligible,
+        true
+    );
+
+    assert.equal(
+        context.historicalRetentionEligible,
+        true
+    );
+
+    assert.equal(
+        context.publicationPolicy.reasonCode,
+        'RELEASE_TAG_EXECUTION_ALLOWED'
+    );
+});
+
+test('EXC-029: regular push context is not eligible for publication', () => {
+
+    const context = createContext({
+
+        eventName: 'push',
+
+        ref: 'refs/heads/main'
+    });
+
+    assert.equal(
+        context.publicationEligible,
+        false
+    );
+
+    assert.equal(
+        context.historicalRetentionEligible,
+        false
+    );
+
+    assert.equal(
+        context.publicationPolicy.status,
+        'INELIGIBLE'
+    );
+});
+
+test('EXC-030: publication policy preserves backward-compatible eligibility', () => {
+
+    const context = createContext();
+
+    assert.equal(
+
+        context.officialReportingEligible,
+
+        context.publicationPolicy
+            .officialReportingEligible
+    );
+
+    assert.equal(
+
+        context.eligibilityReason,
+
+        context.publicationPolicy.reason
+    );
+});
+
+test('EXC-031: execution context preserves release event evidence', () => {
+
+    const context = createReleaseContext();
+
+    assert.deepEqual(
+        context.eventEvidence,
+        {
+            created: true,
+            deleted: false,
+            forced: false
+        }
+    );
+});
