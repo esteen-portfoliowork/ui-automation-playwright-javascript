@@ -94,6 +94,88 @@ npm run test:reporting-integration:serial
 | [Reporting Pipeline Integration](docs/reporting/reporting-pipeline-integration.md) | Integration architecture and execution |
 | [Integration Test Matrix](docs/reporting/reporting-integration-test-matrix.md) | Integration scenarios and coverage |
 
+## 🛡️ Repository Syntax and Configuration Validation
+
+The framework provides a centralized repository validation utility to ensure that JavaScript source files and required JSON configuration files are syntactically valid before local validation and CI/CD execution.
+
+### Purpose
+
+The validation utility provides consistent syntax validation across framework utilities, analytics generators, reporting scripts, notification generators, maintenance utilities, automated test scripts, and frontend dashboard modules.
+
+### Available Commands
+
+| Command | Description |
+|---|---|
+| `npm run validate:syntax` | Validate repository JavaScript and JSON configuration files |
+| `npm run test:validation` | Execute automated repository validation regression tests |
+| `npm run test:maintenance` | Execute automated maintenance regression tests |
+| `npm run clean:reports` | Safely remove generated local reporting artifacts |
+
+### Supported JavaScript Module Types
+
+The utility supports both CommonJS and ECMAScript modules.
+
+Module context is determined using explicit file extensions, configured ES module directories, and package-level module configuration.
+
+This allows frontend JavaScript files containing import and export statements to be validated independently of the CommonJS reporting framework.
+
+### Validation Scope
+
+The validator automatically discovers JavaScript files within configured repository source directories, including:
+
+- Core framework utilities.
+- Analytics and quality intelligence scripts.
+- Reporting generators.
+- Notification generators.
+- Release governance utilities.
+- Maintenance and validation utilities.
+- Automated test scripts.
+- Frontend dashboard modules.
+- Root-level JavaScript configuration files.
+
+### JSON Configuration Validation
+
+Required JSON configuration files must exist, contain valid JSON, and use the expected basic object structure.
+
+Missing or invalid configuration files cause validation to fail.
+
+Detailed business-rule configuration validation remains the responsibility of the corresponding configuration evaluators.
+
+### Excluded Directories
+
+Dependency directories, generated Playwright and Allure reports, test execution artifacts, build output, coverage results, and persistent historical reporting directories are excluded from source discovery.
+
+### Local Execution
+
+Execute repository validation:
+
+`npm run validate:syntax`
+
+Execute validation regression tests:
+
+`npm run test:validation`
+
+### Validation Results
+
+The utility provides individual file validation results, module classifications, error details, execution duration, and a consolidated validation summary.
+
+| Exit Code | Description |
+|---|---|
+| 0 | All discovered source files and required configuration files passed validation |
+| 1 | One or more validation failures or unexpected errors occurred |
+
+### CI/CD Integration
+
+The centralized validator is reused by Playwright Validation, Reporting Pipeline Integration, and QA Dashboard Validation workflows.
+
+Validation failures prevent subsequent steps that require successful validation from executing.
+
+### Validation Safety
+
+Syntax validation does not execute source files, launch browsers, generate reports, delete artifacts, or modify official historical records.
+
+Syntax validation does not replace automated unit tests, integration tests, frontend contract tests, or end-to-end regression tests.
+
 ## Features
 
 ### 🧪 Automation

@@ -9,6 +9,8 @@
   "scripts": {
     "clean:reports:preview": "node .github/scripts/maintenance/cleanup-generated-reports.js --dry-run",
     "clean:reports": "node .github/scripts/maintenance/cleanup-generated-reports.js --execute",
+    "report:dashboard": "playwright show-report dashboard-test-report",
+    "serve:dashboard": "http-server site -a 127.0.0.1 -p 8080 -c-1",
     "test:dashboard": "playwright test --config=playwright.dashboard.config.js",
     "test:dashboard:ui": "playwright test --config=playwright.dashboard.config.js --ui",
     "test:dashboard:headed": "playwright test --config=playwright.dashboard.config.js --headed",
@@ -18,8 +20,8 @@
     "test:reporting-integration:metrics": "node --test tests/reporting-integration/metrics-consistency.test.js",
     "test:reporting-integration:governance": "node --test tests/reporting-integration/governance-integration.test.js",
     "test:reporting-integration:availability": "node --test tests/reporting-integration/availability-integration.test.js",
-    "report:dashboard": "playwright show-report dashboard-test-report",
-    "serve:dashboard": "http-server site -a 127.0.0.1 -p 8080 -c-1"
+    "test:validation": "node --test .github/scripts/tests/validate-repository.test.js",
+    "validate:syntax": "node .github/scripts/validation/validate-repository.js"
   },
   "repository": {
     "type": "git",
