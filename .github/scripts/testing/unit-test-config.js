@@ -1,0 +1,130 @@
+// Defines approved unit test suites
+
+
+// Centralized Unit Test Execution Configuration
+
+// ---------- Approved Unit Test Suites ----------
+
+const UNIT_TEST_SUITES = [
+
+    // ---------- Core Framework ----------
+
+    {
+        name: 'Core Framework',
+        files: [
+            '.github/scripts/core/metrics.test.js',
+            '.github/scripts/core/test-aggregation.test.js',
+            '.github/scripts/core/test-data.test.js'
+        ]
+    },
+
+    // ---------- Quality Intelligence ----------
+
+    {
+        name: 'Quality Intelligence',
+        files: [
+            '.github/scripts/core/module-risk-classification.test.js',
+            '.github/scripts/core/release-quality.test.js',
+            '.github/scripts/core/release-recommendations.test.js'
+        ]
+    },
+
+    // ---------- Quality Gates ----------
+
+    {
+        name: 'Quality Gates',
+        files: [
+            '.github/scripts/core/quality-gates.test.js',
+            '.github/scripts/core/quality-gate-enforcement.test.js'
+        ]
+    },
+
+    // ---------- Release Governance ----------
+
+    {
+        name: 'Release Governance',
+        files: [
+            '.github/scripts/core/release-governance.test.js',
+            '.github/scripts/core/release-governance-enforcement.test.js',
+            '.github/scripts/core/release-exception-file.test.js'
+        ]
+    },
+
+    // ---------- Historical Reporting ----------
+
+    {
+        name: 'Historical Reporting',
+        files: [
+            '.github/scripts/core/historical-data.test.js',
+            '.github/scripts/tests/generate-historical-trend.test.js'
+        ]
+    },
+
+    // ---------- Reporting ----------
+
+    {
+        name: 'Reporting',
+        files: [
+            '.github/scripts/tests/validate-report-completeness.test.js',
+            '.github/scripts/tests/generate-notification-data.test.js',
+            '.github/scripts/reporting/generate-dashboard-data.test.js'
+        ]
+    },
+
+    // ---------- Maintenance ----------
+
+    {
+        name: 'Maintenance',
+        files: [
+            '.github/scripts/tests/cleanup-generated-reports.test.js'
+        ]
+    },
+
+    // ---------- Repository Validation ----------
+
+    {
+        name: 'Repository Validation',
+        files: [
+            '.github/scripts/tests/validate-repository.test.js'
+        ]
+    },
+
+    // ---------- Unit Test Runner ----------
+
+    {
+        name: 'Unit Test Runner',
+        files: [
+            '.github/scripts/tests/run-unit-tests.test.js'
+        ]
+    }
+
+];
+
+// ---------- Excluded Test Directories ----------
+
+const EXCLUDED_TEST_DIRECTORIES = [
+    'tests',
+    'node_modules',
+    'playwright-report',
+    'test-results',
+    'allure-results',
+    'allure-report',
+    'dashboard-test-report',
+    'dashboard-test-results',
+    'reporting-integration-results',
+    'local-validation-results',
+    'history',
+    'site'
+];
+
+// ---------- Unit Test Execution Settings ----------
+
+const UNIT_TEST_TIMEOUT_MS = 120000;
+
+// ---------- Exports ----------
+
+module.exports = {
+    UNIT_TEST_SUITES,
+    EXCLUDED_TEST_DIRECTORIES,
+    UNIT_TEST_TIMEOUT_MS
+};
