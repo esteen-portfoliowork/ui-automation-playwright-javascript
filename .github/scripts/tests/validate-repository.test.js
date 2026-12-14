@@ -697,6 +697,14 @@ test('VAL-024: CLI returns non-zero for invalid repository', t => {
         'const = ;'
     );
 
+    createFile(
+        workspace,
+        '.github/config/official-reporting.json',
+        JSON.stringify({
+            enabled: true
+        })
+    );
+
     const result = spawnSync(
         process.execPath,
         [
