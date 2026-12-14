@@ -1198,7 +1198,7 @@ jobs:
           }}
         run: npm run validate:frontend-contract
 
-      - name: 🌐 Upload QA Dashboard Data
+      - name: 🌐 Upload QA Dashboard Validation Data
         id: upload_dashboard_data
         if: >-
           ${{
@@ -1208,7 +1208,7 @@ jobs:
           }}
         uses: actions/upload-artifact@v4
         with:
-          name: qa-dashboard-data
+          name: qa-dashboard-validation-data
           path: site/data/dashboard.json
           if-no-files-found: error
           retention-days: 7
