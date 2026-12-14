@@ -71,6 +71,17 @@ const UNIT_TEST_SUITES = [
         ]
     },
 
+    // ---------- Official Reporting Execution ----------
+
+    {
+        name: 'Official Reporting Execution',
+
+        files: [
+            '.github/scripts/tests/execution-context.test.js',
+            '.github/scripts/tests/generate-official-execution.test.js'
+        ]
+    },
+
     // ---------- Maintenance ----------
 
     {
