@@ -804,3 +804,143 @@ test('RPP-030: rejects conflicting release tag metadata', () => {
         REASON_CODES.INVALID_RELEASE_TAG
     );
 });
+
+
+// ==========================================
+// ADDITIONAL PUBLICATION SAFETY
+// ==========================================
+
+test('RPP-031: configuration cannot allow manual publication', () => {
+
+    const config = createConfig();
+
+    config.publication.eligibleExecutionTypes.push(
+        'MANUAL'
+    );
+
+    assertIneligible(
+        evaluate({
+            executionType: 'MANUAL'
+        }, config),
+
+        REASON_CODES.INVALID_POLICY_CONFIGURATION
+    );
+});
+
+test('RPP-032: configuration cannot allow regular push publication', () => {
+
+    const config = createConfig();
+
+    config.publication.eligibleExecutionTypes.push(
+        'PUSH'
+    );
+
+    assertIneligible(
+        evaluate({
+            executionType: 'PUSH'
+        }, config),
+
+        REASON_CODES.INVALID_POLICY_CONFIGURATION
+    );
+});
+
+test('RPP-033: empty eligible execution types reject publication', () => {
+
+    const config = createConfig();
+
+    config.publication.eligibleExecutionTypes = [];
+
+    assertIneligible(
+        evaluate(
+            createScheduledContext(),
+            config
+        ),
+
+        REASON_CODES.EXECUTION_TYPE_NOT_ALLOWED
+    );
+});
+
+test('RPP-034: rejects invalid scheduled Git references', () => {
+
+    const result = evaluate(
+        createScheduledContext({
+
+            ref: 'refs/tags/v0.8.0'
+        })
+    );
+
+    assertIneligible(
+        result,
+        REASON_CODES.INVALID_EXECUTION_EVENT
+    );
+});
+
+test('RPP-035: rejects release execution without event payload', () => {
+
+    const result = evaluate(
+        createReleaseContext({
+
+            eventPayload: null
+        })
+    );
+
+    assertIneligible(
+        result,
+        REASON_CODES.INVALID_EXECUTION_CONTEXT
+    );
+});
+
+test('RPP-036: rejects publication policy that permits unstable versions', () => {
+
+    const config = createConfig();
+
+    config.releaseTagExecution.stableVersionsOnly =
+        false;
+
+    assertIneligible(
+        evaluate(
+            createReleaseContext(),
+            config
+        ),
+
+        REASON_CODES.INVALID_POLICY_CONFIGURATION
+    );
+});
+
+test('RPP-037: rejects publication policy that permits existing tag updates', () => {
+
+    const config = createConfig();
+
+    config.releaseTagExecution.requireNewTag =
+        false;
+
+    assertIneligible(
+        evaluate(
+            createReleaseContext(),
+            config
+        ),
+
+        REASON_CODES.INVALID_POLICY_CONFIGURATION
+    );
+});
+
+test('RPP-038: pre-existing eligibility flags cannot override policy', () => {
+
+    const result = evaluate({
+
+        executionType: 'MANUAL',
+
+        eventName: 'workflow_dispatch',
+
+        officialReportingEligible: true,
+
+        publicationEligible: true,
+
+        historicalRetentionEligible: true
+    });
+
+    assertIneligible(
+        result,
+        REASON_CODES.EXECUTION_TYPE_NOT_ALLOWED
+    );
+});
