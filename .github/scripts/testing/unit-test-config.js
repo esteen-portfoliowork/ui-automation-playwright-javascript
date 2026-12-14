@@ -83,9 +83,10 @@ const UNIT_TEST_SUITES = [
     // ---------- Repository Validation ----------
 
     {
-        name: 'Repository Validation',
+    name: 'Repository Validation',
         files: [
-            '.github/scripts/tests/validate-repository.test.js'
+            '.github/scripts/tests/validate-repository.test.js',
+            '.github/scripts/tests/validate-frontend-contract.test.mjs'
         ]
     },
 
