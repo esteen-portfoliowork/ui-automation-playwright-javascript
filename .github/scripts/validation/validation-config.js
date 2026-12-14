@@ -50,6 +50,7 @@ const EXCLUDED_DIRECTORIES = [
     'dashboard-test-report',
     'dashboard-test-results',
     'reporting-integration-results',
+    'local-validation-results',
     'coverage',
     'dist',
     'build',
