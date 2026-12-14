@@ -40,8 +40,6 @@ jobs:
 
     name: 🧪 Maintenance Validation (${{ matrix.os }})
 
-    runs-on: ${{ matrix.os }}
-
     timeout-minutes: 10
 
     strategy:
@@ -52,6 +50,8 @@ jobs:
           - ubuntu-latest
           - windows-latest
           - macos-latest
+
+    runs-on: ${{ matrix.os }}
 
     steps:
 
