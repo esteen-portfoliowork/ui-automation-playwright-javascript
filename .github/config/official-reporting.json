@@ -1,0 +1,29 @@
+{
+    "enabled": true,
+
+    "scheduledExecution": {
+        "enabled": true
+    },
+
+    "releaseTagExecution": {
+        "enabled": true,
+        "stableVersionsOnly": true,
+        "requireNewTag": true
+    },
+
+    "execution": {
+        "browser": "chromium",
+        "environment": "qa",
+        "mode": "headless",
+        "workers": 2,
+        "retries": 1,
+        "excludedTag": "@skip"
+    },
+
+    "publication": {
+        "eligibleExecutionTypes": [
+            "SCHEDULED",
+            "RELEASE_TAG"
+        ]
+    }
+}
