@@ -1,0 +1,35 @@
+{
+    "schemaVersion": "1.0.0",
+
+    "suites": [
+        {
+            "id": "end-to-end",
+            "name": "End-to-End",
+            "runner": "playwright",
+            "configFile": "playwright.config.js",
+            "testDirectory": "tests/sauce-demo",
+            "reportFormat": "playwright-json",
+            "reportFile": "results.json",
+            "timeoutMs": 1800000
+        },
+        {
+            "id": "reporting-integration",
+            "name": "Reporting Integration",
+            "runner": "node",
+            "testDirectory": "tests/reporting-integration",
+            "reportFormat": "tap",
+            "reportFile": "results.tap",
+            "timeoutMs": 1800000
+        },
+        {
+            "id": "reporting-portal",
+            "name": "Reporting Portal",
+            "runner": "playwright",
+            "configFile": "playwright.dashboard.config.js",
+            "testDirectory": "tests/reporting-portal",
+            "reportFormat": "playwright-json",
+            "reportFile": "results.json",
+            "timeoutMs": 1800000
+        }
+    ]
+}

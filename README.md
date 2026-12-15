@@ -424,6 +424,100 @@ Permanent historical retention and GitHub Pages publication require additional d
 
 Eligibility alone does not authorize application deployment.
 
+## 📊 Unified Multi-Suite QA Execution Pipeline
+
+The framework supports coordinated official QA execution across application End-to-End, Reporting Integration, and Reporting Portal test suites.
+
+### Official Execution Triggers
+
+The unified execution pipeline runs during eligible scheduled executions and valid release-tag executions.
+
+Regular pull request, branch push, and manual validation workflows remain independent of official reporting.
+
+### Supported QA Suites
+
+| Suite | Execution Technology | Purpose |
+|---|---|---|
+| End-to-End | Playwright | Application functional validation |
+| Reporting Integration | Node.js Test Runner | Reporting pipeline and data consistency validation |
+| Reporting Portal | Playwright | Dashboard and portal browser validation |
+
+### Execution Architecture
+
+The official reporting workflow validates execution identity and publication eligibility before starting the three independent suite jobs.
+
+Each suite executes in an isolated runner environment against the same source commit.
+
+A final aggregation job combines the suite execution metadata into a unified execution manifest.
+
+### Shared Publication Identity
+
+All suite results retain the same publication ID, repository identity, workflow run ID, run attempt, execution type, source commit SHA, and release tag.
+
+Results from different executions or source revisions cannot be combined.
+
+### Suite Execution Statuses
+
+| Status | Description |
+|---|---|
+| PASSED | Suite completed successfully with valid reporting data |
+| FAILED | Suite completed with unsuccessful tests |
+| ERROR | Execution or reporting data is unavailable or invalid |
+| SKIPPED | Suite did not execute |
+| CANCELLED | Suite execution was cancelled |
+
+### Generated Artifacts
+
+Official suite results are stored under:
+
+`official-reporting-results/suites/`
+
+Each suite has a dedicated output directory containing its reporting data, execution metadata, and available evidence.
+
+The unified execution manifest is generated at:
+
+`official-reporting-results/multi-suite-manifest.json`
+
+### Available Commands
+
+| Command | Purpose |
+|---|---|
+| `npm run test:official:e2e` | Execute official End-to-End tests |
+| `npm run test:official:integration` | Execute official Reporting Integration tests |
+| `npm run test:official:portal` | Execute official Reporting Portal tests |
+| `npm run generate:multi-suite-manifest` | Generate the unified execution manifest |
+| `npm run test:multi-suite` | Execute multi-suite utility regression tests |
+
+Official suite execution commands require a valid official GitHub Actions execution context.
+
+### Failure Handling
+
+Individual suite failures do not prevent the remaining official suites from executing.
+
+Valid failed test results are retained for reporting analysis.
+
+Missing, inconsistent, or incomplete reporting data prevents the execution from being considered ready for further reporting validation.
+
+### Duplicate Execution Prevention
+
+Scheduled and release-tag execution triggers are owned exclusively by the official reporting workflow.
+
+Each official suite is invoked once per workflow attempt.
+
+Duplicate suite configurations and duplicate result registrations are rejected.
+
+### Workflow Reruns
+
+Official workflow artifacts are associated with their workflow run attempt.
+
+Full workflow reruns are required to maintain consistent publication identity across all suites.
+
+### Publication Governance
+
+Official reporting eligibility remains independent of application deployment authorization, Quality Gates, and application test outcomes.
+
+Historical persistence and GitHub Pages publication require additional reporting validation and publication safety checks.
+
 ## Features
 
 ### 🧪 Automation

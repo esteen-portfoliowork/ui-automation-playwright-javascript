@@ -1,0 +1,61 @@
+# Reporting Integration Test Matrix
+
+## 1. Purpose
+
+Define the reporting integration scenarios required to validate reporting accuracy, data consistency, availability, execution traceability and governance integrity.
+
+## 2. Initial Test Inventory
+
+| Test Suite | Test Count |
+|---|---:|
+| Report Generation | 4 |
+| Metrics Consistency | 6 |
+| Quality Intelligence | 5 |
+| Governance Integration | 5 |
+| Execution Context | 4 |
+| Availability Integration | 5 |
+| Dashboard Adapter | 5 |
+| Notification Consistency | 3 |
+| Stale Artifacts | 3 |
+| Total | 40 |
+
+## 3. Execution Scenarios
+
+| Scenario | Passed | Failed | Flaky | Skipped | Total |
+|---|---:|---:|---:|---:|---:|
+| All Passed | 4 | 0 | 0 | 0 | 4 |
+| Failed Tests | 3 | 1 | 0 | 0 | 4 |
+| Flaky Tests | 2 | 0 | 2 | 0 | 4 |
+| Skipped Tests | 3 | 0 | 0 | 1 | 4 |
+| All Skipped | 0 | 0 | 0 | 4 | 4 |
+| Mixed Results | 5 | 2 | 2 | 1 | 10 |
+
+## 4. Validation Requirements
+
+- Required reporting artifacts are generated.
+- Generated JSON files are valid.
+- Execution metrics remain consistent.
+- Available zero values are preserved.
+- Unavailable metrics remain null.
+- Quality scores match authoritative reporting sources.
+- Release governance restrictions remain enforced.
+- Execution identity and timestamps remain traceable.
+- Invalid reporting sources are rejected or isolated.
+- Generated dashboard data satisfies the frontend contract.
+- Independent executions remain isolated.
+
+## 5. Additional Coverage Requirements
+
+- Historical baseline and Test Stability Index integration.
+- Explicit Quality Gate decision consistency.
+- Release recommendation and governance decision consistency.
+- Missing and malformed required input handling.
+- Mixed-execution source rejection.
+- Actual Slack, PR Comment and Workflow Summary payload consistency.
+- Live GitHub Pages publication verification.
+
+## 6. Execution Evidence
+
+Integration execution evidence should record the workflow run, commit SHA, test results, identified failures and outstanding corrective actions.
+
+The initial test inventory represents planned implementation and must not be treated as a confirmed passing result until the tests have been executed.
