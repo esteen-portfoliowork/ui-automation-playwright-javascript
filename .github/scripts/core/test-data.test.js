@@ -1,8 +1,17 @@
-
+// Import Node.js testing utilities
+const test = require('node:test');
 const assert = require('node:assert/strict');
 
+// Import file system utilities
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+// Import functions from test-data.js
 const {
-    normalizePlaywrightResults
+    normalizePlaywrightResults,
+    resolvePlaywrightResultsPath,
+    readPlaywrightResults
 } = require('./test-data');
 
 const mockReport = {
