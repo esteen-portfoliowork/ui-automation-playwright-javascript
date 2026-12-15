@@ -1,3 +1,4 @@
+// Using .cjs explicitly identifies this reporter as CommonJS, regardless of the nearest package.json module configuration.
 // Custom Structured Node.js Test Reporter
 
 const {
