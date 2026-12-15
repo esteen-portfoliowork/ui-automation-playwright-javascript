@@ -148,70 +148,6 @@ jobs:
 
                 node .github/scripts/analytics/generate-analytics.js
 
-            # ---------- Official Suite Artifacts ----------
-
-            - name: 📦 Upload Official Suite Results
-              id: upload_suite_results
-              if: >-
-                ${{
-                    !cancelled() &&
-                    (
-                        steps.suite_execution.outcome == 'success' ||
-                        steps.suite_execution.outcome == 'failure'
-                    )
-                }}
-              uses: actions/upload-artifact@v4
-              with:
-                name: official-suite-${{ inputs.suite-id }}-attempt-${{ github.run_attempt }}
-                path: official-reporting-results/suites/${{ inputs.suite-id }}/
-                if-no-files-found: error
-                retention-days: 14
-
-            # ---------- Official Suite Summary ----------
-
-            - name: 📝 Generate Suite Execution Summary
-              if: ${{ !cancelled() }}
-              shell: bash
-              env:
-                TEST_OUTCOME: ${{ steps.suite_execution.outcome }}
-                UPLOAD_OUTCOME: ${{ steps.upload_suite_results.outcome }}
-              run: |
-                {
-                    echo "## 🧪 Official QA Suite Execution"
-                    echo ""
-                    echo "| Execution Information | Value |"
-                    echo "|---|---|"
-                    echo "| Suite | $SUITE_ID |"
-                    echo "| Workflow Run | $GITHUB_RUN_NUMBER |"
-                    echo "| Workflow Run ID | $GITHUB_RUN_ID |"
-                    echo "| Run Attempt | $GITHUB_RUN_ATTEMPT |"
-                    echo "| Source Revision | $SOURCE_SHA |"
-                    echo "| Execution Result | ${TEST_OUTCOME:-skipped} |"
-                    echo "| Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
-                    echo ""
-                } >> "$GITHUB_STEP_SUMMARY"
-
-            # ---------- Final Status Enforcement ----------
-
-            - name: 🔒 Enforce Official Suite Status
-              if: ${{ !cancelled() }}
-              shell: bash
-              env:
-                TEST_OUTCOME: ${{ steps.suite_execution.outcome }}
-                UPLOAD_OUTCOME: ${{ steps.upload_suite_results.outcome }}
-              run: |
-                if [[ "$UPLOAD_OUTCOME" != "success" ]]; then
-                    echo "::error::Official suite artifacts are unavailable."
-                    exit 1
-                fi
-
-                if [[ "$TEST_OUTCOME" != "success" ]]; then
-                    echo "::error::Official suite execution did not pass."
-                    exit 1
-                fi
-
-                echo "Official suite execution completed successfully."
-
             # ---------- End-to-End Allure Report ----------
 
             - name: 📑 Generate Official End-to-End Allure Report
@@ -275,3 +211,168 @@ jobs:
                 }}
               continue-on-error: true
               run: npm run generate:e2e-report
+
+            # ---------- Official Suite Artifacts ----------
+
+            - name: 📦 Upload Official Suite Results
+              id: upload_suite_results
+              if: >-
+                ${{
+                    !cancelled() &&
+                    (
+                        steps.suite_execution.outcome == 'success' ||
+                        steps.suite_execution.outcome == 'failure'
+                    )
+                }}
+              uses: actions/upload-artifact@v4
+              with:
+                name: official-suite-${{ inputs.suite-id }}-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/suites/${{ inputs.suite-id }}/
+                if-no-files-found: error
+                retention-days: 14
+
+            
+            # ---------- Official Suite Summary ----------
+
+            - name: 📝 Generate Suite Execution Summary
+              if: ${{ !cancelled() }}
+              shell: bash
+              env:
+                TEST_OUTCOME: ${{ steps.suite_execution.outcome }}
+                UPLOAD_OUTCOME: ${{ steps.upload_suite_results.outcome }}
+                ANALYTICS_OUTCOME: ${{ steps.e2e_analytics.outcome }}
+                ALLURE_OUTCOME: ${{ steps.e2e_allure_report.outcome }}
+                E2E_REPORT_OUTCOME: ${{ steps.standardized_e2e_report.outcome }}
+                SUITE_ARTIFACT_URL: ${{ steps.upload_suite_results.outputs.artifact-url }}
+              run: |
+                {
+                    echo "## 🧪 Official QA Suite Execution"
+                    echo ""
+                    echo "| Execution Information | Value |"
+                    echo "|---|---|"
+                    echo "| Suite | $SUITE_ID |"
+                    echo "| Workflow Run | $GITHUB_RUN_NUMBER |"
+                    echo "| Workflow Run ID | $GITHUB_RUN_ID |"
+                    echo "| Run Attempt | $GITHUB_RUN_ATTEMPT |"
+                    echo "| Source Revision | $SOURCE_SHA |"
+                    echo "| Execution Result | ${TEST_OUTCOME:-skipped} |"
+                    echo "| Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
+                    echo ""
+
+                    if [[ "$SUITE_ID" == "end-to-end" ]]; then
+
+                        echo "### 📊 Standardized End-to-End Reporting"
+                        echo ""
+                        echo "| Reporting Component | Result |"
+                        echo "|---|---|"
+                        echo "| Application, Module and Tag Analytics | ${ANALYTICS_OUTCOME:-skipped} |"
+                        echo "| Allure HTML Report | ${ALLURE_OUTCOME:-skipped} |"
+                        echo "| Standardized End-to-End Dataset | ${E2E_REPORT_OUTCOME:-skipped} |"
+                        echo ""
+
+                        echo "### 🔗 End-to-End Reports"
+                        echo ""
+
+                        if [[ -n "$SUITE_ARTIFACT_URL" ]]; then
+
+                            echo "- [Download End-to-End Suite Artifacts]($SUITE_ARTIFACT_URL)"
+
+                            if [[ -s "official-reporting-results/suites/end-to-end/playwright-report/index.html" ]]; then
+                                echo "  - Playwright HTML: \`playwright-report/index.html\`"
+                            else
+                                echo "  - Playwright HTML: Unavailable"
+                            fi
+
+                            if [[ -s "official-reporting-results/suites/end-to-end/allure-report/index.html" ]]; then
+                                echo "  - Allure HTML: \`allure-report/index.html\`"
+                            else
+                                echo "  - Allure HTML: Unavailable"
+                            fi
+
+                            if [[ -s "official-reporting-results/suites/end-to-end/analytics.json" ]]; then
+                                echo "  - Analytics Dataset: \`analytics.json\`"
+                            else
+                                echo "  - Analytics Dataset: Unavailable"
+                            fi
+
+                            if [[ -s "official-reporting-results/suites/end-to-end/end-to-end-report.json" ]]; then
+                                echo "  - Standardized Dataset: \`end-to-end-report.json\`"
+                            else
+                                echo "  - Standardized Dataset: Unavailable"
+                            fi
+
+                        else
+
+                            echo "End-to-End report artifact is unavailable."
+
+                        fi
+
+                        echo ""
+
+                    fi
+
+                } >> "$GITHUB_STEP_SUMMARY"
+
+            # ---------- End-to-End Reporting Enforcement ----------
+
+            - name: 🔒 Enforce End-to-End Reporting Completeness
+              id: e2e_reporting_enforcement
+              if: >-
+                ${{
+                  !cancelled() &&
+                  inputs.suite-id == 'end-to-end'
+                }}
+              shell: bash
+              env:
+                ANALYTICS_OUTCOME: ${{ steps.e2e_analytics.outcome }}
+                ALLURE_OUTCOME: ${{ steps.e2e_allure_report.outcome }}
+                REPORT_OUTCOME: ${{ steps.standardized_e2e_report.outcome }}
+              run: |
+                set -euo pipefail
+
+                REPORTING_FAILED=0
+
+                if [[ "$ANALYTICS_OUTCOME" != "success" ]]; then
+                    echo "::error::Official End-to-End analytics are unavailable."
+                    REPORTING_FAILED=1
+                fi
+
+                if [[ "$ALLURE_OUTCOME" != "success" ]]; then
+                    echo "::error::Official Allure report is unavailable."
+                    REPORTING_FAILED=1
+                fi
+
+                if [[ "$REPORT_OUTCOME" != "success" ]]; then
+                    echo "::error::Standardized End-to-End reporting is incomplete."
+                    REPORTING_FAILED=1
+                fi
+
+                if [[ "$REPORTING_FAILED" -ne 0 ]]; then
+                    echo "::error::End-to-End reporting completeness validation failed."
+                    exit 1
+                fi
+
+                echo "End-to-End reporting completeness validation passed."
+
+            # ---------- Final Status Enforcement ----------
+
+            - name: 🔒 Enforce Official Suite Status
+              if: ${{ !cancelled() }}
+              shell: bash
+              env:
+                TEST_OUTCOME: ${{ steps.suite_execution.outcome }}
+                UPLOAD_OUTCOME: ${{ steps.upload_suite_results.outcome }}
+              run: |
+                if [[ "$UPLOAD_OUTCOME" != "success" ]]; then
+                    echo "::error::Official suite artifacts are unavailable."
+                    exit 1
+                fi
+
+                if [[ "$TEST_OUTCOME" != "success" ]]; then
+                    echo "::error::Official suite execution did not pass."
+                    exit 1
+                fi
+
+                echo "Official suite execution completed successfully."
+
+            
