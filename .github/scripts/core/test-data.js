@@ -18,6 +18,20 @@ const APPLICATIONS = {
     'sauce-demo': 'SauceDemo'
 };
 
+// ---------- Resolve Playwright Results Path ----------
+
+function resolvePlaywrightResultsPath(
+    filePath = process.env.QA_JSON_REPORT_FILE
+) {
+
+    return path.resolve(
+
+        filePath ||
+
+        'playwright-report/results.json'
+    );
+}
+
 // ---------- getTestStatus() ----------
 // getTestStatus: Convert Playwright status into our shared status.
 function getTestStatus(test) {
