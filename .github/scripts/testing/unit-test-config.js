@@ -144,6 +144,21 @@ const UNIT_TEST_SUITES = [
         ]
     },
 
+    // ---------- Structured Reporting Integration ----------
+
+    {
+        name: 'Structured Reporting Integration',
+
+        files: [
+
+            '.github/scripts/tests/reporting-integration-results.test.js',
+
+            '.github/scripts/tests/node-test-json-reporter.test.js',
+
+            '.github/scripts/tests/generate-reporting-integration-report.test.js'
+        ]
+    },
+
 ];
 
 // ---------- Excluded Test Directories ----------
