@@ -542,6 +542,12 @@ jobs:
 
                         `| Reporting Data Available | ${manifest.reportingDataAvailable} |`,
 
+                        `| Standardized E2E Report Available | ${manifest.standardizedReporting?.endToEndAvailable ?? false} |`,
+
+                        `| Standardized E2E Report Ready | ${manifest.standardizedReporting?.endToEndReady ?? false} |`,
+
+                        `| Ready for Reporting Validation | ${manifest.readyForReportingValidation ?? false} |`,
+
                         `| Publication Eligible | ${manifest.publicationEligible} |`,
 
                         `| Historical Retention Eligible | ${manifest.historicalRetentionEligible} |`,
@@ -576,6 +582,41 @@ jobs:
                             `${suite.metrics?.skipped ?? 'N/A'} |`
                         );
                     }
+
+                    // ---------- Standardized Reporting Readiness ----------
+
+                    const endToEndSuite = manifest.suites.find(
+
+                        suite => suite.suiteId === 'end-to-end'
+                    );
+
+                    const standardizedReport =
+                        endToEndSuite?.standardizedReport;
+
+                    lines.push(
+
+                        '',
+
+                        '### 📊 Standardized End-to-End Reporting',
+
+                        '',
+
+                        '| Reporting Information | Value |',
+
+                        '|---|---|',
+
+                        `| Dataset Available | ${standardizedReport?.available ?? false} |`,
+
+                        `| Dataset Ready | ${standardizedReport?.ready ?? false} |`,
+
+                        `| Artifact Name | ${standardizedReport?.artifactName ?? 'N/A'} |`,
+
+                        `| Report Path | ${standardizedReport?.relativePath ?? 'N/A'} |`,
+
+                        `| Reporting Issue | ${standardizedReport?.reason ?? (standardizedReport?.ready === true ? 'None' : 'Unavailable')} |`,
+
+                        ''
+                    );
                 }
 
                 fs.appendFileSync(
@@ -597,6 +638,8 @@ jobs:
                 MANIFEST_OUTCOME: ${{ steps.generate_manifest.outcome }}
                 UPLOAD_OUTCOME: ${{ steps.upload_manifest.outcome }}
               run: |
+                set -euo pipefail
+
                 if [[ "$UPLOAD_OUTCOME" != "success" ]]; then
                     echo "::error::Unified execution manifest is unavailable."
                     exit 1
@@ -608,7 +651,7 @@ jobs:
                 fi
 
                 if [[ "$MANIFEST_OUTCOME" != "success" ]]; then
-                    echo "::error::One or more official QA suites did not pass."
+                    echo "::error::Unified QA execution or reporting readiness validation failed."
                     exit 1
                 fi
 
