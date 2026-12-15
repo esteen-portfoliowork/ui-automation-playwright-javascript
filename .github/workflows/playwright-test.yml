@@ -283,6 +283,10 @@ jobs:
         id: multi_suite_unit_tests
         run: npm run test:multi-suite
 
+      - name: 🧪 Validate Standardized End-to-End Reporting
+        id: e2e_reporting_unit_tests
+        run: npm run test:e2e-reporting
+
       # ---------- Repository Validation Summary ----------
 
       - name: 📝 Generate Repository Validation Summary
@@ -297,6 +301,7 @@ jobs:
           OFFICIAL_EXECUTION_OUTCOME: ${{ steps.official_execution_unit_tests.outcome }}
           PUBLICATION_POLICY_TEST_OUTCOME: ${{ steps.publication_policy_unit_tests.outcome }}
           MULTI_SUITE_TEST_OUTCOME: ${{ steps.multi_suite_unit_tests.outcome }}
+          E2E_REPORTING_TEST_OUTCOME: ${{ steps.e2e_reporting_unit_tests.outcome }}
         run: |
           {
             echo "## 🛡️ Repository Validation"
@@ -313,6 +318,7 @@ jobs:
             echo "| Official Execution Unit Tests | $OFFICIAL_EXECUTION_OUTCOME |"
             echo "| Publication Policy Unit Tests | $PUBLICATION_POLICY_TEST_OUTCOME |"
             echo "| Multi-Suite Reporting Unit Tests | $MULTI_SUITE_TEST_OUTCOME |"
+            echo "| End-to-End Reporting Unit Tests | $E2E_REPORTING_TEST_OUTCOME |"
             echo ""
             echo "### Reporting Publication Policy"
             echo ""
