@@ -139,6 +139,31 @@ function createResult(
             : {}
         ),
 
+        ...(suiteId === 'reporting-integration'
+
+            ? {
+
+                standardizedReport: {
+
+                    available: true,
+
+                    ready: true,
+
+                    artifactName:
+
+                        'official-suite-reporting-integration-attempt-1',
+
+                    relativePath:
+
+                        'reporting-integration-report.json',
+
+                    reason: null
+                }
+            }
+
+            : {}
+        ),
+
         ...overrides
     };
 }
@@ -621,6 +646,109 @@ test('MSM-019: incomplete standardized report blocks reporting readiness', () =>
     assert.equal(
 
         manifest.standardizedReporting.endToEndReady,
+
+        false
+    );
+
+    assert.equal(
+
+        manifest.readyForReportingValidation,
+
+        false
+    );
+});
+
+test('MSM-020: complete Integration reporting enables readiness', () => {
+
+    const manifest = build(
+
+        createResults()
+    );
+
+    assert.equal(
+
+        manifest.standardizedReporting.integrationAvailable,
+
+        true
+    );
+
+    assert.equal(
+
+        manifest.standardizedReporting.integrationReady,
+
+        true
+    );
+
+    assert.equal(
+
+        manifest.readyForReportingValidation,
+
+        true
+    );
+});
+
+test('MSM-021: missing Integration report blocks readiness', () => {
+
+    const results = createResults();
+
+    const integration = results.find(
+
+        item =>
+
+            item.suiteId === 'reporting-integration'
+    );
+
+    delete integration.standardizedReport;
+
+    const manifest = build(results);
+
+    assert.equal(
+
+        manifest.reportingDataAvailable,
+
+        true
+    );
+
+    assert.equal(
+
+        manifest.standardizedReporting.integrationAvailable,
+
+        false
+    );
+
+    assert.equal(
+
+        manifest.readyForReportingValidation,
+
+        false
+    );
+});
+
+test('MSM-022: incomplete Integration reporting blocks readiness', () => {
+
+    const results = createResults();
+
+    const integration = results.find(
+
+        item =>
+
+            item.suiteId === 'reporting-integration'
+    );
+
+    integration.standardizedReport.ready = false;
+
+    const manifest = build(results);
+
+    assert.equal(
+
+        manifest.standardizedReporting.integrationAvailable,
+
+        true
+    );
+
+    assert.equal(
+
+        manifest.standardizedReporting.integrationReady,
 
         false
     );
