@@ -17,6 +17,11 @@ const {
 
 } = require('../core/suite-execution');
 
+const {
+    validateEndToEndIdentity,
+    validateMetricConsistency
+} = require('../core/end-to-end-reporting');
+
 // ---------- Repository Paths ----------
 
 const ROOT_DIR = path.resolve(
@@ -423,6 +428,22 @@ function buildMultiSuiteManifest({
                 result.report?.available === true
         );
 
+    // ---------- Standardized Reporting Readiness ----------
+
+    const endToEndSuite = results.find(
+
+        result =>
+            result.suiteId === 'end-to-end'
+    );
+
+    const standardizedEndToEndAvailable =
+
+        endToEndSuite?.standardizedReport?.available === true;
+
+    const standardizedEndToEndReady =
+
+        endToEndSuite?.standardizedReport?.ready === true;
+
     return {
 
         schemaVersion: '1.0.0',
@@ -448,13 +469,25 @@ function buildMultiSuiteManifest({
 
         reportingDataAvailable,
 
+        standardizedReporting: {
+
+            endToEndAvailable:
+                standardizedEndToEndAvailable,
+
+            endToEndReady:
+                standardizedEndToEndReady
+        },
+
         // Necessary data readiness flag.
         // This does not authorize actual deployment.
 
         readyForReportingValidation:
+
             context.publicationEligible === true &&
 
-            reportingDataAvailable,
+            reportingDataAvailable &&
+
+            standardizedEndToEndReady,
 
         summary: {
 
@@ -489,6 +522,198 @@ function readJson(file) {
     return JSON.parse(
         fs.readFileSync(file, 'utf8')
     );
+}
+
+// ---------- Validate Standardized End-to-End Report ----------
+
+function readStandardizedEndToEndReport({
+
+    artifactDirectory,
+
+    suiteResult,
+
+    context
+
+}) {
+
+    const reportFile = path.join(
+
+        artifactDirectory,
+
+        'end-to-end-report.json'
+    );
+
+    if (!fs.existsSync(reportFile)) {
+
+        return {
+
+            available: false,
+
+            ready: false,
+
+            report: null,
+
+            reason:
+                'Standardized End-to-End report is unavailable.'
+        };
+    }
+
+    try {
+
+        const report =
+            readJson(reportFile);
+
+        const identity =
+            createPublicationIdentity(context);
+
+        validateEndToEndIdentity({
+
+            ...report.execution,
+
+            publicationId:
+                report.publicationId,
+
+            suiteId:
+                report.suiteId,
+
+            status:
+                report.status
+
+        }, identity);
+
+        if (
+
+            report.schemaVersion !== '1.0.0' ||
+
+            !report.availability ||
+
+            typeof report.readyForReportingValidation !== 'boolean'
+        ) {
+
+            throw new Error(
+                'Invalid standardized End-to-End report structure.'
+            );
+        }
+
+        if (report.availability.metrics === true) {
+
+            validateMetricConsistency(
+
+                report.metrics,
+
+                suiteResult.metrics
+            );
+
+            if (
+
+                report.status !==
+                suiteResult.status
+            ) {
+
+                throw new Error(
+                    'Standardized report status does not match suite status.'
+                );
+            }
+        }
+
+        const requiredAvailability = [
+
+            'results',
+
+            'metrics',
+
+            'executionMetadata',
+
+            'executionTiming',
+
+            'analytics',
+
+            'applications',
+
+            'modules',
+
+            'tags',
+
+            'playwrightHtml',
+
+            'allureHtml'
+        ];
+
+        const ready =
+
+            report.readyForReportingValidation === true &&
+
+            requiredAvailability.every(
+
+                field =>
+                    report.availability[field] === true
+            );
+
+        if (ready) {
+
+            const requiredFiles = [
+
+                'results.json',
+
+                'analytics.json',
+
+                'playwright-report/index.html',
+
+                'allure-report/index.html'
+            ];
+
+            for (const file of requiredFiles) {
+
+                const absolutePath = path.join(
+
+                    artifactDirectory,
+
+                    file
+                );
+
+                if (
+
+                    !fs.existsSync(absolutePath) ||
+
+                    !fs.statSync(absolutePath).isFile() ||
+
+                    fs.statSync(absolutePath).size === 0
+                ) {
+
+                    throw new Error(
+                        `End-to-End artifact is missing: ${file}`
+                    );
+                }
+            }
+        }
+
+        return {
+
+            available: true,
+
+            ready,
+
+            report,
+
+            reason:
+                ready
+                    ? null
+                    : 'Standardized End-to-End reporting is incomplete.'
+        };
+
+    } catch (error) {
+
+        return {
+
+            available: false,
+
+            ready: false,
+
+            report: null,
+
+            reason: error.message
+        };
+    }
 }
 
 // ---------- Generate Manifest ----------
@@ -584,6 +809,44 @@ function generateMultiSuiteManifest({
                     `Suite artifact is missing its primary report: ${suiteId}`
                 );
             }
+        }
+
+        // ---------- Standardized End-to-End Report ----------
+
+        if (suiteId === 'end-to-end') {
+
+            const standardized =
+                readStandardizedEndToEndReport({
+
+                    artifactDirectory,
+
+                    suiteResult: result,
+
+                    context
+                });
+
+            result.standardizedReport = {
+
+                available:
+                    standardized.available,
+
+                ready:
+                    standardized.ready,
+
+                artifactName:
+                    `official-suite-end-to-end-attempt-${context.runAttempt}`,
+
+                relativePath:
+
+                    standardized.available
+
+                        ? 'end-to-end-report.json'
+
+                        : null,
+
+                reason:
+                    standardized.reason
+            };
         }
 
         suiteResults.push(result);
@@ -694,7 +957,8 @@ if (require.main === module) {
             });
 
         process.exitCode =
-            manifest.status === SUITE_STATUS.PASSED
+            manifest.status === SUITE_STATUS.PASSED &&
+            manifest.readyForReportingValidation === true
                 ? 0
                 : 1;
 
@@ -724,5 +988,7 @@ module.exports = {
 
     buildMultiSuiteManifest,
 
-    generateMultiSuiteManifest
+    generateMultiSuiteManifest,
+
+    readStandardizedEndToEndReport
 };
