@@ -3,6 +3,7 @@
 
 // Import fs
 const fs = require('fs');
+const path = require('node:path');
 
 // Import functions from test-data.js
 const {
@@ -48,6 +49,72 @@ const EXCLUDED_APPLICATIONS = [
     'sauce-demo',
     'orange-hrm'
 ];
+
+// ---------- Official Execution Identity ----------
+
+const executionContextPath =
+    process.env.QA_EXECUTION_CONTEXT_FILE;
+
+if (executionContextPath) {
+
+    const context = JSON.parse(
+
+        fs.readFileSync(
+
+            executionContextPath,
+
+            'utf8'
+        )
+    );
+
+    const {
+        createPublicationIdentity
+    } = require('../core/suite-execution');
+
+    const identity =
+        createPublicationIdentity(context);
+
+    analytics.execution = {
+
+        ...analytics.execution,
+
+        publicationId:
+            identity.publicationId,
+
+        repository:
+            identity.repository,
+
+        runId:
+            identity.runId,
+
+        runAttempt:
+            identity.runAttempt,
+
+        executionType:
+            identity.executionType,
+
+        commitSha:
+            identity.commitSha,
+
+        releaseTag:
+            identity.releaseTag,
+
+        browser:
+            context.executionSettings.browser,
+
+        environment:
+            context.executionSettings.environment
+    };
+}
+
+// ---------- Analytics Output Configuration ----------
+
+const ANALYTICS_OUTPUT_PATH = path.resolve(
+
+    process.env.QA_ANALYTICS_OUTPUT_FILE ||
+
+    'analytics.json'
+);
 // ---------- ----------
 
 // ---------- getOrCreate() ----------
@@ -209,11 +276,32 @@ analytics.execution = {
 };
 // ---------- ----------
 
-// ---------- Writes analytics.json ----------
-fs.writeFileSync(
-    'analytics.json',
-    JSON.stringify(analytics, null, 2)
+// ---------- Generate Analytics Dataset ----------
+
+fs.mkdirSync(
+
+    path.dirname(ANALYTICS_OUTPUT_PATH),
+
+    {
+        recursive: true
+    }
 );
-// ---------- ----------
+
+fs.writeFileSync(
+
+    ANALYTICS_OUTPUT_PATH,
+
+    JSON.stringify(
+        analytics,
+        null,
+        2
+    ) + '\n',
+
+    'utf8'
+);
+
+console.log(
+    `Analytics generated: ${ANALYTICS_OUTPUT_PATH}`
+);
 
 console.log('analytics.json generated');
