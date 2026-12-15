@@ -518,6 +518,98 @@ Official reporting eligibility remains independent of application deployment aut
 
 Historical persistence and GitHub Pages publication require additional reporting validation and publication safety checks.
 
+## 📊 Standardized End-to-End Test Reporting
+
+The framework provides a standardized End-to-End reporting dataset for official scheduled and release-tag executions.
+
+The reporting adapter reuses existing Playwright execution results and application analytics without replacing the established reporting and quality intelligence platform.
+
+### Reporting Data Sources
+
+| Source | Responsibility |
+|---|---|
+| Playwright JSON results | Test execution counts |
+| Official execution context | Shared publication identity and execution settings |
+| Suite result metadata | Execution status, timestamps and duration |
+| Analytics dataset | Application, module and tag analytics |
+| Playwright HTML report | Application test execution evidence |
+| Allure HTML report | Detailed test reporting |
+
+### Standardized Reporting Dataset
+
+The standardized report is generated at:
+
+`official-reporting-results/suites/end-to-end/end-to-end-report.json`
+
+The dataset contains:
+
+- Shared publication identity.
+- Suite execution status.
+- Execution type.
+- Repository and source commit.
+- Browser and test environment.
+- Execution timestamps and duration.
+- Total, passed, failed, flaky and skipped test counts.
+- Test execution rates.
+- Application analytics.
+- Module analytics.
+- Tag analytics.
+- Playwright HTML report references.
+- Allure HTML report references.
+- Source-specific data availability.
+- Reporting validation readiness.
+
+### Metric Definitions
+
+Pass Rate includes both passed and flaky tests.
+
+All test count categories remain distinct.
+
+Unavailable metrics are represented as null rather than zero.
+
+### Reporting Availability
+
+Missing, malformed or inconsistent reporting sources are explicitly identified.
+
+Valid zero values remain available.
+
+Analytics and report references are not treated as valid when their required source data is unavailable.
+
+### Execution Identity
+
+Standardized reporting data must match the official publication identity, repository, workflow run ID, run attempt, execution type, source commit and release tag.
+
+Reporting data from different executions must not be combined.
+
+### Backward Compatibility
+
+Existing analytics, quality scoring, risk analysis, notification and release governance contracts remain available.
+
+The Playwright results reader and analytics output support configurable paths while retaining their existing default locations.
+
+### Report References
+
+Official End-to-End suite artifacts include Playwright HTML and generated Allure HTML reports.
+
+Permanent hosted report URLs are assigned during official portal publication.
+
+### Available Commands
+
+| Command | Description |
+|---|---|
+| `npm run generate:e2e-report` | Generate standardized End-to-End reporting data |
+| `npm run test:e2e-reporting` | Execute End-to-End reporting regression tests |
+| `npm run test:multi-suite` | Validate unified multi-suite aggregation |
+| `npm run test:unit` | Execute approved framework unit tests |
+
+### Reporting and Execution Independence
+
+An application test failure does not automatically invalidate reporting data.
+
+A failed test execution may remain eligible for official reporting when its results, analytics and reporting artifacts are complete and valid.
+
+Official publication remains governed by the centralized reporting publication policy.
+
 ## Features
 
 ### 🧪 Automation
