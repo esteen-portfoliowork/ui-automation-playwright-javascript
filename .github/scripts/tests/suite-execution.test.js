@@ -566,3 +566,55 @@ test('SUE-020: all suites share the same publication identity', () => {
         3
     );
 });
+
+test('SUE-021: Integration suite uses structured JSON as its primary report', () => {
+
+    const suite = resolveSuite(
+
+        CONFIG,
+
+        'reporting-integration'
+    );
+
+    assert.equal(
+
+        suite.reportFormat,
+
+        'node-test-json'
+    );
+
+    assert.equal(
+
+        suite.reportFile,
+
+        'results.json'
+    );
+
+    assert.equal(
+
+        suite.rawReportFile,
+
+        'results.tap'
+    );
+});
+
+test('SUE-022: rejects missing raw Integration evidence configuration', () => {
+
+    const config = structuredClone(CONFIG);
+
+    const suite = config.suites.find(
+
+        item =>
+
+            item.id === 'reporting-integration'
+    );
+
+    delete suite.rawReportFile;
+
+    assert.throws(
+
+        () => validateSuiteConfiguration(config),
+
+        /Invalid raw reporting integration/
+    );
+});
