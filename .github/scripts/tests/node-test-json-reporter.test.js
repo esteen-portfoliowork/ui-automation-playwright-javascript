@@ -459,3 +459,72 @@ test('NJR-009: distinct tests may have the same name', t => {
         result.report.tests[1].id
     );
 });
+
+// ---------- additional execution error regression coverage ----------
+
+test('NJR-010: failed child identifies propagated parent failure', t => {
+
+    const result = executeFixture(t, {
+
+        'nested-failure.test.cjs': `
+
+            const test = require('node:test');
+
+            const assert = require('node:assert/strict');
+
+            test('Parent', async t => {
+
+                await t.test('Child', () => {
+
+                    assert.equal(1, 2);
+                });
+            });
+
+        `
+    });
+
+    assert.equal(result.report.summary.total, 2);
+
+    assert.equal(result.report.summary.failed, 2);
+
+    assert.ok(
+
+        result.report.tests.some(
+
+            item =>
+
+                item.failure?.propagated === true
+        )
+    );
+});
+
+test('NJR-011: malformed test source produces an execution error', t => {
+
+    const result = executeFixture(t, {
+
+        'syntax-error.test.cjs': `
+
+            const = invalid;
+
+        `
+    });
+
+    assert.notEqual(result.execution.status, 0);
+
+    assert.ok(
+
+        result.report.executionErrors.length > 0
+    );
+
+    assert.equal(
+
+        determineIntegrationStatus({
+
+            exitCode: result.execution.status,
+
+            report: result.report
+        }),
+
+        'ERROR'
+    );
+});
