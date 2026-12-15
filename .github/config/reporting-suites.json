@@ -17,8 +17,9 @@
             "name": "Reporting Integration",
             "runner": "node",
             "testDirectory": "tests/reporting-integration",
-            "reportFormat": "tap",
-            "reportFile": "results.tap",
+            "reportFormat": "node-test-json",
+            "reportFile": "results.json",
+            "rawReportFile": "results.tap",
             "timeoutMs": 1800000
         },
         {
