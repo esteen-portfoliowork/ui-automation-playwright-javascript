@@ -18,19 +18,16 @@ const APPLICATIONS = {
     'sauce-demo': 'SauceDemo'
 };
 
-// ---------- Resolve Playwright Results Path ----------
-
-function resolvePlaywrightResultsPath(
-    filePath = process.env.QA_JSON_REPORT_FILE
-) {
-
+// ---------- resolvePlaywrightResultsPath() ----------
+// resolvePlaywrightResultsPath: Resolve the configured Playwright JSON report path.
+function resolvePlaywrightResultsPath(filePath) {
     return path.resolve(
-
         filePath ||
-
+        process.env.QA_JSON_REPORT_FILE ||
         'playwright-report/results.json'
     );
 }
+// ---------- ----------
 
 // ---------- getTestStatus() ----------
 // getTestStatus: Convert Playwright status into our shared status.
@@ -245,11 +242,12 @@ function normalizePlaywrightResults(report) {
 }
 // ---------- ----------
 
+
 // ---------- readPlaywrightResults() ----------
-// readPlaywrightResults: Read and normalize the Playwright JSON report.
-function readPlaywrightResults(
-    reportPath = 'playwright-report/results.json'
-) {
+// readPlaywrightResults: Read and normalize the configured Playwright JSON report.
+function readPlaywrightResults(filePath) {
+    const reportPath = resolvePlaywrightResultsPath(filePath);
+
     if (!fs.existsSync(reportPath)) {
         throw new Error(
             `Playwright results file not found: ${reportPath}`
@@ -274,6 +272,7 @@ function readPlaywrightResults(
 
 module.exports = {
     APPLICATIONS,
+    resolvePlaywrightResultsPath,
     getTestStatus,
     getTestMetadata,
     normalizeTags,
