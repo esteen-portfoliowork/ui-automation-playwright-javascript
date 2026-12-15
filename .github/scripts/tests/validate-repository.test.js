@@ -705,6 +705,14 @@ test('VAL-024: CLI returns non-zero for invalid repository', t => {
         })
     );
 
+    createFile(
+        workspace,
+        '.github/config/reporting-suites.json',
+        JSON.stringify({
+            suites: []
+        })
+    );
+
     const result = spawnSync(
         process.execPath,
         [
