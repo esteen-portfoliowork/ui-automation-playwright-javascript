@@ -120,6 +120,17 @@ const UNIT_TEST_SUITES = [
         ]
     }
 
+    // ---------- Multi-Suite Reporting ----------
+
+    {
+        name: 'Unified Multi-Suite Reporting',
+
+        files: [
+            '.github/scripts/tests/suite-execution.test.js',
+            '.github/scripts/tests/multi-suite-manifest.test.js'
+        ]
+    },
+
 ];
 
 // ---------- Excluded Test Directories ----------
