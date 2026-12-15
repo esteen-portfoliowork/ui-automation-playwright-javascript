@@ -847,7 +847,7 @@ test('UTR-024: prepares all structured reporting integration unit tests', t => {
     assert.deepEqual(
 
         prepared.map(
-            result => result.relativePath
+            result => result.file
         ),
 
         files
@@ -901,5 +901,66 @@ test('UTR-026: rejects browser specification files inside framework directory', 
         ),
 
         /Integration or browser test|Unsupported unit test filename/
+    );
+});
+
+
+// ---------- Integration Directory Protection ----------
+
+test('UTR-027: rejects integration directories inside framework scripts', t => {
+
+    const workspace = createWorkspace(t);
+
+    const file =
+        '.github/scripts/reporting-integration/example.test.js';
+
+    createFile(
+        workspace,
+        file,
+        PASSING_TEST
+    );
+
+    assert.throws(
+
+        () => validateUnitTestPath(
+            workspace,
+            file
+        ),
+
+        /Integration or browser test/
+    );
+});
+
+// ---------- Windows Path Normalization ----------
+
+test('UTR-028: accepts structured reporting unit tests with Windows separators', t => {
+
+    const workspace = createWorkspace(t);
+
+    const file =
+        '.github/scripts/tests/reporting-integration-results.test.js';
+
+    createFile(
+        workspace,
+        file,
+        PASSING_TEST
+    );
+
+    const windowsPath =
+        file.replace(/\//g, '\\');
+
+    const result = validateUnitTestPath(
+        workspace,
+        windowsPath
+    );
+
+    assert.equal(
+        result.relativePath,
+        file
+    );
+
+    assert.equal(
+        fs.existsSync(result.absolutePath),
+        true
     );
 });

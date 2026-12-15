@@ -107,13 +107,19 @@ function validateUnitTestPath(
         );
     }
 
+    
     // Reject integration and browser test files.
 
     if (
-        parts.some(part =>
-            /(^|[-_.])integration([-_.]|$)/i.test(part)
+        nestedDirectories.some(directory =>
+            /(^|[-_.])integration([-_.]|$)/i.test(directory)
         ) ||
-        /\.spec\.[cm]?js$/i.test(normalizedPath)
+
+        /\.integration(?:\.test)?\.[cm]?js$/i
+            .test(normalizedPath) ||
+
+        /\.spec\.[cm]?js$/i
+            .test(normalizedPath)
     ) {
         throw new Error(
             `Integration or browser test is not allowed: ${relativePath}`
