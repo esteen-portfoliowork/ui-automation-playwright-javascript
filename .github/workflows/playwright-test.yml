@@ -287,6 +287,10 @@ jobs:
         id: e2e_reporting_unit_tests
         run: npm run test:e2e-reporting
 
+      - name: 🧪 Validate Structured Reporting Integration
+        id: integration_reporting_unit_tests
+        run: npm run test:integration-reporting
+
       # ---------- Repository Validation Summary ----------
 
       - name: 📝 Generate Repository Validation Summary
@@ -302,6 +306,7 @@ jobs:
           PUBLICATION_POLICY_TEST_OUTCOME: ${{ steps.publication_policy_unit_tests.outcome }}
           MULTI_SUITE_TEST_OUTCOME: ${{ steps.multi_suite_unit_tests.outcome }}
           E2E_REPORTING_TEST_OUTCOME: ${{ steps.e2e_reporting_unit_tests.outcome }}
+          INTEGRATION_REPORTING_TEST_OUTCOME: ${{ steps.integration_reporting_unit_tests.outcome }}
         run: |
           {
             echo "## 🛡️ Repository Validation"
@@ -319,6 +324,7 @@ jobs:
             echo "| Publication Policy Unit Tests | $PUBLICATION_POLICY_TEST_OUTCOME |"
             echo "| Multi-Suite Reporting Unit Tests | $MULTI_SUITE_TEST_OUTCOME |"
             echo "| End-to-End Reporting Unit Tests | $E2E_REPORTING_TEST_OUTCOME |"
+            echo "| Structured Reporting Integration Unit Tests | $INTEGRATION_REPORTING_TEST_OUTCOME |"
             echo ""
             echo "### Reporting Publication Policy"
             echo ""

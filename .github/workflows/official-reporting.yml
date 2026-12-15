@@ -551,6 +551,9 @@ jobs:
                         `| Publication Eligible | ${manifest.publicationEligible} |`,
 
                         `| Historical Retention Eligible | ${manifest.historicalRetentionEligible} |`,
+                        `| Standardized Integration Report Available | ${manifest.standardizedReporting?.integrationAvailable ?? false} |`,
+
+                        `| Standardized Integration Report Ready | ${manifest.standardizedReporting?.integrationReady ?? false} |`,
 
                         '',
 

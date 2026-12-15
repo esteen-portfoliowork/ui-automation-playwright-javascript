@@ -212,6 +212,19 @@ jobs:
               continue-on-error: true
               run: npm run generate:e2e-report
 
+            # ---------- Standardized Integration Dataset ----------
+
+            - name: 📊 Generate Standardized Reporting Integration Report
+              id: standardized_integration_report
+              if: >-
+                ${{
+                  !cancelled() &&
+                  inputs.suite-id == 'reporting-integration' &&
+                  hashFiles('official-reporting-results/suites/reporting-integration/suite-result.json') != ''
+                }}
+              continue-on-error: true
+              run: npm run generate:integration-report
+
             # ---------- Official Suite Artifacts ----------
 
             - name: 📦 Upload Official Suite Results
@@ -244,6 +257,7 @@ jobs:
                 ALLURE_OUTCOME: ${{ steps.e2e_allure_report.outcome }}
                 E2E_REPORT_OUTCOME: ${{ steps.standardized_e2e_report.outcome }}
                 SUITE_ARTIFACT_URL: ${{ steps.upload_suite_results.outputs.artifact-url }}
+                INTEGRATION_REPORT_OUTCOME: ${{ steps.standardized_integration_report.outcome }}
               run: |
                 {
                     echo "## 🧪 Official QA Suite Execution"
@@ -258,6 +272,15 @@ jobs:
                     echo "| Execution Result | ${TEST_OUTCOME:-skipped} |"
                     echo "| Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
                     echo ""
+
+                    if [[ "$SUITE_ID" == "reporting-integration" ]]; then
+                      echo ""
+                      echo "### Structured Reporting Integration"
+                      echo "
+                      echo "| Reporting Component | Result |"
+                      echo "|---|---|"
+                      echo "| Structured Integration Dataset | ${INTEGRATION_REPORT_OUTCOME:-skipped} |"
+                    fi
 
                     if [[ "$SUITE_ID" == "end-to-end" ]]; then
 
@@ -353,6 +376,29 @@ jobs:
                 fi
 
                 echo "End-to-End reporting completeness validation passed."
+
+            # ---------- Reporting Integration Enforcement ----------
+
+            - name: 🔒 Enforce Reporting Integration Completeness
+              id: integration_reporting_enforcement
+              if: >-
+                ${{
+                  !cancelled() &&
+                  inputs.suite-id == 'reporting-integration'
+                }}
+              shell: bash
+              env:
+                REPORT_OUTCOME: ${{ steps.standardized_integration_report.outcome }}
+              run: |
+                if [[ "$REPORT_OUTCOME" != "success" ]]; then
+
+                  echo "::error::Standardized Reporting Integration data is incomplete."
+
+                  exit 1
+
+                fi
+
+                echo "Reporting Integration completeness validation passed."
 
             # ---------- Final Status Enforcement ----------
 

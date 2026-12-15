@@ -4,23 +4,24 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-
     SUITE_IDS,
-
     SUITE_STATUS,
-
     createPublicationIdentity,
-
     createSuiteResult,
-
     validateSuiteConfiguration
-
 } = require('../core/suite-execution');
 
 const {
     validateEndToEndIdentity,
     validateMetricConsistency
 } = require('../core/end-to-end-reporting');
+
+const {
+    validateIntegrationIdentity,
+    buildReportingIntegrationReport
+} = require(
+    './generate-reporting-integration-report'
+);
 
 // ---------- Repository Paths ----------
 
@@ -428,7 +429,7 @@ function buildMultiSuiteManifest({
                 result.report?.available === true
         );
 
-    // ---------- Standardized Reporting Readiness ----------
+    // ---------- Standardized End-to-End Readiness ----------
 
     const endToEndSuite = results.find(
 
@@ -443,6 +444,23 @@ function buildMultiSuiteManifest({
     const standardizedEndToEndReady =
 
         endToEndSuite?.standardizedReport?.ready === true;
+
+    // ---------- Standardized Integration Readiness ----------
+
+    const integrationSuite = results.find(
+
+        result =>
+
+            result.suiteId === 'reporting-integration'
+    );
+
+    const standardizedIntegrationAvailable =
+
+        integrationSuite?.standardizedReport?.available === true;
+
+    const standardizedIntegrationReady =
+
+        integrationSuite?.standardizedReport?.ready === true;
 
     return {
 
@@ -475,7 +493,13 @@ function buildMultiSuiteManifest({
                 standardizedEndToEndAvailable,
 
             endToEndReady:
-                standardizedEndToEndReady
+                standardizedEndToEndReady,
+
+            integrationAvailable:
+                standardizedIntegrationAvailable,
+
+            integrationReady:
+                standardizedIntegrationReady
         },
 
         // Necessary data readiness flag.
@@ -487,7 +511,9 @@ function buildMultiSuiteManifest({
 
             reportingDataAvailable &&
 
-            standardizedEndToEndReady,
+            standardizedEndToEndReady &&
+
+            standardizedIntegrationReady,
 
         summary: {
 
@@ -716,6 +742,158 @@ function readStandardizedEndToEndReport({
     }
 }
 
+// ---------- Validate Standardized Integration Report ----------
+
+function readStandardizedIntegrationReport({
+
+    artifactDirectory,
+
+    suiteResult,
+
+    context
+
+}) {
+
+    const reportPath = path.join(
+
+        artifactDirectory,
+
+        'reporting-integration-report.json'
+    );
+
+    if (!fs.existsSync(reportPath)) {
+
+        return {
+
+            available: false,
+
+            ready: false,
+
+            reason:
+
+                'Standardized Reporting Integration report is unavailable.'
+        };
+    }
+
+    try {
+
+        const report = readJson(
+            reportPath
+        );
+
+        const identity =
+            createPublicationIdentity(context);
+
+        validateIntegrationIdentity({
+
+            ...report.execution,
+
+            publicationId:
+                report.publicationId,
+
+            suiteId:
+                report.suiteId,
+
+            status:
+                report.status
+
+        }, identity);
+
+        if (
+
+            report.schemaVersion !== '1.0.0' ||
+
+            typeof report.readyForReportingValidation !==
+                'boolean'
+        ) {
+
+            throw new Error(
+
+                'Invalid standardized Reporting Integration structure.'
+            );
+        }
+
+        // Independently rebuild the expected dataset
+        // using the downloaded raw evidence.
+
+        const expected =
+            buildReportingIntegrationReport({
+
+                context,
+
+                suiteResult,
+
+                suiteDirectory:
+                    artifactDirectory
+            });
+
+        const comparableFields = [
+
+            'status',
+
+            'publicationId',
+
+            'execution',
+
+            'metrics',
+
+            'tests',
+
+            'executionErrors',
+
+            'availability',
+
+            'reports',
+
+            'readyForReportingValidation'
+        ];
+
+        const assert = require(
+            'node:assert/strict'
+        );
+
+        for (const field of comparableFields) {
+
+            assert.deepEqual(
+
+                report[field],
+
+                expected[field],
+
+                `Standardized Integration mismatch: ${field}`
+            );
+        }
+
+        return {
+
+            available: true,
+
+            ready:
+                expected.readyForReportingValidation,
+
+            reason:
+
+                expected.readyForReportingValidation
+
+                    ? null
+
+                    : 'Standardized Reporting Integration data is incomplete.'
+        };
+
+    } catch (error) {
+
+        return {
+
+            available: false,
+
+            ready: false,
+
+            reason:
+                error.message
+        };
+    }
+}
+
 // ---------- Generate Manifest ----------
 
 function generateMultiSuiteManifest({
@@ -841,6 +1019,45 @@ function generateMultiSuiteManifest({
                     standardized.available
 
                         ? 'end-to-end-report.json'
+
+                        : null,
+
+                reason:
+                    standardized.reason
+            };
+        }
+
+        // ---------- Standardized Reporting Integration ----------
+
+        if (suiteId === 'reporting-integration') {
+
+            const standardized =
+                readStandardizedIntegrationReport({
+
+                    artifactDirectory,
+
+                    suiteResult: result,
+
+                    context
+                });
+
+            result.standardizedReport = {
+
+                available:
+                    standardized.available,
+
+                ready:
+                    standardized.ready,
+
+                artifactName:
+
+                    `official-suite-reporting-integration-attempt-${context.runAttempt}`,
+
+                relativePath:
+
+                    standardized.available
+
+                        ? 'reporting-integration-report.json'
 
                         : null,
 
@@ -990,5 +1207,7 @@ module.exports = {
 
     generateMultiSuiteManifest,
 
-    readStandardizedEndToEndReport
+    readStandardizedEndToEndReport,
+
+    readStandardizedIntegrationReport
 };

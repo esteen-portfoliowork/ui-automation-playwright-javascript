@@ -3,6 +3,16 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const {
+
+    readStructuredResults,
+
+    createIntegrationMetrics,
+
+    determineIntegrationStatus
+
+} = require('./reporting-integration-results');
+
 // ---------- Supported Suites ----------
 
 const SUITE_IDS = Object.freeze([
@@ -202,13 +212,11 @@ function validateSuiteConfiguration(config) {
                 : 'playwright';
 
         const expectedReportFile =
-            expectedRunner === 'node'
-                ? 'results.tap'
-                : 'results.json';
+            'results.json';
 
         const expectedReportFormat =
             expectedRunner === 'node'
-                ? 'tap'
+                ? 'node-test-json'
                 : 'playwright-json';
 
         if (
@@ -271,6 +279,17 @@ function validateSuiteConfiguration(config) {
                     `Invalid Playwright configuration for suite: ${suite.id}`
                 );
             }
+        }
+
+        // Validate raw TAP evidence configuration
+        if (
+            expectedRunner === 'node' &&
+            suite.rawReportFile !== 'results.tap'
+        ) {
+
+            throw new Error(
+                'Invalid raw reporting integration report configuration.'
+            );
         }
     }
 
@@ -491,21 +510,36 @@ function readTapMetrics(reportFile) {
 
 function readSuiteMetrics(suite, reportFile) {
 
-    if (suite.reportFormat === 'playwright-json') {
+    if (
+        suite.reportFormat === 'playwright-json'
+    ) {
 
         return readPlaywrightMetrics(
             reportFile
         );
     }
 
-    if (suite.reportFormat === 'tap') {
+    if (
+        suite.reportFormat === 'node-test-json'
+    ) {
 
-        return readTapMetrics(
-            reportFile
+        const report =
+            readStructuredResults(reportFile);
+
+        return createIntegrationMetrics(
+            report
         );
     }
 
+    // Retain compatibility with older TAP consumers.
+
+    if (suite.reportFormat === 'tap') {
+
+        return readTapMetrics(reportFile);
+    }
+
     throw new Error(
+
         `Unsupported suite report format: ${suite.reportFormat}`
     );
 }
@@ -623,14 +657,20 @@ function createSuiteResult({
 
         report: {
 
-            available:
-                reportAvailable,
+            available: reportAvailable,
 
-            format:
-                suite.reportFormat,
+            format: suite.reportFormat,
 
-            file:
-                suite.reportFile
+            file: suite.reportFile,
+
+            ...(suite.rawReportFile
+
+                ? {
+                    rawFile: suite.rawReportFile
+                }
+
+                : {}
+            )
         },
 
         error

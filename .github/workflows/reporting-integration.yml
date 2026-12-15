@@ -131,6 +131,8 @@ jobs:
         id: repository_syntax_validation
         run: npm run validate:syntax
 
+      # ---------- Execute Reporting Integration Tests ----------
+
       - name: 🧪 Execute Reporting Integration Tests
         id: integration_tests
         shell: bash
@@ -138,159 +140,658 @@ jobs:
           TEST_SCOPE: ${{ inputs.test_scope || 'all' }}
           TEST_CONCURRENCY: ${{ inputs.concurrency || '1' }}
         run: |
-
           set -euo pipefail
 
-          mkdir -p reporting-integration-results
+          # ---------- Prepare Output Directory ----------
+
+          OUTPUT_DIRECTORY="reporting-integration-results"
+
+          mkdir -p "$OUTPUT_DIRECTORY"
+
+          rm -f \
+            "$OUTPUT_DIRECTORY/results.tap" \
+            "$OUTPUT_DIRECTORY/results.json" \
+            "$OUTPUT_DIRECTORY/execution.log"
+
+          # ---------- Resolve Test Scope ----------
 
           BASE="tests/reporting-integration"
+
+          shopt -s nullglob
 
           case "$TEST_SCOPE" in
 
             all)
-
               FILES=("$BASE"/*.test.js)
-
               ;;
 
             report-generation)
-
               FILES=("$BASE/report-generation.test.js")
-
               ;;
 
             metrics)
-
               FILES=("$BASE/metrics-consistency.test.js")
-
               ;;
 
             quality-intelligence)
-
               FILES=("$BASE/quality-intelligence.test.js")
-
               ;;
 
             governance)
-
               FILES=("$BASE/governance-integration.test.js")
-
               ;;
 
             execution-context)
-
               FILES=("$BASE/execution-context.test.js")
-
               ;;
 
             availability)
-
               FILES=("$BASE/availability-integration.test.js")
-
               ;;
 
             dashboard-adapter)
-
               FILES=("$BASE/dashboard-adapter.test.js")
-
               ;;
 
             notifications)
-
               FILES=("$BASE/notification-consistency.test.js")
-
               ;;
 
             stale-artifacts)
-
               FILES=("$BASE/stale-artifacts.test.js")
-
               ;;
 
             *)
-
-              echo "Unsupported integration scope: $TEST_SCOPE"
-
+              echo "::error::Unsupported integration scope: $TEST_SCOPE"
               exit 1
-
               ;;
 
           esac
 
-          node --test \
-            --test-concurrency="$TEST_CONCURRENCY" \
-            --test-reporter=tap \
-            "${FILES[@]}" \
-            2>&1 | tee reporting-integration-results/results.tap
+          # ---------- Validate Selected Test Files ----------
 
+          if [[ "${#FILES[@]}" -eq 0 ]]; then
 
-      - name: 📄 Upload Integration Test Results
+            echo "::error::No Reporting Integration test files selected."
 
-        if: ${{ !cancelled() }}
+            exit 1
 
-        uses: actions/upload-artifact@v4
+          fi
 
-        with:
+          for FILE in "${FILES[@]}"; do
 
-          name: reporting-integration-results
+            if [[ ! -f "$FILE" ]]; then
 
-          path: reporting-integration-results/
+              echo "::error::Integration test file not found: $FILE"
 
-          if-no-files-found: warn
-
-          retention-days: 7
-
-
-      - name: 📝 Generate Reporting Integration Summary
-
-        if: ${{ !cancelled() }}
-
-        env:
-
-          TEST_SCOPE: ${{ inputs.test_scope || 'all' }}
-
-          TEST_CONCURRENCY: ${{ inputs.concurrency || '1' }}
-
-          TEST_OUTCOME: ${{ steps.integration_tests.outcome }}
-
-        shell: bash
-
-        run: |
-
-          {
-
-            echo "## 🔗 Reporting Pipeline Integration"
-
-            echo ""
-
-            echo "| Execution Information | Value |"
-
-            echo "|---|---|"
-
-            echo "| Workflow Run | $GITHUB_RUN_NUMBER |"
-
-            echo "| Test Scope | $TEST_SCOPE |"
-
-            echo "| Test Concurrency | $TEST_CONCURRENCY |"
-
-            echo "| Commit | $GITHUB_SHA |"
-
-            echo "| Integration Result | $TEST_OUTCOME |"
-
-            echo ""
-
-            if [[ -f reporting-integration-results/results.tap ]]; then
-
-              echo "### Test Results"
-
-              echo ""
-
-              echo '```text'
-
-              tail -n 15 reporting-integration-results/results.tap
-
-              echo '```'
+              exit 1
 
             fi
 
-          } >> "$GITHUB_STEP_SUMMARY"
+          done
+
+          # ---------- Display Execution Configuration ----------
+
+          echo "=========================================="
+          echo " REPORTING INTEGRATION EXECUTION"
+          echo "=========================================="
+
+          echo "Test scope: $TEST_SCOPE"
+          echo "Test concurrency: $TEST_CONCURRENCY"
+          echo "Selected test files: ${#FILES[@]}"
+
+          printf ' - %s\n' "${FILES[@]}"
+
+          # ---------- Execute Tests With Multiple Reporters ----------
+
+          node --test \
+            --test-concurrency="$TEST_CONCURRENCY" \
+            --test-reporter=tap \
+            --test-reporter-destination="$OUTPUT_DIRECTORY/results.tap" \
+            --test-reporter=./.github/scripts/reporters/node-test-json-reporter.cjs \
+            --test-reporter-destination="$OUTPUT_DIRECTORY/results.json" \
+            --test-reporter=spec \
+            --test-reporter-destination=stdout \
+            "${FILES[@]}" \
+            2>&1 | tee "$OUTPUT_DIRECTORY/execution.log"
+
+      
+      # ---------- Validate Structured Integration Results ----------
+
+      - name: 🛡️ Validate Structured Reporting Integration Results
+        id: validate_integration_results
+        if: ${{ !cancelled() && steps.integration_tests.outcome != 'skipped' }}
+        shell: bash
+        run: |
+          node --input-type=commonjs <<'NODE'
+
+          const fs = require('node:fs');
+
+          const {
+
+              readStructuredResults,
+
+              createIntegrationMetrics
+
+          } = require(
+              './.github/scripts/core/reporting-integration-results'
+          );
+
+          const outputDirectory =
+              'reporting-integration-results';
+
+          const report = readStructuredResults(
+              `${outputDirectory}/results.json`
+          );
+
+          const metrics =
+              createIntegrationMetrics(report);
+
+          // ---------- Validate Raw Evidence ----------
+
+          const rawEvidence = [
+              'results.tap',
+              'execution.log'
+          ];
+
+          for (const file of rawEvidence) {
+
+              const filePath =
+                  `${outputDirectory}/${file}`;
+
+              if (
+                  !fs.existsSync(filePath) ||
+                  !fs.statSync(filePath).isFile() ||
+                  fs.statSync(filePath).size === 0
+              ) {
+
+                  throw new Error(
+                      `Required execution evidence is unavailable: ${file}`
+                  );
+              }
+          }
+
+          // ---------- Display Validated Metrics ----------
+
+          console.log(
+              '\n=========================================='
+          );
+
+          console.log(
+              ' STRUCTURED REPORTING INTEGRATION METRICS'
+          );
+
+          console.log(
+              '=========================================='
+          );
+
+          console.table(metrics);
+
+          console.log(
+              '\nStructured Reporting Integration results are valid.'
+          );
+
+          NODE
+      
+      # ---------- Upload Integration Test Evidence ----------
+
+      - name: 📦 Upload Reporting Integration Results
+        id: upload_integration_results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporting-integration-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: reporting-integration-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+      # ---------- Generate Reporting Integration Summary ----------
+
+      - name: 📝 Generate Reporting Integration Summary
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          TEST_SCOPE: ${{ inputs.test_scope || 'all' }}
+          TEST_CONCURRENCY: ${{ inputs.concurrency || '1' }}
+          TEST_OUTCOME: ${{ steps.integration_tests.outcome }}
+          SYNTAX_OUTCOME: ${{ steps.repository_syntax_validation.outcome }}
+          REPORT_VALIDATION_OUTCOME: ${{ steps.validate_integration_results.outcome }}
+          ARTIFACT_OUTCOME: ${{ steps.upload_integration_results.outcome }}
+          ARTIFACT_URL: ${{ steps.upload_integration_results.outputs.artifact-url }}
+        run: |
+          node --input-type=commonjs <<'NODE'
+
+          const fs = require('node:fs');
+
+          const {
+
+              readStructuredResults,
+
+              createIntegrationMetrics
+
+          } = require(
+              './.github/scripts/core/reporting-integration-results'
+          );
+
+          // ---------- Formatting Utilities ----------
+
+          function formatOutcome(value) {
+
+              const outcomes = {
+
+                  success: '✅ Success',
+
+                  failure: '❌ Failed',
+
+                  cancelled: '🚫 Cancelled',
+
+                  skipped: '⏭️ Skipped'
+              };
+
+              return outcomes[value] ||
+                  '⚪ Unavailable';
+          }
+
+          function formatTestStatus(status) {
+
+              const statuses = {
+
+                  PASSED: '✅ PASSED',
+
+                  FAILED: '❌ FAILED',
+
+                  SKIPPED: '⏭️ SKIPPED',
+
+                  CANCELLED: '🚫 CANCELLED',
+
+                  TODO: '📝 TODO',
+
+                  ERROR: '⚠️ ERROR'
+              };
+
+              return statuses[status] ||
+                  '⚪ UNKNOWN';
+          }
+
+          function formatDuration(durationMs) {
+
+              if (
+                  !Number.isFinite(durationMs) ||
+                  durationMs < 0
+              ) {
+
+                  return 'N/A';
+              }
+
+              if (durationMs < 1000) {
+
+                  return `${durationMs.toFixed(2)} ms`;
+              }
+
+              return `${(durationMs / 1000).toFixed(2)} s`;
+          }
+
+          function escapeCell(value) {
+
+              return String(value ?? 'N/A')
+                  .replace(/&/g, '&amp;')
+                  .replace(/</g, '&lt;')
+                  .replace(/>/g, '&gt;')
+                  .replace(/\|/g, '\\|')
+                  .replace(/[\r\n]+/g, ' ');
+          }
+
+          // ---------- Execution Overview ----------
+
+          const lines = [
+
+              '## 🔗 Reporting Pipeline Integration',
+
+              '',
+
+              '### 📌 Execution Information',
+
+              '',
+
+              '| Execution Information | Value |',
+
+              '|---|---|',
+
+              `| Workflow Run | ${process.env.GITHUB_RUN_NUMBER} |`,
+
+              `| Run ID | ${process.env.GITHUB_RUN_ID} |`,
+
+              `| Run Attempt | ${process.env.GITHUB_RUN_ATTEMPT} |`,
+
+              `| Test Scope | ${process.env.TEST_SCOPE} |`,
+
+              `| Test Concurrency | ${process.env.TEST_CONCURRENCY} |`,
+
+              `| Commit | ${process.env.GITHUB_SHA} |`,
+
+              `| Node.js Version | ${process.version} |`,
+
+              '',
+
+              '### 🛡️ Validation Status',
+
+              '',
+
+              '| Validation Component | Result |',
+
+              '|---|---|',
+
+              `| Repository Syntax Validation | ${formatOutcome(process.env.SYNTAX_OUTCOME)} |`,
+
+              `| Integration Test Execution | ${formatOutcome(process.env.TEST_OUTCOME)} |`,
+
+              `| Structured Result Validation | ${formatOutcome(process.env.REPORT_VALIDATION_OUTCOME)} |`,
+
+              `| Artifact Upload | ${formatOutcome(process.env.ARTIFACT_OUTCOME)} |`,
+
+              ''
+          ];
+
+          // ---------- Structured Test Metrics ----------
+
+          try {
+
+              const report = readStructuredResults(
+                  'reporting-integration-results/results.json'
+              );
+
+              const metrics =
+                  createIntegrationMetrics(report);
+
+              const passRate =
+
+                  metrics.total > 0
+
+                      ? (
+                          metrics.passed /
+                          metrics.total *
+                          100
+                      ).toFixed(2) + '%'
+
+                      : 'N/A';
+
+              lines.push(
+
+                  '### 📊 Test Result Metrics',
+
+                  '',
+
+                  '| Metric | Value |',
+
+                  '|---|---:|',
+
+                  `| Total Tests | ${metrics.total} |`,
+
+                  `| Executed | ${metrics.executed} |`,
+
+                  `| Passed | ${metrics.passed} |`,
+
+                  `| Failed | ${metrics.failed} |`,
+
+                  `| Skipped | ${metrics.skipped} |`,
+
+                  `| Cancelled | ${metrics.cancelled} |`,
+
+                  `| TODO | ${metrics.todo} |`,
+
+                  `| Flaky | ${metrics.flaky ?? 'N/A'} |`,
+
+                  `| Ordinary Failures | ${metrics.ordinaryFailed} |`,
+
+                  `| Execution Errors | ${metrics.executionErrorCount} |`,
+
+                  `| Pass Rate | ${passRate} |`,
+
+                  `| Duration | ${formatDuration(report.summary.durationMs)} |`,
+
+                  '',
+
+                  '### 🧪 Individual Test Results',
+
+                  '',
+
+                  '| Test | Status | Duration |',
+
+                  '|---|---|---:|'
+              );
+
+              // ---------- Individual Test Results ----------
+
+              const MAX_TEST_ROWS = 100;
+
+              for (
+                  const result of report.tests.slice(
+                      0,
+                      MAX_TEST_ROWS
+                  )
+              ) {
+
+                  lines.push(
+
+                      `| ${escapeCell(result.name)} | ` +
+
+                      `${formatTestStatus(result.status)} | ` +
+
+                      `${formatDuration(result.durationMs)} |`
+                  );
+              }
+
+              if (report.tests.length > MAX_TEST_ROWS) {
+
+                  lines.push(
+
+                      '',
+
+                      `Showing the first ${MAX_TEST_ROWS} test results.`,
+
+                      'Complete test details are available in results.json.'
+                  );
+              }
+
+              // ---------- Execution Errors ----------
+
+              lines.push(
+
+                  '',
+
+                  '### ⚠️ Execution Errors',
+
+                  ''
+              );
+
+              if (report.executionErrors.length === 0) {
+
+                  lines.push(
+                      'No execution errors found.'
+                  );
+
+              } else {
+
+                  lines.push(
+
+                      '| Test or Source | Error Type | Details |',
+
+                      '|---|---|---|'
+                  );
+
+                  for (
+                      const error of report.executionErrors.slice(0, 25)
+                  ) {
+
+                      lines.push(
+
+                          `| ${escapeCell(error.name || error.file)} | ` +
+
+                          `${escapeCell(error.failure?.failureType || error.kind)} | ` +
+
+                          `${escapeCell(error.failure?.message || error.message)} |`
+                      );
+                  }
+
+                  if (report.executionErrors.length > 25) {
+
+                      lines.push(
+
+                          '',
+
+                          'Additional execution errors are available in results.json.'
+                      );
+                  }
+              }
+
+          } catch (error) {
+
+              // ---------- Unavailable Reporting Data ----------
+
+              lines.push(
+
+                  '### 📊 Test Result Metrics',
+
+                  '',
+
+                  '⚠️ Structured Reporting Integration results are unavailable.',
+
+                  '',
+
+                  `Reason: ${escapeCell(error.message)}`,
+
+                  '',
+
+                  '| Metric | Value |',
+
+                  '|---|---:|',
+
+                  '| Total Tests | N/A |',
+
+                  '| Passed | N/A |',
+
+                  '| Failed | N/A |',
+
+                  '| Skipped | N/A |',
+
+                  '| Pass Rate | N/A |'
+              );
+          }
+
+          // ---------- Report Evidence ----------
+
+          lines.push(
+
+              '',
+
+              '### 📦 Reporting Evidence',
+
+              '',
+
+              '| Evidence | Availability |',
+
+              '|---|---|'
+          );
+
+          const evidenceFiles = [
+
+              [
+                  'Structured JSON Results',
+                  'reporting-integration-results/results.json'
+              ],
+
+              [
+                  'Raw TAP Results',
+                  'reporting-integration-results/results.tap'
+              ],
+
+              [
+                  'Execution Log',
+                  'reporting-integration-results/execution.log'
+              ]
+          ];
+
+          for (const [name, file] of evidenceFiles) {
+
+              let available = false;
+
+              try {
+
+                  const stats = fs.statSync(file);
+
+                  available =
+                      stats.isFile() &&
+                      stats.size > 0;
+
+              } catch {
+
+                  available = false;
+              }
+
+              lines.push(
+
+                  `| ${name} | ${
+
+                      available
+
+                          ? '✅ Available'
+
+                          : '⚪ Unavailable'
+
+                  } |`
+              );
+          }
+
+          // ---------- Artifact Link ----------
+
+          lines.push('');
+
+          if (process.env.ARTIFACT_URL) {
+
+              lines.push(
+
+                  `[📥 Download Reporting Integration Results](${process.env.ARTIFACT_URL})`
+              );
+
+          } else {
+
+              lines.push(
+
+                  'Reporting artifact download is unavailable.'
+              );
+          }
+
+          // ---------- Publication Information ----------
+
+          lines.push(
+
+              '',
+
+              '### 🔒 Publication Policy',
+
+              '',
+
+              'This execution is intended for regular CI validation.',
+
+              '',
+
+              'Results are not published to the official QA Reporting Portal or retained as official historical trend data by this workflow.'
+          );
+
+          // ---------- Write GitHub Workflow Summary ----------
+
+          fs.appendFileSync(
+
+              process.env.GITHUB_STEP_SUMMARY,
+
+              lines.join('\n') + '\n',
+
+              'utf8'
+          );
+
+          console.log(
+
+              'Reporting Integration workflow summary generated.'
+          );
+
+          NODE

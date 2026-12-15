@@ -610,6 +610,89 @@ A failed test execution may remain eligible for official reporting when its resu
 
 Official publication remains governed by the centralized reporting publication policy.
 
+## 🔗 Structured Reporting Integration Test Results
+
+The framework provides structured Node.js test result reporting for Reporting Integration validation.
+
+The implementation captures individual test results and execution statistics while preserving the original TAP evidence.
+
+### Reporting Architecture
+
+The Reporting Integration suite executes once using multiple Node.js test reporters:
+
+- TAP reporter for raw execution evidence.
+- Custom JSON reporter for machine-readable test results.
+- Optional spec reporter for readable console output.
+
+### Structured Result Files
+
+Regular Reporting Integration validation generates:
+
+`reporting-integration-results/results.json`
+
+`reporting-integration-results/results.tap`
+
+Official Reporting Integration execution generates:
+
+`official-reporting-results/suites/reporting-integration/reporting-integration-report.json`
+
+### Supported Metrics
+
+| Metric | Description |
+|---|---|
+| Total | Native Node.js test count |
+| Passed | Successfully completed tests |
+| Failed | Native failed test count |
+| Skipped | Intentionally skipped tests |
+| Cancelled | Tests that could not complete |
+| TODO | Tests marked as TODO |
+| Ordinary Failed | Non-propagated ordinary test failures |
+| Execution Errors | Recognized infrastructure and execution problems |
+| Flaky | Unavailable for Node.js test reporting |
+
+### Individual Test Results
+
+Structured results preserve individual test names, source files, line numbers, nesting levels, execution status, duration, failure details and execution error classification.
+
+### Duplicate Counting Protection
+
+The structured reporter counts terminal test events only.
+
+Structural suites, non-terminal events and per-file summaries are excluded from test count accumulation.
+
+Individual test records are reconciled against the final aggregate Node.js summary.
+
+Duplicate aggregate summaries, duplicate test IDs and inconsistent metrics are rejected.
+
+### Failure Classification
+
+Ordinary failed tests remain valid reporting evidence.
+
+Recognized test-file loading failures, timeouts, cancellation, infrastructure errors and unavailable reporting data produce an explicit ERROR status.
+
+### Reporting Availability
+
+Missing or invalid structured results are represented as unavailable.
+
+Unavailable metrics remain null rather than zero.
+
+Raw TAP evidence remains available for troubleshooting and execution analysis.
+
+### Available Commands
+
+| Command | Description |
+|---|---|
+| `npm run test:integration-reporting` | Execute structured reporting regression tests |
+| `npm run generate:integration-report` | Generate standardized official Integration data |
+| `npm run test:official:integration` | Execute the official Reporting Integration suite |
+| `npm run test:multi-suite` | Validate unified multi-suite reporting |
+
+### Unified Reporting Integration
+
+The standardized Reporting Integration report retains the shared publication identity and is referenced by the unified multi-suite execution manifest.
+
+Official publication and historical retention remain governed by the centralized reporting publication eligibility policy.
+
 ## Features
 
 ### 🧪 Automation
