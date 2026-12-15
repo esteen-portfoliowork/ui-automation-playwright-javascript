@@ -118,7 +118,7 @@ const UNIT_TEST_SUITES = [
         files: [
             '.github/scripts/tests/run-unit-tests.test.js'
         ]
-    }
+    },
 
     // ---------- Multi-Suite Reporting ----------
 
