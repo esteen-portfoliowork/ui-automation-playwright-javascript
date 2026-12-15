@@ -8,6 +8,10 @@ const os = require('node:os');
 const path = require('node:path');
 
 const {
+    pathToFileURL
+} = require('node:url');
+
+const {
 
     spawnSync
 
@@ -23,12 +27,18 @@ const {
     '../core/reporting-integration-results'
 );
 
+// ---------- Custom Reporter Path ----------
+
 const REPORTER = path.resolve(
 
     __dirname,
 
     '../reporters/node-test-json-reporter.cjs'
 );
+
+const REPORTER_URL =
+    pathToFileURL(REPORTER).href;
+
 
 // ---------- Execute Disposable Fixture ----------
 
@@ -57,6 +67,17 @@ function executeFixture(
         });
     });
 
+    // ---------- Validate Custom Reporter ----------
+
+    assert.ok(
+
+        fs.existsSync(REPORTER),
+
+        `Custom Node.js reporter is missing: ${REPORTER}`
+    );
+
+    // ---------- Generate Test Fixtures ----------
+
     const files = Object.entries(
         sources
     ).map(([name, source]) => {
@@ -80,6 +101,8 @@ function executeFixture(
         return file;
     });
 
+    // ---------- Output Destinations ----------
+
     const tapFile = path.join(
 
         workspace,
@@ -94,12 +117,16 @@ function executeFixture(
         'results.json'
     );
 
+    // ---------- Isolated Execution Environment ----------
+
     const env = {
 
         ...process.env
     };
 
     delete env.NODE_TEST_CONTEXT;
+
+    // ---------- Execute Node.js Test Runner ----------
 
     const execution = spawnSync(
 
@@ -115,7 +142,7 @@ function executeFixture(
 
             `--test-reporter-destination=${tapFile}`,
 
-            `--test-reporter=${REPORTER}`,
+            `--test-reporter=${REPORTER_URL}`,
 
             `--test-reporter-destination=${jsonFile}`,
 
@@ -136,22 +163,98 @@ function executeFixture(
         }
     );
 
+    // ---------- Validate Process Execution ----------
+
     if (execution.error) {
 
         throw execution.error;
     }
 
-    assert.equal(
+    // ---------- Execution Diagnostics ----------
+
+    const diagnostics = [
+
+        `Node.js version: ${process.version}`,
+
+        `Platform: ${process.platform}`,
+
+        `Reporter: ${REPORTER_URL}`,
+
+        `Working directory: ${workspace}`,
+
+        `Exit code: ${execution.status}`,
+
+        `Signal: ${execution.signal || 'None'}`,
+
+        '',
+
+        'STDOUT:',
+
+        execution.stdout || '(empty)',
+
+        '',
+
+        'STDERR:',
+
+        execution.stderr || '(empty)'
+
+    ].join('\n');
+
+    // ---------- Validate Structured JSON Evidence ----------
+
+    assert.ok(
 
         fs.existsSync(jsonFile),
 
-        true,
-
-        execution.stderr
+        `Structured JSON results were not generated.\n${diagnostics}`
     );
 
-    const report =
-        readStructuredResults(jsonFile);
+    assert.ok(
+
+        fs.statSync(jsonFile).size > 0,
+
+        `Structured JSON results are empty.\n${diagnostics}`
+    );
+
+    // ---------- Validate TAP Evidence ----------
+
+    assert.ok(
+
+        fs.existsSync(tapFile),
+
+        `Raw TAP results were not generated.\n${diagnostics}`
+    );
+
+    assert.ok(
+
+        fs.statSync(tapFile).size > 0,
+
+        `Raw TAP results are empty.\n${diagnostics}`
+    );
+
+    // ---------- Read Structured Results ----------
+
+    let report;
+
+    try {
+
+        report = readStructuredResults(
+            jsonFile
+        );
+
+    } catch (error) {
+
+        throw new Error(
+
+            `Unable to read structured Node.js results: ${error.message}\n${diagnostics}`,
+
+            {
+                cause: error
+            }
+        );
+    }
+
+    // ---------- Return Execution Evidence ----------
 
     return {
 

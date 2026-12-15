@@ -4,6 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
+    pathToFileURL
+} = require('node:url');
+
+const {
     spawn
 } = require('node:child_process');
 
@@ -164,6 +168,9 @@ function buildSuiteCommand({
             '.github/scripts/reporters/node-test-json-reporter.cjs'
         );
 
+        const reporterUrl =
+            pathToFileURL(reporterPath).href;
+
         const rawReportPath = path.join(
 
             outputDirectory,
@@ -193,7 +200,7 @@ function buildSuiteCommand({
 
                 `--test-reporter-destination=${rawReportPath}`,
 
-                `--test-reporter=${reporterPath}`,
+                `--test-reporter=${reporterUrl}`,
 
                 `--test-reporter-destination=${structuredReportPath}`,
 
