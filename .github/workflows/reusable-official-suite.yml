@@ -1,19 +1,14 @@
 name: 🧪 Reusable Official QA Suite
 
 on:
-
   workflow_call:
-
     inputs:
-
       suite-id:
         required: true
         type: string
-
       commit-sha:
         required: true
         type: string
-
       browser:
         required: true
         type: string
@@ -22,159 +17,143 @@ permissions:
   contents: read
 
 jobs:
-
-  execute-suite:
-
-    name: Execute ${{ inputs.suite-id }}
-
-    runs-on: ubuntu-latest
-
-    timeout-minutes: 45
-
-    env:
-
-      SUITE_ID: ${{ inputs.suite-id }}
-
-      SOURCE_SHA: ${{ inputs.commit-sha }}
-
-      BROWSER: ${{ inputs.browser }}
-
-      CI: true
-
-    steps:
-
-      # ---------- Repository Preparation ----------
-
-      - name: 📥 Checkout Official Source
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.commit-sha }}
-          persist-credentials: false
-
-      - name: 🛡️ Verify Source Revision
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          EXPECTED_COMMIT=$(
-            git rev-parse "${SOURCE_SHA}^{commit}"
-          )
-
-          ACTUAL_COMMIT=$(git rev-parse HEAD)
-
-          echo "Expected commit: $EXPECTED_COMMIT"
-          echo "Actual commit:   $ACTUAL_COMMIT"
-
-          if [[ "$EXPECTED_COMMIT" != "$ACTUAL_COMMIT" ]]; then
-            echo "::error::Official suite source revision mismatch."
-            exit 1
-          fi
-
-          echo "Official source revision verified."
-
-      - name: ⚙️ Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: 📦 Install Dependencies
-        run: npm ci
-
-      # ---------- Shared Official Execution Context ----------
-
-      - name: 📥 Download Official Execution Context
-        uses: actions/download-artifact@v4
-        with:
-          name: official-execution-context-attempt-${{ github.run_attempt }}
-          path: official-reporting-results
-
-      # ---------- Browser Preparation ----------
-
-      - name: 🌍 Install Application Browser
-        if: ${{ inputs.suite-id == 'end-to-end' }}
-        shell: bash
-        run: |
-          npx playwright install --with-deps "$BROWSER"
-
-      - name: 🌍 Install Reporting Portal Browser
-        if: ${{ inputs.suite-id == 'reporting-portal' }}
-        run: |
-          npx playwright install --with-deps chromium
-
-      # ---------- Official Suite Execution ----------
-
-      - name: ▶️ Execute Official QA Suite
-        id: suite_execution
-        shell: bash
-        continue-on-error: true
-        run: |
-          set -euo pipefail
-
-          node \
-            .github/scripts/testing/run-official-suite.js \
-            "$SUITE_ID"
-
-      # ---------- Official Suite Artifacts ----------
-
-      - name: 📦 Upload Official Suite Results
-        id: upload_suite_results
-        if: >-
-          ${{
-            !cancelled() &&
-            (
-              steps.suite_execution.outcome == 'success' ||
-              steps.suite_execution.outcome == 'failure'
-            )
-          }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: official-suite-${{ inputs.suite-id }}-attempt-${{ github.run_attempt }}
-          path: official-reporting-results/suites/${{ inputs.suite-id }}/
-          if-no-files-found: error
-          retention-days: 14
-
-      # ---------- Official Suite Summary ----------
-
-      - name: 📝 Generate Suite Execution Summary
-        if: ${{ !cancelled() }}
-        shell: bash
+    execute-suite:
+        name: Execute ${{ inputs.suite-id }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
         env:
-          TEST_OUTCOME: ${{ steps.suite_execution.outcome }}
-          UPLOAD_OUTCOME: ${{ steps.upload_suite_results.outcome }}
-        run: |
-          {
-            echo "## 🧪 Official QA Suite Execution"
-            echo ""
-            echo "| Execution Information | Value |"
-            echo "|---|---|"
-            echo "| Suite | $SUITE_ID |"
-            echo "| Workflow Run | $GITHUB_RUN_NUMBER |"
-            echo "| Workflow Run ID | $GITHUB_RUN_ID |"
-            echo "| Run Attempt | $GITHUB_RUN_ATTEMPT |"
-            echo "| Source Revision | $SOURCE_SHA |"
-            echo "| Execution Result | ${TEST_OUTCOME:-skipped} |"
-            echo "| Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
-            echo ""
-          } >> "$GITHUB_STEP_SUMMARY"
+            SUITE_ID: ${{ inputs.suite-id }}
+            SOURCE_SHA: ${{ inputs.commit-sha }}
+            BROWSER: ${{ inputs.browser }}
+            CI: true
+        steps:
+            # ---------- Repository Preparation ----------
 
-      # ---------- Enforce Suite Execution Status ----------
+            - name: 📥 Checkout Official Source
+              uses: actions/checkout@v4
+              with:
+                ref: ${{ inputs.commit-sha }}
+                persist-credentials: false
 
-      - name: 🔒 Enforce Official Suite Status
-        if: ${{ !cancelled() }}
-        shell: bash
-        env:
-          TEST_OUTCOME: ${{ steps.suite_execution.outcome }}
-          UPLOAD_OUTCOME: ${{ steps.upload_suite_results.outcome }}
-        run: |
-          if [[ "$UPLOAD_OUTCOME" != "success" ]]; then
-            echo "::error::Official suite artifacts are unavailable."
-            exit 1
-          fi
+            - name: 🛡️ Verify Source Revision
+              shell: bash
+              run: |
+                set -euo pipefail
 
-          if [[ "$TEST_OUTCOME" != "success" ]]; then
-            echo "::error::Official suite execution did not pass."
-            exit 1
-          fi
+                EXPECTED_COMMIT=$(git rev-parse "${SOURCE_SHA}^{commit}")
+                ACTUAL_COMMIT=$(git rev-parse HEAD)
 
-          echo "Official suite execution completed successfully."
+                echo "Expected commit: $EXPECTED_COMMIT"
+                echo "Actual commit:   $ACTUAL_COMMIT"
+
+                if [[ "$EXPECTED_COMMIT" != "$ACTUAL_COMMIT" ]]; then
+                    echo "::error::Official suite source revision mismatch."
+                    exit 1
+                fi
+
+                echo "Official source revision verified."
+
+            - name: ⚙️ Setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                node-version: 22
+                cache: npm
+
+            - name: 📦 Install Dependencies
+              run: npm ci
+
+            # ---------- Shared Official Context ----------
+
+            - name: 📥 Download Official Execution Context
+              uses: actions/download-artifact@v4
+              with:
+                name: official-execution-context-attempt-${{ github.run_attempt }}
+                path: official-reporting-results
+
+            # ---------- Browser Preparation ----------
+
+            - name: 🌍 Install Application Browser
+              if: ${{ inputs.suite-id == 'end-to-end' }}
+              shell: bash
+              run: |
+                npx playwright install --with-deps "$BROWSER"
+
+            - name: 🌍 Install Reporting Portal Browser
+              if: ${{ inputs.suite-id == 'reporting-portal' }}
+              run: |
+                npx playwright install --with-deps chromium
+
+            # ---------- Official Suite Execution ----------
+
+            - name: ▶️ Execute Official QA Suite
+              id: suite_execution
+              continue-on-error: true
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                node .github/scripts/testing/run-official-suite.js "$SUITE_ID"
+
+            # ---------- Official Suite Artifacts ----------
+
+            - name: 📦 Upload Official Suite Results
+              id: upload_suite_results
+              if: >-
+                ${{
+                    !cancelled() &&
+                    (
+                        steps.suite_execution.outcome == 'success' ||
+                        steps.suite_execution.outcome == 'failure'
+                    )
+                }}
+              uses: actions/upload-artifact@v4
+              with:
+                name: official-suite-${{ inputs.suite-id }}-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/suites/${{ inputs.suite-id }}/
+                if-no-files-found: error
+                retention-days: 14
+
+            # ---------- Official Suite Summary ----------
+
+            - name: 📝 Generate Suite Execution Summary
+              if: ${{ !cancelled() }}
+              shell: bash
+              env:
+                TEST_OUTCOME: ${{ steps.suite_execution.outcome }}
+                UPLOAD_OUTCOME: ${{ steps.upload_suite_results.outcome }}
+              run: |
+                {
+                    echo "## 🧪 Official QA Suite Execution"
+                    echo ""
+                    echo "| Execution Information | Value |"
+                    echo "|---|---|"
+                    echo "| Suite | $SUITE_ID |"
+                    echo "| Workflow Run | $GITHUB_RUN_NUMBER |"
+                    echo "| Workflow Run ID | $GITHUB_RUN_ID |"
+                    echo "| Run Attempt | $GITHUB_RUN_ATTEMPT |"
+                    echo "| Source Revision | $SOURCE_SHA |"
+                    echo "| Execution Result | ${TEST_OUTCOME:-skipped} |"
+                    echo "| Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
+                    echo ""
+                } >> "$GITHUB_STEP_SUMMARY"
+
+            # ---------- Final Status Enforcement ----------
+
+            - name: 🔒 Enforce Official Suite Status
+              if: ${{ !cancelled() }}
+              shell: bash
+              env:
+                TEST_OUTCOME: ${{ steps.suite_execution.outcome }}
+                UPLOAD_OUTCOME: ${{ steps.upload_suite_results.outcome }}
+              run: |
+                if [[ "$UPLOAD_OUTCOME" != "success" ]]; then
+                    echo "::error::Official suite artifacts are unavailable."
+                    exit 1
+                fi
+
+                if [[ "$TEST_OUTCOME" != "success" ]]; then
+                    echo "::error::Official suite execution did not pass."
+                    exit 1
+                fi
+
+                echo "Official suite execution completed successfully."

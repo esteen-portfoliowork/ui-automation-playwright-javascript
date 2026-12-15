@@ -1,3 +1,4 @@
+
 name: 📊 Official Reporting Execution
 
 run-name: >-
@@ -14,7 +15,7 @@ on:
 
     push:
         tags:
-        - 'v*'
+            - 'v*'
 
 permissions:
     contents: read
@@ -37,9 +38,9 @@ jobs:
             ${{
                 github.event_name == 'schedule' ||
                 (
-                github.event_name == 'push' &&
-                github.ref_type == 'tag' &&
-                github.event.deleted != true
+                    github.event_name == 'push' &&
+                    github.ref_type == 'tag' &&
+                    github.event.deleted != true
                 )
             }}
 
@@ -98,6 +99,9 @@ jobs:
                 ${{ steps.execution_context.outputs.excluded_tag }}
 
         steps:
+
+            # ---------- Repository Preparation ----------
+
             - name: 📥 Checkout Execution Source
               uses: actions/checkout@v4
               with:
@@ -109,6 +113,8 @@ jobs:
               with:
                 node-version: 22
                 cache: npm
+
+            # ---------- Official Execution Context ----------
 
             - name: 🧾 Generate Official Execution Context
               id: execution_context
@@ -122,7 +128,7 @@ jobs:
                 }}
               shell: bash
               env:
-              EXPECTED_SHA: ${{ steps.execution_context.outputs.commit_sha }}
+                EXPECTED_SHA: ${{ steps.execution_context.outputs.commit_sha }}
               run: |
                 set -euo pipefail
 
@@ -136,7 +142,7 @@ jobs:
                     echo "::error::Execution source revision mismatch."
                     exit 1
                 fi
-                
+
                 echo "Execution source revision verified."
 
             # ---------- Shared Repository Validation ----------
@@ -184,6 +190,8 @@ jobs:
                 if-no-files-found: error
                 retention-days: 14
 
+            # ---------- Publication Eligibility Summary ----------
+
             - name: 📝 Generate Execution Eligibility Summary
               if: ${{ !cancelled() }}
               shell: bash
@@ -205,6 +213,8 @@ jobs:
                     echo "| Policy Information | Value |"
                     echo "|---|---|"
                     echo "| Workflow Run | $GITHUB_RUN_NUMBER |"
+                    echo "| Workflow Run ID | $GITHUB_RUN_ID |"
+                    echo "| Run Attempt | $GITHUB_RUN_ATTEMPT |"
                     echo "| Execution Type | ${EXECUTION_TYPE:-UNKNOWN} |"
                     echo "| Official Eligible | ${OFFICIAL_ELIGIBLE:-false} |"
                     echo "| Publication Eligible | ${PUBLICATION_ELIGIBLE:-false} |"
@@ -220,3 +230,386 @@ jobs:
                     echo "${POLICY_REASON:-Publication policy decision unavailable.}"
                     echo ""
                 } >> "$GITHUB_STEP_SUMMARY"
+
+
+    # ==========================================
+    # OFFICIAL END-TO-END EXECUTION
+    # ==========================================
+
+    official-end-to-end:
+
+        name: 🎭 Official End-to-End
+
+        needs:
+            - validate-execution
+
+        if: >-
+            ${{
+                needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.official_eligible == 'true' &&
+                needs.validate-execution.outputs.publication_eligible == 'true' &&
+                needs.validate-execution.outputs.historical_retention_eligible == 'true'
+            }}
+
+        uses: ./.github/workflows/reusable-official-suite.yml
+
+        with:
+
+            suite-id: end-to-end
+
+            commit-sha:
+                ${{ needs.validate-execution.outputs.commit_sha }}
+
+            browser:
+                ${{ needs.validate-execution.outputs.browser }}
+
+
+    # ==========================================
+    # OFFICIAL REPORTING INTEGRATION EXECUTION
+    # ==========================================
+
+    official-reporting-integration:
+
+        name: 🔗 Official Reporting Integration
+
+        needs:
+            - validate-execution
+
+        if: >-
+            ${{
+                needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.official_eligible == 'true' &&
+                needs.validate-execution.outputs.publication_eligible == 'true' &&
+                needs.validate-execution.outputs.historical_retention_eligible == 'true'
+            }}
+
+        uses: ./.github/workflows/reusable-official-suite.yml
+
+        with:
+
+            suite-id: reporting-integration
+
+            commit-sha:
+                ${{ needs.validate-execution.outputs.commit_sha }}
+
+            browser:
+                ${{ needs.validate-execution.outputs.browser }}
+
+
+    # ==========================================
+    # OFFICIAL REPORTING PORTAL EXECUTION
+    # ==========================================
+
+    official-reporting-portal:
+
+        name: 🖥️ Official Reporting Portal
+
+        needs:
+            - validate-execution
+
+        if: >-
+            ${{
+                needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.official_eligible == 'true' &&
+                needs.validate-execution.outputs.publication_eligible == 'true' &&
+                needs.validate-execution.outputs.historical_retention_eligible == 'true'
+            }}
+
+        uses: ./.github/workflows/reusable-official-suite.yml
+
+        with:
+
+            suite-id: reporting-portal
+
+            commit-sha:
+                ${{ needs.validate-execution.outputs.commit_sha }}
+
+            browser:
+                ${{ needs.validate-execution.outputs.browser }}
+
+
+    # ==========================================
+    # UNIFIED MULTI-SUITE AGGREGATION
+    # ==========================================
+
+    aggregate-official-results:
+
+        name: 📊 Aggregate Official QA Results
+
+        needs:
+
+            - validate-execution
+
+            - official-end-to-end
+
+            - official-reporting-integration
+
+            - official-reporting-portal
+
+        if: >-
+            ${{
+                !cancelled() &&
+                needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.official_eligible == 'true' &&
+                needs.validate-execution.outputs.publication_eligible == 'true' &&
+                needs.validate-execution.outputs.historical_retention_eligible == 'true'
+            }}
+
+        runs-on: ubuntu-latest
+
+        timeout-minutes: 15
+
+        env:
+
+            SOURCE_SHA:
+                ${{ needs.validate-execution.outputs.commit_sha }}
+
+        steps:
+
+            # ---------- Repository Preparation ----------
+
+            - name: 📥 Checkout Official Source
+              uses: actions/checkout@v4
+              with:
+                ref: ${{ needs.validate-execution.outputs.commit_sha }}
+                persist-credentials: false
+
+            - name: ⚙️ Setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                node-version: 22
+
+            # ---------- Shared Execution Context ----------
+
+            - name: 📥 Download Official Execution Context
+              uses: actions/download-artifact@v4
+              with:
+                name: official-execution-context-attempt-${{ github.run_attempt }}
+                path: official-reporting-results
+
+            # ---------- Execution Identity Validation ----------
+
+            - name: 🛡️ Verify Official Execution Identity
+              shell: bash
+              run: |
+                node --input-type=commonjs <<'NODE'
+
+                const fs = require('node:fs');
+
+                const context = JSON.parse(
+                    fs.readFileSync(
+                        'official-reporting-results/execution-context.json',
+                        'utf8'
+                    )
+                );
+
+                const expected = {
+
+                    repository:
+                        process.env.GITHUB_REPOSITORY,
+
+                    runId:
+                        process.env.GITHUB_RUN_ID,
+
+                    runAttempt:
+                        process.env.GITHUB_RUN_ATTEMPT,
+
+                    commitSha:
+                        process.env.SOURCE_SHA
+
+                };
+
+                for (
+                    const [field, value]
+                    of Object.entries(expected)
+                ) {
+
+                    if (
+                        !value ||
+                        String(context[field]) !== value
+                    ) {
+
+                        throw new Error(
+                            `Official execution identity mismatch: ${field}`
+                        );
+                    }
+                }
+
+                console.log(
+                    'Official aggregation identity verified.'
+                );
+
+                NODE
+
+            # ---------- Official Suite Artifacts ----------
+
+            - name: 📥 Download Official Suite Results
+              id: download_suite_results
+              continue-on-error: true
+              uses: actions/download-artifact@v4
+              with:
+                pattern: official-suite-*-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/downloaded-suites
+                merge-multiple: false
+
+            # ---------- Unified Manifest Generation ----------
+
+            - name: 📊 Generate Multi-Suite Manifest
+              id: generate_manifest
+              continue-on-error: true
+              shell: bash
+              env:
+                SUITE_JOB_STATUSES: >-
+                    {
+                        "end-to-end": "${{ needs.official-end-to-end.result }}",
+                        "reporting-integration": "${{ needs.official-reporting-integration.result }}",
+                        "reporting-portal": "${{ needs.official-reporting-portal.result }}"
+                    }
+              run: |
+                npm run generate:multi-suite-manifest
+
+            # ---------- Unified Manifest Artifact ----------
+
+            - name: 📦 Upload Multi-Suite Execution Manifest
+              id: upload_manifest
+              if: >-
+                ${{
+                    !cancelled() &&
+                    hashFiles('official-reporting-results/multi-suite-manifest.json') != ''
+                }}
+              uses: actions/upload-artifact@v4
+              with:
+                name: official-multi-suite-manifest-attempt-${{ github.run_attempt }}
+                path: |
+                    official-reporting-results/execution-context.json
+                    official-reporting-results/multi-suite-manifest.json
+                if-no-files-found: error
+                retention-days: 14
+
+            # ---------- Unified Execution Summary ----------
+
+            - name: 📝 Generate Multi-Suite Execution Summary
+              if: ${{ !cancelled() }}
+              shell: bash
+              run: |
+                node --input-type=commonjs <<'NODE'
+
+                const fs = require('node:fs');
+
+                const file =
+                    'official-reporting-results/multi-suite-manifest.json';
+
+                const lines = [
+
+                    '## 📊 Unified Official QA Execution',
+
+                    ''
+                ];
+
+                if (!fs.existsSync(file)) {
+
+                    lines.push(
+                        'Multi-suite execution manifest is unavailable.'
+                    );
+
+                } else {
+
+                    const manifest = JSON.parse(
+                        fs.readFileSync(file, 'utf8')
+                    );
+
+                    lines.push(
+
+                        '| Execution Information | Value |',
+
+                        '|---|---|',
+
+                        `| Publication ID | ${manifest.publicationId} |`,
+
+                        `| Execution Type | ${manifest.executionType} |`,
+
+                        `| Workflow Run ID | ${manifest.runId} |`,
+
+                        `| Run Attempt | ${manifest.runAttempt} |`,
+
+                        `| Commit SHA | ${manifest.commitSha} |`,
+
+                        `| Release Tag | ${manifest.releaseTag ?? 'N/A'} |`,
+
+                        `| Overall Status | ${manifest.status} |`,
+
+                        `| Complete | ${manifest.complete} |`,
+
+                        `| Reporting Data Available | ${manifest.reportingDataAvailable} |`,
+
+                        `| Publication Eligible | ${manifest.publicationEligible} |`,
+
+                        `| Historical Retention Eligible | ${manifest.historicalRetentionEligible} |`,
+
+                        '',
+
+                        '### Suite Execution Results',
+
+                        '',
+
+                        '| Suite | Status | Total | Passed | Failed | Flaky | Skipped |',
+
+                        '|---|---|---:|---:|---:|---:|---:|'
+                    );
+
+                    for (const suite of manifest.suites) {
+
+                        lines.push(
+
+                            `| ${suite.suiteName} | ` +
+
+                            `${suite.status} | ` +
+
+                            `${suite.metrics?.total ?? 'N/A'} | ` +
+
+                            `${suite.metrics?.passed ?? 'N/A'} | ` +
+
+                            `${suite.metrics?.failed ?? 'N/A'} | ` +
+
+                            `${suite.metrics?.flaky ?? 'N/A'} | ` +
+
+                            `${suite.metrics?.skipped ?? 'N/A'} |`
+                        );
+                    }
+                }
+
+                fs.appendFileSync(
+
+                    process.env.GITHUB_STEP_SUMMARY,
+
+                    lines.join('\n') + '\n'
+                );
+
+                NODE
+
+            # ---------- Final Execution Enforcement ----------
+
+            - name: 🔒 Enforce Unified QA Execution Status
+              if: ${{ !cancelled() }}
+              shell: bash
+              env:
+                DOWNLOAD_OUTCOME: ${{ steps.download_suite_results.outcome }}
+                MANIFEST_OUTCOME: ${{ steps.generate_manifest.outcome }}
+                UPLOAD_OUTCOME: ${{ steps.upload_manifest.outcome }}
+              run: |
+                if [[ "$UPLOAD_OUTCOME" != "success" ]]; then
+                    echo "::error::Unified execution manifest is unavailable."
+                    exit 1
+                fi
+
+                if [[ "$DOWNLOAD_OUTCOME" != "success" ]]; then
+                    echo "::error::One or more suite artifacts could not be downloaded."
+                    exit 1
+                fi
+
+                if [[ "$MANIFEST_OUTCOME" != "success" ]]; then
+                    echo "::error::One or more official QA suites did not pass."
+                    exit 1
+                fi
+
+                echo "Unified official QA execution completed successfully."
