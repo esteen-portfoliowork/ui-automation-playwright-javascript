@@ -429,7 +429,7 @@ function buildMultiSuiteManifest({
                 result.report?.available === true
         );
 
-    // ---------- Standardized Reporting Readiness ----------
+    // ---------- Standardized End-to-End Readiness ----------
 
     const endToEndSuite = results.find(
 
@@ -444,6 +444,23 @@ function buildMultiSuiteManifest({
     const standardizedEndToEndReady =
 
         endToEndSuite?.standardizedReport?.ready === true;
+
+    // ---------- Standardized Integration Readiness ----------
+
+    const integrationSuite = results.find(
+
+        result =>
+
+            result.suiteId === 'reporting-integration'
+    );
+
+    const standardizedIntegrationAvailable =
+
+        integrationSuite?.standardizedReport?.available === true;
+
+    const standardizedIntegrationReady =
+
+        integrationSuite?.standardizedReport?.ready === true;
 
     return {
 
@@ -523,23 +540,6 @@ function buildMultiSuiteManifest({
             results
     };
 }
-
-// ---------- Standardized Integration Readiness ----------
-
-const integrationSuite = results.find(
-
-    result =>
-
-        result.suiteId === 'reporting-integration'
-);
-
-const standardizedIntegrationAvailable =
-
-    integrationSuite?.standardizedReport?.available === true;
-
-const standardizedIntegrationReady =
-
-    integrationSuite?.standardizedReport?.ready === true;
 
 // ---------- Read JSON ----------
 
