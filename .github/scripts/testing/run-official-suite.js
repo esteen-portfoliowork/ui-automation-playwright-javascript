@@ -25,6 +25,16 @@ const {
 
 } = require('../core/suite-execution');
 
+const {
+
+    readStructuredResults,
+
+    determineIntegrationStatus
+
+} = require(
+    '../core/reporting-integration-results'
+);
+
 // ---------- Repository Paths ----------
 
 const ROOT_DIR = path.resolve(
@@ -138,11 +148,35 @@ function buildSuiteCommand({
 
         const files =
             discoverIntegrationTests(
+
                 path.join(
+
                     rootDir,
+
                     suite.testDirectory
                 )
             );
+
+        const reporterPath = path.join(
+
+            rootDir,
+
+            '.github/scripts/reporters/node-test-json-reporter.cjs'
+        );
+
+        const rawReportPath = path.join(
+
+            outputDirectory,
+
+            suite.rawReportFile
+        );
+
+        const structuredReportPath = path.join(
+
+            outputDirectory,
+
+            suite.reportFile
+        );
 
         return {
 
@@ -156,6 +190,16 @@ function buildSuiteCommand({
                 '--test-concurrency=1',
 
                 '--test-reporter=tap',
+
+                `--test-reporter-destination=${rawReportPath}`,
+
+                `--test-reporter=${reporterPath}`,
+
+                `--test-reporter-destination=${structuredReportPath}`,
+
+                '--test-reporter=spec',
+
+                '--test-reporter-destination=stdout',
 
                 ...files
             ],
@@ -520,10 +564,7 @@ async function runOfficialSuite(suiteId) {
 
             logFile,
 
-            tapFile:
-                suite.runner === 'node'
-                    ? reportFile
-                    : null,
+            tapFile: null,
 
             timeoutMs:
                 suite.timeoutMs
@@ -551,14 +592,52 @@ async function runOfficialSuite(suiteId) {
             );
         }
 
-        status = determineSuiteStatus({
+        // ---------- Suite-Specific Status Classification ----------
 
-            exitCode,
+        if (suite.runner === 'node') {
 
-            metrics,
+            const structuredReport =
+                readStructuredResults(
+                    reportFile
+                );
 
-            executionError: error
-        });
+            status =
+                determineIntegrationStatus({
+
+                    exitCode,
+
+                    report: structuredReport,
+
+                    executionError: error
+                });
+
+            if (
+
+                status === SUITE_STATUS.ERROR &&
+
+                !error
+            ) {
+
+                error =
+
+                    structuredReport.executionErrors.length > 0
+
+                        ? 'Reporting Integration execution errors were detected.'
+
+                        : 'Reporting Integration execution and result status are inconsistent.';
+            }
+
+        } else {
+
+            status = determineSuiteStatus({
+
+                exitCode,
+
+                metrics,
+
+                executionError: error
+            });
+        }
 
         if (
             status === SUITE_STATUS.ERROR &&
