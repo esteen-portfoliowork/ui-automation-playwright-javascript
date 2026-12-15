@@ -10,12 +10,14 @@
     "clean:reports:preview": "node .github/scripts/maintenance/cleanup-generated-reports.js --dry-run",
     "clean:reports": "node .github/scripts/maintenance/cleanup-generated-reports.js --execute",
     "generate:multi-suite-manifest": "node .github/scripts/reporting/generate-multi-suite-manifest.js",
+    "generate:e2e-report": "node .github/scripts/reporting/generate-end-to-end-report.js",
     "generate:official-execution": "node .github/scripts/reporting/generate-official-execution.js",
     "report:dashboard": "playwright show-report dashboard-test-report",
     "serve:dashboard": "http-server site -a 127.0.0.1 -p 8080 -c-1",
     "test:dashboard": "playwright test --config=playwright.dashboard.config.js",
     "test:dashboard:ui": "playwright test --config=playwright.dashboard.config.js --ui",
     "test:dashboard:headed": "playwright test --config=playwright.dashboard.config.js --headed",
+    "test:e2e-reporting": "node --test .github/scripts/tests/end-to-end-reporting.test.js .github/scripts/tests/generate-end-to-end-report.test.js",
     "test:frontend-contract": "node --test .github/scripts/tests/validate-frontend-contract.test.mjs",
     "test:maintenance": "node --test .github/scripts/tests/cleanup-generated-reports.test.js",
     "test:multi-suite": "node --test .github/scripts/tests/suite-execution.test.js .github/scripts/tests/multi-suite-manifest.test.js",
@@ -49,6 +51,7 @@
   "homepage": "https://github.com/esteen-portfoliowork/ui-automation-playwright-javascript#readme",
   "devDependencies": {
     "@playwright/test": "^1.64.1",
+    "allure-commandline": "2.46.2",
     "allure-playwright": "^3.14.0",
     "http-server": "^14.1.1"
   }

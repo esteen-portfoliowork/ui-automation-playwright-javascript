@@ -131,6 +131,19 @@ const UNIT_TEST_SUITES = [
         ]
     },
 
+    // ---------- End-to-End Reporting ----------
+
+    {
+        name: 'Standardized End-to-End Reporting',
+
+        files: [
+
+            '.github/scripts/tests/end-to-end-reporting.test.js',
+
+            '.github/scripts/tests/generate-end-to-end-report.test.js'
+        ]
+    },
+
 ];
 
 // ---------- Excluded Test Directories ----------

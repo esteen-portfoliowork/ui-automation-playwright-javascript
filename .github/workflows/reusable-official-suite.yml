@@ -83,6 +83,15 @@ jobs:
               run: |
                 npx playwright install --with-deps chromium
 
+            # ---------- Allure Preparation ----------
+
+            - name: ☕ Setup Java for Allure
+              if: ${{ inputs.suite-id == 'end-to-end' }}
+              uses: actions/setup-java@v4
+              with:
+                distribution: temurin
+                java-version: '17'
+
             # ---------- Official Suite Execution ----------
 
             - name: ▶️ Execute Official QA Suite
@@ -93,6 +102,115 @@ jobs:
                 set -euo pipefail
 
                 node .github/scripts/testing/run-official-suite.js "$SUITE_ID"
+
+            # ---------- End-to-End Analytics ----------
+
+            - name: 📊 Generate Official End-to-End Analytics
+              id: e2e_analytics
+              if: >-
+                ${{
+                  !cancelled() &&
+                  inputs.suite-id == 'end-to-end' &&
+                  hashFiles('official-reporting-results/suites/end-to-end/suite-result.json') != '' &&
+                  hashFiles('official-reporting-results/suites/end-to-end/results.json') != ''
+                }}
+              continue-on-error: true
+              shell: bash
+              env:
+                QA_JSON_REPORT_FILE: official-reporting-results/suites/end-to-end/results.json
+                QA_ANALYTICS_OUTPUT_FILE: official-reporting-results/suites/end-to-end/analytics.json
+                QA_EXECUTION_CONTEXT_FILE: official-reporting-results/execution-context.json
+              run: |
+                set -euo pipefail
+
+                node --input-type=commonjs <<'NODE'
+
+                const {
+                    readEndToEndResults
+                } = require(
+                    './.github/scripts/core/end-to-end-reporting'
+                );
+
+                const suite = require(
+                    './official-reporting-results/suites/end-to-end/suite-result.json'
+                );
+
+                const result = readEndToEndResults(
+                    process.env.QA_JSON_REPORT_FILE,
+                    suite
+                );
+
+                if (!result.available) {
+                    throw new Error(result.reason);
+                }
+
+                NODE
+
+                node .github/scripts/analytics/generate-analytics.js
+
+            # ---------- End-to-End Allure Report ----------
+
+            - name: 📑 Generate Official End-to-End Allure Report
+              id: e2e_allure_report
+              if: >-
+                ${{
+                  !cancelled() &&
+                  inputs.suite-id == 'end-to-end' &&
+                  (
+                    steps.suite_execution.outcome == 'success' ||
+                    steps.suite_execution.outcome == 'failure'
+                  )
+                }}
+              continue-on-error: true
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                SUITE_DIRECTORY="official-reporting-results/suites/end-to-end"
+
+                ALLURE_RESULTS="$SUITE_DIRECTORY/allure-results"
+                ALLURE_REPORT="$SUITE_DIRECTORY/allure-report"
+
+                if [[ ! -d "$ALLURE_RESULTS" ]]; then
+
+                  echo "::error::Allure results directory is unavailable."
+                  exit 1
+
+                fi
+
+                if [[ -z "$(find "$ALLURE_RESULTS" -type f -name '*-result.json' -print -quit)" ]]; then
+
+                  echo "::error::Allure test results are unavailable."
+                  exit 1
+
+                fi
+
+                npx --no-install allure generate \
+                  "$ALLURE_RESULTS" \
+                  --clean \
+                  -o "$ALLURE_REPORT"
+
+                if [[ ! -s "$ALLURE_REPORT/index.html" ]]; then
+
+                  echo "::error::Allure HTML report was not generated."
+                  exit 1
+
+                fi
+
+                echo "Official Allure report generated successfully."
+
+            # ---------- Standardized End-to-End Dataset ----------
+
+            - name: 📊 Generate Standardized End-to-End Report
+              id: standardized_e2e_report
+              if: >-
+                ${{
+                  !cancelled() &&
+                  inputs.suite-id == 'end-to-end' &&
+                  hashFiles('official-reporting-results/suites/end-to-end/suite-result.json') != ''
+                }}
+              continue-on-error: true
+              run: npm run generate:e2e-report
 
             # ---------- Official Suite Artifacts ----------
 
@@ -113,6 +231,7 @@ jobs:
                 if-no-files-found: error
                 retention-days: 14
 
+            
             # ---------- Official Suite Summary ----------
 
             - name: 📝 Generate Suite Execution Summary
@@ -121,6 +240,10 @@ jobs:
               env:
                 TEST_OUTCOME: ${{ steps.suite_execution.outcome }}
                 UPLOAD_OUTCOME: ${{ steps.upload_suite_results.outcome }}
+                ANALYTICS_OUTCOME: ${{ steps.e2e_analytics.outcome }}
+                ALLURE_OUTCOME: ${{ steps.e2e_allure_report.outcome }}
+                E2E_REPORT_OUTCOME: ${{ steps.standardized_e2e_report.outcome }}
+                SUITE_ARTIFACT_URL: ${{ steps.upload_suite_results.outputs.artifact-url }}
               run: |
                 {
                     echo "## 🧪 Official QA Suite Execution"
@@ -135,7 +258,101 @@ jobs:
                     echo "| Execution Result | ${TEST_OUTCOME:-skipped} |"
                     echo "| Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
                     echo ""
+
+                    if [[ "$SUITE_ID" == "end-to-end" ]]; then
+
+                        echo "### 📊 Standardized End-to-End Reporting"
+                        echo ""
+                        echo "| Reporting Component | Result |"
+                        echo "|---|---|"
+                        echo "| Application, Module and Tag Analytics | ${ANALYTICS_OUTCOME:-skipped} |"
+                        echo "| Allure HTML Report | ${ALLURE_OUTCOME:-skipped} |"
+                        echo "| Standardized End-to-End Dataset | ${E2E_REPORT_OUTCOME:-skipped} |"
+                        echo ""
+
+                        echo "### 🔗 End-to-End Reports"
+                        echo ""
+
+                        if [[ -n "$SUITE_ARTIFACT_URL" ]]; then
+
+                            echo "- [Download End-to-End Suite Artifacts]($SUITE_ARTIFACT_URL)"
+
+                            if [[ -s "official-reporting-results/suites/end-to-end/playwright-report/index.html" ]]; then
+                                echo "  - Playwright HTML: \`playwright-report/index.html\`"
+                            else
+                                echo "  - Playwright HTML: Unavailable"
+                            fi
+
+                            if [[ -s "official-reporting-results/suites/end-to-end/allure-report/index.html" ]]; then
+                                echo "  - Allure HTML: \`allure-report/index.html\`"
+                            else
+                                echo "  - Allure HTML: Unavailable"
+                            fi
+
+                            if [[ -s "official-reporting-results/suites/end-to-end/analytics.json" ]]; then
+                                echo "  - Analytics Dataset: \`analytics.json\`"
+                            else
+                                echo "  - Analytics Dataset: Unavailable"
+                            fi
+
+                            if [[ -s "official-reporting-results/suites/end-to-end/end-to-end-report.json" ]]; then
+                                echo "  - Standardized Dataset: \`end-to-end-report.json\`"
+                            else
+                                echo "  - Standardized Dataset: Unavailable"
+                            fi
+
+                        else
+
+                            echo "End-to-End report artifact is unavailable."
+
+                        fi
+
+                        echo ""
+
+                    fi
+
                 } >> "$GITHUB_STEP_SUMMARY"
+
+            # ---------- End-to-End Reporting Enforcement ----------
+
+            - name: 🔒 Enforce End-to-End Reporting Completeness
+              id: e2e_reporting_enforcement
+              if: >-
+                ${{
+                  !cancelled() &&
+                  inputs.suite-id == 'end-to-end'
+                }}
+              shell: bash
+              env:
+                ANALYTICS_OUTCOME: ${{ steps.e2e_analytics.outcome }}
+                ALLURE_OUTCOME: ${{ steps.e2e_allure_report.outcome }}
+                REPORT_OUTCOME: ${{ steps.standardized_e2e_report.outcome }}
+              run: |
+                set -euo pipefail
+
+                REPORTING_FAILED=0
+
+                if [[ "$ANALYTICS_OUTCOME" != "success" ]]; then
+                    echo "::error::Official End-to-End analytics are unavailable."
+                    REPORTING_FAILED=1
+                fi
+
+                if [[ "$ALLURE_OUTCOME" != "success" ]]; then
+                    echo "::error::Official Allure report is unavailable."
+                    REPORTING_FAILED=1
+                fi
+
+                if [[ "$REPORT_OUTCOME" != "success" ]]; then
+                    echo "::error::Standardized End-to-End reporting is incomplete."
+                    REPORTING_FAILED=1
+                fi
+
+                if [[ "$REPORTING_FAILED" -ne 0 ]]; then
+                    echo "::error::End-to-End reporting completeness validation failed."
+                    exit 1
+                fi
+
+                echo "End-to-End reporting completeness validation passed."
 
             # ---------- Final Status Enforcement ----------
 
@@ -157,3 +374,5 @@ jobs:
                 fi
 
                 echo "Official suite execution completed successfully."
+
+            

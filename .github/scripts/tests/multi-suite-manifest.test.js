@@ -116,6 +116,29 @@ function createResult(
             }
         }),
 
+        ...(suiteId === 'end-to-end'
+
+            ? {
+
+                standardizedReport: {
+
+                    available: true,
+
+                    ready: true,
+
+                    artifactName:
+                        'official-suite-end-to-end-attempt-1',
+
+                    relativePath:
+                        'end-to-end-report.json',
+
+                    reason: null
+                }
+            }
+
+            : {}
+        ),
+
         ...overrides
     };
 }
@@ -505,5 +528,107 @@ test('MSM-016: ineligible execution cannot generate official manifest', () => {
         }),
 
         /not eligible/
+    );
+});
+
+
+test('MSM-017: complete End-to-End report enables reporting readiness', () => {
+
+    const manifest = build(
+
+        createResults()
+    );
+
+    assert.equal(
+
+        manifest.standardizedReporting.endToEndAvailable,
+
+        true
+    );
+
+    assert.equal(
+
+        manifest.standardizedReporting.endToEndReady,
+
+        true
+    );
+
+    assert.equal(
+
+        manifest.readyForReportingValidation,
+
+        true
+    );
+});
+
+test('MSM-018: missing standardized report blocks reporting readiness', () => {
+
+    const results = createResults();
+
+    const endToEnd = results.find(
+
+        result =>
+            result.suiteId === 'end-to-end'
+    );
+
+    delete endToEnd.standardizedReport;
+
+    const manifest = build(results);
+
+    assert.equal(
+
+        manifest.reportingDataAvailable,
+
+        true
+    );
+
+    assert.equal(
+
+        manifest.standardizedReporting.endToEndAvailable,
+
+        false
+    );
+
+    assert.equal(
+
+        manifest.readyForReportingValidation,
+
+        false
+    );
+});
+
+test('MSM-019: incomplete standardized report blocks reporting readiness', () => {
+
+    const results = createResults();
+
+    const endToEnd = results.find(
+
+        result =>
+            result.suiteId === 'end-to-end'
+    );
+
+    endToEnd.standardizedReport.ready = false;
+
+    const manifest = build(results);
+
+    assert.equal(
+
+        manifest.standardizedReporting.endToEndAvailable,
+
+        true
+    );
+
+    assert.equal(
+
+        manifest.standardizedReporting.endToEndReady,
+
+        false
+    );
+
+    assert.equal(
+
+        manifest.readyForReportingValidation,
+
+        false
     );
 });
