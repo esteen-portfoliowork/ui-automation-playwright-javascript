@@ -17,6 +17,8 @@ on:
       - 'package-lock.json'
       - '.github/workflows/dashboard-validation.yml'
       - '.github/scripts/validation/**'
+      - '.github/scripts/core/reporting-portal-results.js'
+      - '.github/scripts/reporting/generate-reporting-portal-report.js'
       - '.github/config/**'
       - 'config/**'
 
@@ -30,6 +32,11 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/dashboard-validation.yml'
+      - '.github/scripts/validation/**'
+      - '.github/scripts/core/reporting-portal-results.js'
+      - '.github/scripts/reporting/generate-reporting-portal-report.js'
+      - '.github/config/**'
+      - 'config/**'
 
   workflow_dispatch:
     inputs:
@@ -240,15 +247,6 @@ jobs:
             dashboard-test-report/
             dashboard-test-results/
           if-no-files-found: warn
-          retention-days: 7
-
-      - name: 📁 Upload Dashboard Test Evidence
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: dashboard-regression-evidence
-          path: dashboard-test-results/
-          if-no-files-found: ignore
           retention-days: 7
 
       - name: 📝 Generate Dashboard Regression Summary
