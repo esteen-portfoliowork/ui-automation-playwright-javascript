@@ -287,23 +287,66 @@ jobs:
                     echo "| Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
                     echo ""
 
+                    # ---------- Reporting Integration Summary ----------
+
                     if [[ "$SUITE_ID" == "reporting-integration" ]]; then
-                      echo ""
-                      echo "### Structured Reporting Integration"
-                      echo ""
-                      echo "| Reporting Component | Result |"
-                      echo "|---|---|"
-                      echo "| Structured Integration Dataset | ${INTEGRATION_REPORT_OUTCOME:-skipped} |"
+
+                        echo "### Structured Reporting Integration"
+                        echo ""
+                        echo "| Reporting Component | Result |"
+                        echo "|---|---|"
+                        echo "| Structured Integration Dataset | ${INTEGRATION_REPORT_OUTCOME:-skipped} |"
+                        echo ""
+
                     fi
 
+                    # ---------- Reporting Portal Summary ----------
+
                     if [[ "$SUITE_ID" == "reporting-portal" ]]; then
-                        echo ""
+
                         echo "### 🖥️ Reporting Portal Regression"
                         echo ""
                         echo "| Reporting Component | Result |"
                         echo "|---|---|"
                         echo "| Standardized Portal Dataset | ${PORTAL_REPORT_OUTCOME:-skipped} |"
+                        echo ""
+
+                        echo "### 🔗 Reporting Portal Reports"
+                        echo ""
+
+                        if [[ -n "$SUITE_ARTIFACT_URL" ]]; then
+
+                            echo "- [Download Reporting Portal Suite Artifacts]($SUITE_ARTIFACT_URL)"
+
+                            if [[ -s "official-reporting-results/suites/reporting-portal/playwright-report/index.html" ]]; then
+                                echo "  - Playwright HTML: \`playwright-report/index.html\`"
+                            else
+                                echo "  - Playwright HTML: Unavailable"
+                            fi
+
+                            if [[ -s "official-reporting-results/suites/reporting-portal/results.json" ]]; then
+                                echo "  - Playwright JSON: \`results.json\`"
+                            else
+                                echo "  - Playwright JSON: Unavailable"
+                            fi
+
+                            if [[ -s "official-reporting-results/suites/reporting-portal/reporting-portal-report.json" ]]; then
+                                echo "  - Standardized Dataset: \`reporting-portal-report.json\`"
+                            else
+                                echo "  - Standardized Dataset: Unavailable"
+                            fi
+
+                        else
+
+                            echo "Reporting Portal report artifact is unavailable."
+
+                        fi
+
+                        echo ""
+
                     fi
+
+                    # ---------- End-to-End Summary ----------
 
                     if [[ "$SUITE_ID" == "end-to-end" ]]; then
 
