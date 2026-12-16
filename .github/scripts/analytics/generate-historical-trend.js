@@ -145,7 +145,8 @@ function indicator(favorable) {
 // ---------- find the previous successful run ----------
 const previous = [...runs]
     .reverse()
-    .find(run => run.successful === true);
+    .find(run => run.successful === true &&
+        (!process.env.GITHUB_RUN_ID || String(run.runId) !== process.env.GITHUB_RUN_ID));
 // ---------- ----------
 
 const currentDurationSeconds = durationToSeconds(current.duration);
@@ -256,8 +257,8 @@ const markdownRows = metrics.map(metric => {
 const heading = !historyData.valid
     ? `Historical data is unavailable: ${historyData.reason}`
     : previous
-        ? `Compared with successful main run #${previous.runNumber || 'N/A'}`
-        : 'No previous successful main run is available yet.';
+        ? `Compared with successful official run #${previous.runNumber || 'N/A'}`
+        : 'No previous successful official run is available yet.';
 
 // markdown for the change
 const markdown = [
@@ -277,67 +278,6 @@ writeMarkdown(
     markdown
 );
 
-// ---------- Save current execution to history ----------
-const currentRun = {
-    runNumber: Number(process.env.GITHUB_RUN_NUMBER || 0),
-    runId: process.env.GITHUB_RUN_ID || null,
-    runUrl: process.env.RUN_URL || null,
-    eventName: process.env.GITHUB_EVENT_NAME || 'unknown',
-
-    total: current.total,
-    passed: current.passed,
-    failed: current.failed,
-    flaky: current.flaky,
-    skipped: current.skipped,
-
-    passRate: current.passRate,
-    failRate: current.failRate,
-    flakyRate: current.flakyRate,
-
-    durationSeconds: currentDurationSeconds,
-
-    successful: current.total > 0 && current.failed === 0,
-
-    generatedAt: new Date().toISOString()
-};
-
-// Save every valid execution for stability analysis.
-// Keep the successful flag for existing historical comparisons.
-if (currentRun.total > 0 && historyData.valid) {
-    const updatedRuns = [
-        ...runs,
-        currentRun
-    ].slice(-30);
-
-    fs.mkdirSync('history', { recursive: true });
-
-    fs.writeFileSync(
-        historyPath,
-        JSON.stringify(
-            { runs: updatedRuns },
-            null,
-            2
-        ),
-        'utf8'
-    );
-
-    console.log(
-        `Historical execution #${currentRun.runNumber} saved.`
-    );
-} else if (!historyData.valid) {
-    console.warn(
-        'Historical execution not saved because existing history is invalid.'
-    );
-} else {
-    console.log(
-        'Historical execution not saved: no test results available.'
-    );
-}
-// ---------- ----------
-
-const delimiter = 'HISTORICAL_TREND_EOF';
-
-// log console
-console.log('✅ Historical test trend generated.');
+// Official history is read-only here. The official CI retention job owns writes.
+console.log('✅ Historical test trend generated (read-only).');
 console.log(markdown);
-// ---------- ----------
