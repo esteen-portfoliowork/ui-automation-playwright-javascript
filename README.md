@@ -693,6 +693,92 @@ The standardized Reporting Integration report retains the shared publication ide
 
 Official publication and historical retention remain governed by the centralized reporting publication eligibility policy.
 
+## 🖥️ Reporting Portal Regression Results
+
+The framework provides standardized Reporting Portal regression reporting as a dedicated suite within the unified QA execution platform.
+
+### Execution Scope
+
+Reporting Portal tests validate dashboard functionality, reporting presentation, data availability handling, responsive behavior, and other portal regression scenarios.
+
+These results remain independent of application End-to-End metrics and quality intelligence calculations.
+
+### Reporting Configuration
+
+The Reporting Portal suite uses:
+
+`playwright.dashboard.config.js`
+
+The dedicated browser project is:
+
+`dashboard-chromium`
+
+### Generated Reports
+
+Regular dashboard validation generates:
+
+- `dashboard-test-report/index.html`
+- `dashboard-test-report/results.json`
+- `dashboard-test-results/`
+
+Official Reporting Portal execution generates:
+
+`official-reporting-results/suites/reporting-portal/reporting-portal-report.json`
+
+### Supported Metrics
+
+| Metric | Description |
+|---|---|
+| Total | Total dashboard test outcomes |
+| Passed | Expected successful test outcomes |
+| Failed | Unexpected test outcomes |
+| Flaky | Tests that succeed following unsuccessful attempts |
+| Skipped | Tests that did not execute |
+| Executed | Passed, failed and flaky outcomes |
+| Pass Rate | Passed and flaky outcomes divided by total |
+
+Retry attempts are preserved without increasing the total test count.
+
+### Test Data Source
+
+| Data Source | Description |
+|---|---|
+| FIXTURE | Controlled synthetic dashboard data |
+| LIVE | Actual dashboard execution data |
+| MIXED | Combination of fixture and live data |
+| UNKNOWN | Data source cannot be established |
+
+Fixture identification is based on explicit test annotations.
+
+Fixture application metrics must not be treated as actual official application execution results.
+
+### Failure Evidence
+
+Failed and flaky dashboard tests retain available failure messages, screenshots, videos, trace files, retry attempts, and HTML reporting references.
+
+Hosted evidence URLs are assigned during publication.
+
+### Reporting Isolation
+
+Reporting Portal output directories remain separate from application End-to-End reporting directories.
+
+Portal regression execution does not overwrite application reports, application analytics, or Allure results.
+
+### Available Commands
+
+| Command | Description |
+|---|---|
+| `npm run generate:portal-report` | Generate standardized Portal reporting |
+| `npm run test:portal-reporting` | Execute Portal reporting utility tests |
+| `npm run test:multi-suite` | Validate unified multi-suite aggregation |
+| `npx playwright test --config=playwright.dashboard.config.js` | Execute dashboard browser regression tests |
+
+### Unified Reporting
+
+The standardized Portal report retains the official publication identity and contributes to unified reporting readiness alongside End-to-End and Reporting Integration datasets.
+
+Application quality metrics and Reporting Portal regression metrics remain independent.
+
 ## Features
 
 ### 🧪 Automation

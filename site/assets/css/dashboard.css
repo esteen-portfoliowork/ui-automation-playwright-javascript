@@ -547,3 +547,77 @@
         width: 100%;
     }
 }
+
+/* ---------- Reporting Portal Regression ---------- */
+
+.portal-metrics-grid {
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(auto-fit, minmax(120px, 1fr));
+
+    gap: 1rem;
+
+    margin-block: 1rem;
+}
+
+.portal-metric-card {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 0.5rem;
+
+    padding: 1rem;
+
+    border: 1px solid
+        var(--border-color, currentColor);
+
+    border-radius: 0.75rem;
+}
+
+.portal-metric-label {
+
+    font-size: 0.875rem;
+
+    opacity: 0.8;
+}
+
+.portal-metric-value {
+
+    font-size: 1.5rem;
+
+    font-weight: 600;
+}
+
+.portal-report-links {
+
+    display: flex;
+
+    flex-wrap: wrap;
+
+    gap: 1rem;
+
+    margin-top: 1rem;
+}
+
+#portal-regression-content details {
+
+    margin-block: 0.75rem;
+
+    padding: 0.75rem;
+
+    border: 1px solid
+        var(--border-color, currentColor);
+
+    border-radius: 0.5rem;
+}
+
+#portal-regression-content pre {
+
+    white-space: pre-wrap;
+
+    overflow-wrap: anywhere;
+}

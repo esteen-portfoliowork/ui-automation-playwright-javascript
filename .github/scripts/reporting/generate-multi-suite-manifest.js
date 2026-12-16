@@ -23,6 +23,19 @@ const {
     './generate-reporting-integration-report'
 );
 
+const {
+    validatePortalIdentity
+} = require(
+    './generate-reporting-portal-report'
+);
+
+const {
+    calculatePortalMetrics,
+    resolveSuiteDataSource
+} = require(
+    '../core/reporting-portal-results'
+);
+
 // ---------- Repository Paths ----------
 
 const ROOT_DIR = path.resolve(
@@ -462,6 +475,23 @@ function buildMultiSuiteManifest({
 
         integrationSuite?.standardizedReport?.ready === true;
 
+    // ---------- Standardized Portal Readiness ----------
+
+    const portalSuite = results.find(
+
+        result =>
+
+            result.suiteId === 'reporting-portal'
+    );
+
+    const standardizedPortalAvailable =
+
+        portalSuite?.standardizedReport?.available === true;
+
+    const standardizedPortalReady =
+
+        portalSuite?.standardizedReport?.ready === true;
+
     return {
 
         schemaVersion: '1.0.0',
@@ -499,7 +529,13 @@ function buildMultiSuiteManifest({
                 standardizedIntegrationAvailable,
 
             integrationReady:
-                standardizedIntegrationReady
+                standardizedIntegrationReady,
+
+            portalAvailable:
+                standardizedPortalAvailable,
+
+            portalReady:
+                standardizedPortalReady
         },
 
         // Necessary data readiness flag.
@@ -513,7 +549,9 @@ function buildMultiSuiteManifest({
 
             standardizedEndToEndReady &&
 
-            standardizedIntegrationReady,
+            standardizedIntegrationReady &&
+
+            standardizedPortalReady,
 
         summary: {
 
@@ -894,6 +932,324 @@ function readStandardizedIntegrationReport({
     }
 }
 
+// ---------- Validate Standardized Reporting Portal Report ----------
+
+function readStandardizedPortalReport({
+
+    artifactDirectory,
+
+    suiteResult,
+
+    context
+
+}) {
+
+    const reportPath = path.join(
+
+        artifactDirectory,
+
+        'reporting-portal-report.json'
+    );
+
+    try {
+
+        const report = readJson(reportPath);
+
+        const identity =
+            createPublicationIdentity(context);
+
+        validatePortalIdentity({
+
+            ...report.execution,
+
+            publicationId:
+                report.publicationId,
+
+            suiteId:
+                report.suiteId,
+
+            status:
+                report.status
+
+        }, identity);
+
+        if (
+
+            report.schemaVersion !== '1.0.0' ||
+
+            typeof report.readyForReportingValidation
+                !== 'boolean' ||
+
+            typeof report.availability?.results
+                !== 'boolean'
+        ) {
+
+            throw new Error(
+
+                'Invalid standardized Reporting Portal structure.'
+            );
+        }
+
+        if (report.availability.results === true) {
+
+            if (!Array.isArray(report.tests)) {
+
+                throw new Error(
+
+                    'Portal test details are unavailable.'
+                );
+            }
+
+            const ids = new Set();
+
+            for (const test of report.tests) {
+
+                if (
+
+                    typeof test.id !== 'string' ||
+
+                    typeof test.name !== 'string' ||
+
+                    ids.has(test.id)
+                ) {
+
+                    throw new Error(
+
+                        'Invalid or duplicate portal test record.'
+                    );
+                }
+
+                ids.add(test.id);
+            }
+
+            const calculated =
+                calculatePortalMetrics(report.tests);
+
+            const fields = [
+
+                'total',
+
+                'executed',
+
+                'passed',
+
+                'failed',
+
+                'flaky',
+
+                'skipped',
+
+                'passRate'
+            ];
+
+            for (const field of fields) {
+
+                if (
+
+                    calculated[field] !==
+                    report.metrics?.[field]
+                ) {
+
+                    throw new Error(
+
+                        `Standardized portal metric mismatch: ${field}`
+                    );
+                }
+
+                if (
+
+                    field !== 'passRate' &&
+
+                    calculated[field] !==
+                    suiteResult.metrics?.[field]
+                ) {
+
+                    throw new Error(
+
+                        `Portal suite metric mismatch: ${field}`
+                    );
+                }
+            }
+
+            const dataSource =
+                resolveSuiteDataSource(
+                    report.tests
+                );
+
+            if (
+
+                dataSource !==
+                report.execution.dataSource
+            ) {
+
+                throw new Error(
+
+                    'Portal data source classification mismatch.'
+                );
+            }
+
+            const assert =
+                require('node:assert/strict');
+
+            assert.deepEqual(
+
+                report.failedTests,
+
+                report.tests.filter(
+
+                    test =>
+                        test.status === 'FAILED'
+                ),
+
+                'Portal failed test records mismatch.'
+            );
+
+            assert.deepEqual(
+
+                report.flakyTests,
+
+                report.tests.filter(
+
+                    test =>
+                        test.status === 'FLAKY'
+                ),
+
+                'Portal flaky test records mismatch.'
+            );
+
+            // Check native result statistics.
+
+            const native =
+                readJson(
+
+                    path.join(
+
+                        artifactDirectory,
+
+                        'results.json'
+                    )
+                );
+
+            const {
+                validateNativeMetrics
+            } = require(
+                '../core/reporting-portal-results'
+            );
+
+            validateNativeMetrics(
+
+                native,
+
+                calculated
+            );
+        }
+
+        const requiredAvailability = [
+
+            'results',
+
+            'metrics',
+
+            'testDetails',
+
+            'executionTiming',
+
+            'dataSource',
+
+            'htmlReport',
+
+            'jsonReport'
+        ];
+
+        const ready =
+
+            report.readyForReportingValidation === true &&
+
+            [
+
+                'PASSED',
+
+                'FAILED'
+
+            ].includes(report.status) &&
+
+            report.status === suiteResult.status &&
+
+            requiredAvailability.every(
+
+                field =>
+
+                    report.availability[field] === true
+            );
+
+        if (ready) {
+
+            for (const file of [
+
+                'results.json',
+
+                'playwright-report/index.html'
+
+            ]) {
+
+                const filePath = path.join(
+
+                    artifactDirectory,
+
+                    file
+                );
+
+                if (
+
+                    !fs.existsSync(filePath) ||
+
+                    !fs.statSync(filePath).isFile() ||
+
+                    fs.statSync(filePath).size === 0
+                ) {
+
+                    throw new Error(
+
+                        `Required portal evidence missing: ${file}`
+                    );
+                }
+            }
+        }
+
+        return {
+
+            available: true,
+
+            ready,
+
+            reason:
+
+                ready
+
+                    ? null
+
+                    : 'Standardized Reporting Portal data is incomplete.'
+        };
+
+    } catch (error) {
+
+        return {
+
+            available: false,
+
+            ready: false,
+
+            reason:
+
+                error.code === 'ENOENT'
+
+                    ? 'Standardized Reporting Portal evidence is unavailable.'
+
+                    : error.message
+        };
+    }
+}
+
 // ---------- Generate Manifest ----------
 
 function generateMultiSuiteManifest({
@@ -1066,6 +1422,45 @@ function generateMultiSuiteManifest({
             };
         }
 
+        // ---------- Standardized Reporting Portal ----------
+
+        if (suiteId === 'reporting-portal') {
+
+            const standardized =
+                readStandardizedPortalReport({
+
+                    artifactDirectory,
+
+                    suiteResult: result,
+
+                    context
+                });
+
+            result.standardizedReport = {
+
+                available:
+                    standardized.available,
+
+                ready:
+                    standardized.ready,
+
+                artifactName:
+
+                    `official-suite-reporting-portal-attempt-${context.runAttempt}`,
+
+                relativePath:
+
+                    standardized.available
+
+                        ? 'reporting-portal-report.json'
+
+                        : null,
+
+                reason:
+                    standardized.reason
+            };
+        }
+
         suiteResults.push(result);
     }
 
@@ -1209,5 +1604,7 @@ module.exports = {
 
     readStandardizedEndToEndReport,
 
-    readStandardizedIntegrationReport
+    readStandardizedIntegrationReport,
+
+    readStandardizedPortalReport
 };

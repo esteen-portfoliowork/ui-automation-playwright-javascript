@@ -277,6 +277,15 @@ function buildSuiteCommand({
             settings.environment;
     }
 
+    // ---------- Reporting Portal Project ----------
+
+    if (suite.id === 'reporting-portal') {
+
+        args.push(
+            `--project=${suite.project}`
+        );
+    }
+
     return {
 
         command:

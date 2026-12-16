@@ -53,7 +53,10 @@ const GENERATED_DIRECTORIES = [
     'allure-results',
     'allure-report',
     'local-validation-results',
-    'official-reporting-results'
+    'official-reporting-results',
+    'official-reporting-results',
+    'dashboard-test-report',
+    'dashboard-test-results'
 ];
 
 // ---------- Protected Files ----------

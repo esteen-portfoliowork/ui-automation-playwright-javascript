@@ -7,11 +7,27 @@ const {
     createDashboardData
 } = require('./fixtures/dashboard-data');
 
+const {
+    DATA_SOURCES,
+    identifyDataSource
+} = require('./helpers/data-source');
+
 // ==================================================
-// Temporary dashboard debugging
+// Reporting Portal Data Source and Dashboard Debugging
 // ==================================================
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
+
+    // ---------- Reporting Portal Data Source ----------
+
+    // Identify this test as fixture-based.
+    // Identify the controlled dashboard data source.
+    identifyDataSource(
+        testInfo,
+        DATA_SOURCES.FIXTURE
+    );
+
+    // ---------- Dashboard Debugging ----------
 
     // Capture uncaught JavaScript errors.
     page.on('pageerror', error => {

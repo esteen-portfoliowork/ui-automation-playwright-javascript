@@ -225,6 +225,19 @@ jobs:
               continue-on-error: true
               run: npm run generate:integration-report
 
+            # ---------- Standardized Reporting Portal Dataset ----------
+
+            - name: 📊 Generate Standardized Reporting Portal Report
+              id: standardized_portal_report
+              if: >-
+                ${{
+                  !cancelled() &&
+                  inputs.suite-id == 'reporting-portal' &&
+                  hashFiles('official-reporting-results/suites/reporting-portal/suite-result.json') != ''
+                }}
+              continue-on-error: true
+              run: npm run generate:portal-report
+
             # ---------- Official Suite Artifacts ----------
 
             - name: 📦 Upload Official Suite Results
@@ -258,6 +271,7 @@ jobs:
                 E2E_REPORT_OUTCOME: ${{ steps.standardized_e2e_report.outcome }}
                 SUITE_ARTIFACT_URL: ${{ steps.upload_suite_results.outputs.artifact-url }}
                 INTEGRATION_REPORT_OUTCOME: ${{ steps.standardized_integration_report.outcome }}
+                PORTAL_REPORT_OUTCOME: ${{ steps.standardized_portal_report.outcome }}
               run: |
                 {
                     echo "## 🧪 Official QA Suite Execution"
@@ -273,14 +287,66 @@ jobs:
                     echo "| Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
                     echo ""
 
+                    # ---------- Reporting Integration Summary ----------
+
                     if [[ "$SUITE_ID" == "reporting-integration" ]]; then
-                      echo ""
-                      echo "### Structured Reporting Integration"
-                      echo "
-                      echo "| Reporting Component | Result |"
-                      echo "|---|---|"
-                      echo "| Structured Integration Dataset | ${INTEGRATION_REPORT_OUTCOME:-skipped} |"
+
+                        echo "### Structured Reporting Integration"
+                        echo ""
+                        echo "| Reporting Component | Result |"
+                        echo "|---|---|"
+                        echo "| Structured Integration Dataset | ${INTEGRATION_REPORT_OUTCOME:-skipped} |"
+                        echo ""
+
                     fi
+
+                    # ---------- Reporting Portal Summary ----------
+
+                    if [[ "$SUITE_ID" == "reporting-portal" ]]; then
+
+                        echo "### 🖥️ Reporting Portal Regression"
+                        echo ""
+                        echo "| Reporting Component | Result |"
+                        echo "|---|---|"
+                        echo "| Standardized Portal Dataset | ${PORTAL_REPORT_OUTCOME:-skipped} |"
+                        echo ""
+
+                        echo "### 🔗 Reporting Portal Reports"
+                        echo ""
+
+                        if [[ -n "$SUITE_ARTIFACT_URL" ]]; then
+
+                            echo "- [Download Reporting Portal Suite Artifacts]($SUITE_ARTIFACT_URL)"
+
+                            if [[ -s "official-reporting-results/suites/reporting-portal/playwright-report/index.html" ]]; then
+                                echo "  - Playwright HTML: \`playwright-report/index.html\`"
+                            else
+                                echo "  - Playwright HTML: Unavailable"
+                            fi
+
+                            if [[ -s "official-reporting-results/suites/reporting-portal/results.json" ]]; then
+                                echo "  - Playwright JSON: \`results.json\`"
+                            else
+                                echo "  - Playwright JSON: Unavailable"
+                            fi
+
+                            if [[ -s "official-reporting-results/suites/reporting-portal/reporting-portal-report.json" ]]; then
+                                echo "  - Standardized Dataset: \`reporting-portal-report.json\`"
+                            else
+                                echo "  - Standardized Dataset: Unavailable"
+                            fi
+
+                        else
+
+                            echo "Reporting Portal report artifact is unavailable."
+
+                        fi
+
+                        echo ""
+
+                    fi
+
+                    # ---------- End-to-End Summary ----------
 
                     if [[ "$SUITE_ID" == "end-to-end" ]]; then
 
@@ -400,6 +466,29 @@ jobs:
 
                 echo "Reporting Integration completeness validation passed."
 
+            # ---------- Reporting Portal Enforcement ----------
+
+            - name: 🔒 Enforce Reporting Portal Completeness
+              id: portal_reporting_enforcement
+              if: >-
+                ${{
+                  !cancelled() &&
+                  inputs.suite-id == 'reporting-portal'
+                }}
+              shell: bash
+              env:
+                REPORT_OUTCOME: ${{ steps.standardized_portal_report.outcome }}
+              run: |
+                if [[ "$REPORT_OUTCOME" != "success" ]]; then
+
+                  echo "::error::Standardized Reporting Portal data is incomplete."
+
+                  exit 1
+
+                fi
+
+                echo "Reporting Portal completeness validation passed."
+
             # ---------- Final Status Enforcement ----------
 
             - name: 🔒 Enforce Official Suite Status
@@ -420,5 +509,3 @@ jobs:
                 fi
 
                 echo "Official suite execution completed successfully."
-
-            

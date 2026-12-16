@@ -206,6 +206,8 @@ function validateSuiteConfiguration(config) {
 
         registeredSuites.add(suite.id);
 
+        // ---------- Expected Runner ----------
+
         const expectedRunner =
             suite.id === 'reporting-integration'
                 ? 'node'
@@ -218,6 +220,8 @@ function validateSuiteConfiguration(config) {
             expectedRunner === 'node'
                 ? 'node-test-json'
                 : 'playwright-json';
+
+        // ---------- Validate General Configuration ----------
 
         if (
             suite.runner !== expectedRunner ||
@@ -242,6 +246,8 @@ function validateSuiteConfiguration(config) {
             );
         }
 
+        // ---------- Validate Test Scope ----------
+
         const expectedDirectory = {
 
             'end-to-end':
@@ -264,6 +270,8 @@ function validateSuiteConfiguration(config) {
             );
         }
 
+        // ---------- Validate Playwright Configuration ----------
+
         if (expectedRunner === 'playwright') {
 
             const expectedConfig =
@@ -281,7 +289,26 @@ function validateSuiteConfiguration(config) {
             }
         }
 
-        // Validate raw TAP evidence configuration
+        // ---------- Validate Reporting Portal Configuration ----------
+
+        if (suite.id === 'reporting-portal') {
+
+            if (
+                suite.project !== 'dashboard-chromium' ||
+
+                suite.browser !== 'chromium' ||
+
+                typeof suite.requireDataSourceAnnotation !== 'boolean'
+            ) {
+
+                throw new Error(
+                    'Invalid Reporting Portal execution configuration.'
+                );
+            }
+        }
+
+        // ---------- Validate Raw TAP Evidence Configuration ----------
+
         if (
             expectedRunner === 'node' &&
             suite.rawReportFile !== 'results.tap'
@@ -292,6 +319,8 @@ function validateSuiteConfiguration(config) {
             );
         }
     }
+
+    // ---------- Validate Required Suites ----------
 
     if (
         registeredSuites.size !== SUITE_IDS.length

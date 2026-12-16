@@ -159,6 +159,20 @@ const UNIT_TEST_SUITES = [
         ]
     },
 
+    // ---------- Standardized Reporting Portal ----------
+
+    {
+
+        name: 'Standardized Reporting Portal',
+
+        files: [
+
+            '.github/scripts/tests/reporting-portal-results.test.js',
+
+            '.github/scripts/tests/generate-reporting-portal-report.test.js'
+        ]
+    },
+
 ];
 
 // ---------- Excluded Test Directories ----------

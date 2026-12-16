@@ -30,6 +30,9 @@
             "testDirectory": "tests/reporting-portal",
             "reportFormat": "playwright-json",
             "reportFile": "results.json",
+            "project": "dashboard-chromium",
+            "browser": "chromium",
+            "requireDataSourceAnnotation": true,
             "timeoutMs": 1800000
         }
     ]

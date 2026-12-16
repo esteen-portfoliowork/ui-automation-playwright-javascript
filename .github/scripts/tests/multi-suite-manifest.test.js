@@ -164,6 +164,31 @@ function createResult(
             : {}
         ),
 
+        ...(suiteId === 'reporting-portal'
+
+            ? {
+
+                standardizedReport: {
+
+                    available: true,
+
+                    ready: true,
+
+                    artifactName:
+
+                        'official-suite-reporting-portal-attempt-1',
+
+                    relativePath:
+
+                        'reporting-portal-report.json',
+
+                    reason: null
+                }
+            }
+
+            : {}
+        ),
+
         ...overrides
     };
 }
@@ -749,6 +774,102 @@ test('MSM-022: incomplete Integration reporting blocks readiness', () => {
     assert.equal(
 
         manifest.standardizedReporting.integrationReady,
+
+        false
+    );
+
+    assert.equal(
+
+        manifest.readyForReportingValidation,
+
+        false
+    );
+});
+
+test('MSM-023: all three standardized reports enable readiness', () => {
+
+    const manifest = build(
+
+        createResults()
+    );
+
+    assert.equal(
+
+        manifest.standardizedReporting.portalAvailable,
+
+        true
+    );
+
+    assert.equal(
+
+        manifest.standardizedReporting.portalReady,
+
+        true
+    );
+
+    assert.equal(
+
+        manifest.readyForReportingValidation,
+
+        true
+    );
+});
+
+test('MSM-024: missing standardized portal report blocks readiness', () => {
+
+    const results = createResults();
+
+    const portal = results.find(
+
+        item =>
+
+            item.suiteId === 'reporting-portal'
+    );
+
+    delete portal.standardizedReport;
+
+    const manifest = build(results);
+
+    assert.equal(
+
+        manifest.reportingDataAvailable,
+
+        true
+    );
+
+    assert.equal(
+
+        manifest.standardizedReporting.portalAvailable,
+
+        false
+    );
+
+    assert.equal(
+
+        manifest.readyForReportingValidation,
+
+        false
+    );
+});
+
+test('MSM-025: incomplete portal reporting blocks readiness', () => {
+
+    const results = createResults();
+
+    const portal = results.find(
+
+        item =>
+
+            item.suiteId === 'reporting-portal'
+    );
+
+    portal.standardizedReport.ready = false;
+
+    const manifest = build(results);
+
+    assert.equal(
+
+        manifest.standardizedReporting.portalReady,
 
         false
     );
