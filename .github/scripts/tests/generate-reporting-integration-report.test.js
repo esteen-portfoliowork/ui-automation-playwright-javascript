@@ -499,3 +499,16 @@ test('IRG-006: preserves execution identity and timing', t => {
         'qa-framework-123456-1'
     );
 });
+test('IRG-007: Integration common summary survives artifact validation', t => {
+    const workspace = createWorkspace(t);
+    const report = generateReportingIntegrationReport({rootDir: workspace.rootDir});
+    const context = JSON.parse(fs.readFileSync(path.join(workspace.rootDir, 'official-reporting-results/execution-context.json'), 'utf8'));
+    const {readStandardizedIntegrationReport} = require('../reporting/generate-multi-suite-manifest');
+    const args = {artifactDirectory: workspace.suiteDirectory, context, suiteResult: workspace.suiteResult};
+    const valid = readStandardizedIntegrationReport(args);
+    assert.equal(valid.ready, true, valid.reason);
+    assert.deepEqual(valid.commonSummary, report.commonSummary);
+    delete report.commonSummary;
+    writeJson(path.join(workspace.suiteDirectory, 'reporting-integration-report.json'), report);
+    assert.equal(readStandardizedIntegrationReport(args).available, false);
+});
