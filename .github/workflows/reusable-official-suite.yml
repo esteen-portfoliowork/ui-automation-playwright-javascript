@@ -289,7 +289,7 @@ jobs:
                     if [[ "$SUITE_ID" == "reporting-integration" ]]; then
                       echo ""
                       echo "### Structured Reporting Integration"
-                      echo "
+                      echo ""
                       echo "| Reporting Component | Result |"
                       echo "|---|---|"
                       echo "| Structured Integration Dataset | ${INTEGRATION_REPORT_OUTCOME:-skipped} |"
