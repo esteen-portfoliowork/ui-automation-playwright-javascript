@@ -281,6 +281,24 @@ function validateSuiteConfiguration(config) {
             }
         }
 
+        // ---------- Validate Reporting Portal Configuration ----------
+
+        if (suite.id === 'reporting-portal') {
+
+            if (
+                suite.project !== 'dashboard-chromium' ||
+
+                suite.browser !== 'chromium' ||
+
+                typeof suite.requireDataSourceAnnotation !== 'boolean'
+            ) {
+
+                throw new Error(
+                    'Invalid Reporting Portal execution configuration.'
+                );
+            }
+        }
+
         // Validate raw TAP evidence configuration
         if (
             expectedRunner === 'node' &&
