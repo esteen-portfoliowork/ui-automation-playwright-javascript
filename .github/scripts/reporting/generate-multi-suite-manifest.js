@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { SCHEMA_VERSION, validateCommonSummary } = require('../core/suite-reporting-contract');
 
 const {
     SUITE_IDS,
@@ -496,6 +497,8 @@ function buildMultiSuiteManifest({
 
         schemaVersion: '1.0.0',
 
+        commonSummarySchemaVersion: SCHEMA_VERSION,
+
         ...identity,
 
         generatedAt:
@@ -630,6 +633,8 @@ function readStandardizedEndToEndReport({
         const identity =
             createPublicationIdentity(context);
 
+        const commonSummary = validateCommonSummary(report, context, suiteResult);
+
         validateEndToEndIdentity({
 
             ...report.execution,
@@ -755,6 +760,8 @@ function readStandardizedEndToEndReport({
 
             available: true,
 
+            commonSummary,
+
             ready,
 
             report,
@@ -821,6 +828,8 @@ function readStandardizedIntegrationReport({
 
         const identity =
             createPublicationIdentity(context);
+
+        const commonSummary = validateCommonSummary(report, context, suiteResult);
 
         validateIntegrationIdentity({
 
@@ -906,6 +915,8 @@ function readStandardizedIntegrationReport({
 
             available: true,
 
+            commonSummary,
+
             ready:
                 expected.readyForReportingValidation,
 
@@ -957,6 +968,8 @@ function readStandardizedPortalReport({
 
         const identity =
             createPublicationIdentity(context);
+
+        const commonSummary = validateCommonSummary(report, context, suiteResult);
 
         validatePortalIdentity({
 
@@ -1220,6 +1233,8 @@ function readStandardizedPortalReport({
 
             available: true,
 
+            commonSummary,
+
             ready,
 
             reason:
@@ -1367,6 +1382,8 @@ function generateMultiSuiteManifest({
                 ready:
                     standardized.ready,
 
+                commonSummary: standardized.commonSummary ?? null,
+
                 artifactName:
                     `official-suite-end-to-end-attempt-${context.runAttempt}`,
 
@@ -1404,6 +1421,8 @@ function generateMultiSuiteManifest({
 
                 ready:
                     standardized.ready,
+
+                commonSummary: standardized.commonSummary ?? null,
 
                 artifactName:
 
@@ -1443,6 +1462,8 @@ function generateMultiSuiteManifest({
 
                 ready:
                     standardized.ready,
+
+                commonSummary: standardized.commonSummary ?? null,
 
                 artifactName:
 
