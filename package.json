@@ -35,6 +35,7 @@
     "test:reporting-integration:metrics": "node --test tests/reporting-integration/metrics-consistency.test.js",
     "test:reporting-integration:governance": "node --test tests/reporting-integration/governance-integration.test.js",
     "test:reporting-integration:availability": "node --test tests/reporting-integration/availability-integration.test.js",
+    "test:suite-reporting-contract": "node --test .github/scripts/tests/suite-reporting-contract.test.js",
     "test:unit": "node .github/scripts/testing/run-unit-tests.js",
     "test:unit-runner": "node --test .github/scripts/tests/run-unit-tests.test.js",
     "test:validation": "node --test .github/scripts/tests/validate-repository.test.js",
