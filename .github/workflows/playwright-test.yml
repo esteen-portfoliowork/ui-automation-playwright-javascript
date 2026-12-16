@@ -295,6 +295,10 @@ jobs:
         id: portal_reporting_unit_tests
         run: npm run test:portal-reporting
 
+      - name: 🧪 Validate Unified Suite Reporting Contract
+        id: suite_reporting_contract_tests
+        run: npm run test:suite-reporting-contract
+
       # ---------- Repository Validation Summary ----------
 
       - name: 📝 Generate Repository Validation Summary
@@ -312,6 +316,7 @@ jobs:
           E2E_REPORTING_TEST_OUTCOME: ${{ steps.e2e_reporting_unit_tests.outcome }}
           INTEGRATION_REPORTING_TEST_OUTCOME: ${{ steps.integration_reporting_unit_tests.outcome }}
           PORTAL_REPORTING_TEST_OUTCOME: ${{ steps.portal_reporting_unit_tests.outcome }}
+          SUITE_REPORTING_CONTRACT_OUTCOME: ${{ steps.suite_reporting_contract_tests.outcome }}
         run: |
           {
             echo "## 🛡️ Repository Validation"
@@ -331,6 +336,7 @@ jobs:
             echo "| End-to-End Reporting Unit Tests | $E2E_REPORTING_TEST_OUTCOME |"
             echo "| Structured Reporting Integration Unit Tests | $INTEGRATION_REPORTING_TEST_OUTCOME |"
             echo "| Reporting Portal Reporting Unit Tests | $PORTAL_REPORTING_TEST_OUTCOME |"
+            echo "| Unified Suite Reporting Contract | $SUITE_REPORTING_CONTRACT_OUTCOME |"
             echo ""
             echo "### Reporting Publication Policy"
             echo ""
