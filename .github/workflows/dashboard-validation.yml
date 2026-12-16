@@ -166,12 +166,79 @@ jobs:
 
           fi
 
-      - name: 📊 Upload Dashboard Test Report
+      - name: 🛡️ Validate Dashboard Regression Results
+        id: validate_dashboard_regression_results
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          node --input-type=commonjs <<'NODE'
+
+          const {
+
+              readPortalResults
+
+          } = require(
+              './.github/scripts/core/reporting-portal-results'
+          );
+
+          const report = readPortalResults({
+
+              reportFile:
+                  'dashboard-test-report/results.json',
+
+              suiteDirectory:
+                  process.cwd(),
+
+              repositoryRoot:
+                  process.cwd()
+          });
+
+          console.table(report.metrics);
+
+          console.log(
+              'Data source:',
+              report.dataSource
+          );
+
+          console.log(
+              'Failed tests:',
+              report.failedTests.length
+          );
+
+          if (report.dataSource === 'UNKNOWN') {
+
+              throw new Error(
+                  'Dashboard test data source is unidentified.'
+              );
+          }
+
+          if (
+
+              report.executionErrors.length > 0 ||
+
+              report.interruptedTests.length > 0
+          ) {
+
+              throw new Error(
+                  'Dashboard regression execution errors were detected.'
+              );
+          }
+
+          console.log(
+              'Dashboard regression results validation passed.'
+          );
+
+          NODE
+
+      - name: 📦 Upload Dashboard Regression Reports
+        id: upload_dashboard_reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: dashboard-regression-report
-          path: dashboard-test-report/
+          name: dashboard-regression-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            dashboard-test-report/
+            dashboard-test-results/
           if-no-files-found: warn
           retention-days: 7
 
@@ -183,6 +250,142 @@ jobs:
           path: dashboard-test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: 📝 Generate Dashboard Regression Summary
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          REPORT_ARTIFACT_URL: ${{ steps.upload_dashboard_reports.outputs.artifact-url }}
+        run: |
+          node --input-type=commonjs <<'NODE'
+
+          const fs = require('node:fs');
+
+          const {
+
+              readPortalResults
+
+          } = require(
+              './.github/scripts/core/reporting-portal-results'
+          );
+
+          const lines = [
+
+              '## 🖥️ Reporting Portal Regression Results',
+
+              ''
+          ];
+
+          try {
+
+              const result = readPortalResults({
+
+                  reportFile:
+                      'dashboard-test-report/results.json',
+
+                  suiteDirectory:
+                      process.cwd(),
+
+                  repositoryRoot:
+                      process.cwd()
+              });
+
+              const metrics = result.metrics;
+
+              lines.push(
+
+                  '| Metric | Value |',
+
+                  '|---|---:|',
+
+                  `| Total | ${metrics.total} |`,
+
+                  `| Passed | ${metrics.passed} |`,
+
+                  `| Failed | ${metrics.failed} |`,
+
+                  `| Flaky | ${metrics.flaky} |`,
+
+                  `| Skipped | ${metrics.skipped} |`,
+
+                  `| Pass Rate | ${metrics.passRate ?? 'N/A'}% |`,
+
+                  `| Data Source | ${result.dataSource} |`,
+
+                  '',
+
+                  '### Failed Dashboard Tests',
+
+                  ''
+              );
+
+              const escapeCell = value =>
+
+                  String(value)
+
+                      .replace(/\|/g, '\\|')
+
+                      .replace(/[\r\n]+/g, ' ');
+
+              if (result.failedTests.length === 0) {
+
+                  lines.push(
+                      'No failed dashboard tests found.'
+                  );
+
+              } else {
+
+                  lines.push(
+
+                      '| Test | Project | Attempts |',
+
+                      '|---|---|---:|'
+                  );
+
+                  for (const test of
+                      result.failedTests.slice(0, 100)) {
+
+                      lines.push(
+
+                          `| ${escapeCell(test.name)} | ` +
+
+                          `${escapeCell(test.project)} | ` +
+
+                          `${test.attempts.length} |`
+                      );
+                  }
+              }
+
+          } catch (error) {
+
+              lines.push(
+
+                  'Dashboard regression results are unavailable.',
+
+                  '',
+
+                  error.message
+              );
+          }
+
+          if (process.env.REPORT_ARTIFACT_URL) {
+
+              lines.push(
+
+                  '',
+
+                  `[Download dashboard reports and failure evidence](${process.env.REPORT_ARTIFACT_URL})`
+              );
+          }
+
+          fs.appendFileSync(
+
+              process.env.GITHUB_STEP_SUMMARY,
+
+              lines.join('\n') + '\n'
+          );
+
+          NODE
 
       - name: 📝 Generate Dashboard Validation Summary
         if: ${{ !cancelled() }}
