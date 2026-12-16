@@ -271,6 +271,7 @@ jobs:
                 E2E_REPORT_OUTCOME: ${{ steps.standardized_e2e_report.outcome }}
                 SUITE_ARTIFACT_URL: ${{ steps.upload_suite_results.outputs.artifact-url }}
                 INTEGRATION_REPORT_OUTCOME: ${{ steps.standardized_integration_report.outcome }}
+                PORTAL_REPORT_OUTCOME: ${{ steps.standardized_portal_report.outcome }}
               run: |
                 {
                     echo "## 🧪 Official QA Suite Execution"
@@ -293,6 +294,15 @@ jobs:
                       echo "| Reporting Component | Result |"
                       echo "|---|---|"
                       echo "| Structured Integration Dataset | ${INTEGRATION_REPORT_OUTCOME:-skipped} |"
+                    fi
+
+                    if [[ "$SUITE_ID" == "reporting-portal" ]]; then
+                        echo ""
+                        echo "### 🖥️ Reporting Portal Regression"
+                        echo ""
+                        echo "| Reporting Component | Result |"
+                        echo "|---|---|"
+                        echo "| Standardized Portal Dataset | ${PORTAL_REPORT_OUTCOME:-skipped} |"
                     fi
 
                     if [[ "$SUITE_ID" == "end-to-end" ]]; then
