@@ -19,7 +19,7 @@ module.exports = defineConfig({
     workers: process.env.CI ? 2 : undefined,
     timeout: 30000,
 
-    // ---------- Reporters ----------
+    // ---------- Dashboard Reporters ----------
 
     reporter: [
         ['list'],
@@ -37,8 +37,9 @@ module.exports = defineConfig({
 
     use: {
         baseURL: 'http://127.0.0.1:8081',
+        screenshot: 'only-on-failure',
         trace: 'retain-on-failure',
-        screenshot: 'only-on-failure'
+        videos: 'retain-on-failure'
     },
 
     // ---------- Browser Projects ----------
