@@ -306,7 +306,7 @@ jobs:
 
                   `| Skipped | ${metrics.skipped} |`,
 
-                  `| Pass Rate | ${metrics.passRate ?? 'N/A'}% |`,
+                  `| Pass Rate | ${metrics.passRate == null ? 'N/A' : `${metrics.passRate}%`} |`,
 
                   `| Data Source | ${result.dataSource} |`,
 
@@ -391,7 +391,10 @@ jobs:
           TEST_SCOPE: ${{ inputs.test_scope || 'all' }}
           EXECUTION_MODE: ${{ inputs.execution_mode || 'headless' }}
           WORKERS: ${{ inputs.workers || '2' }}
+          SYNTAX_OUTCOME: ${{ steps.repository_syntax_validation.outcome }}
           TEST_OUTCOME: ${{ steps.dashboard_tests.outcome }}
+          REPORT_VALIDATION_OUTCOME: ${{ steps.validate_dashboard_regression_results.outcome }}
+          ARTIFACT_OUTCOME: ${{ steps.upload_dashboard_reports.outcome }}
         run: |
           {
             echo "## 🖥️ QA Dashboard Validation"
@@ -403,5 +406,14 @@ jobs:
             echo "| Browser | Chromium |"
             echo "| Execution Mode | $EXECUTION_MODE |"
             echo "| Workers | $WORKERS |"
-            echo "| Test Outcome | $TEST_OUTCOME |"
+
+            echo ""
+            echo "### 🛡️ Validation Status"
+            echo ""
+            echo "| Validation Component | Result |"
+            echo "|---|---|"
+            echo "| Repository Syntax | $SYNTAX_OUTCOME |"
+            echo "| Dashboard Regression Tests | $TEST_OUTCOME |"
+            echo "| Dashboard Results Validation | $REPORT_VALIDATION_OUTCOME |"
+            echo "| Report Artifact Upload | $ARTIFACT_OUTCOME |"
           } >> "$GITHUB_STEP_SUMMARY"
