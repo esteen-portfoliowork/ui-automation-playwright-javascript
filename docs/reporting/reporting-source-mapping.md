@@ -85,3 +85,13 @@ Generate all inputs from one execution. Preserve original run ID and timestamps.
 ## 5. Change checklist
 
 When a generator changes, inspect its JSON output, update the adapter mapping and validators, update fixture tests, verify the frontend against real data, and revise this document and the [data contract](dashboard-data-contract.md). Do not introduce new scoring formulas in the browser.
+## Official multi-suite source mapping (Ticket 08)
+
+| Source (relative to its official suite directory) | Producer | Common destination |
+|---|---|---|
+| `end-to-end-report.json` | `reporting/generate-end-to-end-report.js` via `core/end-to-end-reporting.js` | `commonSummary` |
+| `reporting-integration-report.json` | `reporting/generate-reporting-integration-report.js` | `commonSummary` |
+| `reporting-portal-report.json` | `reporting/generate-reporting-portal-report.js` | `commonSummary` |
+| `suite-result.json` and shared `execution-context.json` | Official suite runner and execution generator | Identity, timing and metric reconciliation |
+
+The manifest generator validates each summary with `core/suite-reporting-contract.js`, retaining it under the corresponding `suites[].standardizedReport.commonSummary`. Runner-specific evidence stays in the original suite artifact. See [Unified Test Suite Reporting Data Contract](unified-suite-reporting-contract.md).

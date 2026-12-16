@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { attachCommonSummary } = require('./suite-reporting-contract');
 
 const {
 
@@ -923,7 +924,7 @@ function buildEndToEndReport({
 
             : suiteResult.status;
 
-    return {
+    return attachCommonSummary({
 
         schemaVersion: '1.0.0',
 
@@ -1040,7 +1041,7 @@ function buildEndToEndReport({
             allureHtml.available,
 
         issues
-    };
+    }, context, suiteResult);
 }
 
 // ---------- Exports ----------

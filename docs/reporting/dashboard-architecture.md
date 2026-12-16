@@ -81,3 +81,23 @@ Run adapter unit and fixture-based component tests before browser execution. Ver
 - [Reporting source mapping](reporting-source-mapping.md)
 - [Local reporting generation](local-reporting-generation.md)
 - [Troubleshooting](dashboard-troubleshooting.md)
+## Official multi-suite contract extension (Ticket 08)
+
+The legacy application dashboard flow above remains operational. Official suite execution produces three runner-specific standardized reports that expose a common versioned summary. The aggregation boundary validates each summary before including it in the unified manifest. Historical retention and publication of the combined data remain separate stages.
+
+```mermaid
+flowchart TD
+    A[Official execution context] --> B[End-to-End suite]
+    A --> C[Reporting Integration suite]
+    A --> D[Reporting Portal suite]
+    B --> E[Standardized E2E report]
+    C --> F[Standardized Integration report]
+    D --> G[Standardized Portal report]
+    E --> H[Common summary contract validation]
+    F --> H
+    G --> H
+    H --> I[Multi-suite manifest]
+    I --> J[Future unified dashboard and history]
+```
+
+See [Unified Test Suite Reporting Data Contract](unified-suite-reporting-contract.md).

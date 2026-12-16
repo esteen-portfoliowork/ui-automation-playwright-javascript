@@ -758,3 +758,16 @@ test('ERG-012: report references do not fabricate publication URLs', t => {
         null
     );
 });
+// Ticket 08: Validate the actual generated contract at the aggregation boundary.
+test('ERG-013: E2E common summary survives artifact validation', t => {
+    const workspace = createWorkspace(t);
+    const report = generateEndToEndReport({rootDir: workspace.rootDir});
+    const {readStandardizedEndToEndReport} = require('../reporting/generate-multi-suite-manifest');
+    const args = {artifactDirectory: workspace.suiteDirectory, context: workspace.context, suiteResult: workspace.suiteResult};
+    const valid = readStandardizedEndToEndReport(args);
+    assert.equal(valid.ready, true, valid.reason);
+    assert.deepEqual(valid.commonSummary, report.commonSummary);
+    report.commonSummary.execution.runAttempt = '2';
+    writeJson(path.join(workspace.suiteDirectory, 'end-to-end-report.json'), report);
+    assert.equal(readStandardizedEndToEndReport(args).available, false);
+});

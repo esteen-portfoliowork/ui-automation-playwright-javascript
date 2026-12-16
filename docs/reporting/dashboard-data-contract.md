@@ -112,3 +112,6 @@ The proposed strict publication policy requires all nine source datasets, positi
 Add optional fields without breaking existing consumers. Coordinate renamed fields, changed types or semantic changes with adapter tests, frontend updates and schema versioning. Never substitute demo data for unavailable production values.
 
 See [source mapping](reporting-source-mapping.md) and [architecture](dashboard-architecture.md).
+## Unified suite summary contract (Ticket 08)
+
+The application dashboard contract described above remains unchanged. Official standardized suite reports now expose a versioned `commonSummary` and the official multi-suite manifest retains validated summaries at `suites[].standardizedReport.commonSummary`. See [Unified Test Suite Reporting Data Contract](unified-suite-reporting-contract.md) for fields, supported metrics, availability and versioning. Future aggregation may map these summaries into the dashboard's additive `reportingSuites` section; this ticket does not publish them into `site/data/dashboard.json`. Do not mix portal fixture values or Node.js metrics into the existing application quality metrics.

@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { attachCommonSummary } = require('../core/suite-reporting-contract');
 
 const {
 
@@ -448,7 +449,7 @@ function buildReportingPortalReport({
             dataSourceAvailable
         );
 
-    return {
+    return attachCommonSummary({
 
         schemaVersion: '1.0.0',
 
@@ -590,7 +591,7 @@ function buildReportingPortalReport({
         readyForReportingValidation,
 
         issues
-    };
+    }, context, suiteResult);
 }
 
 // ---------- Generate Portal Report ----------

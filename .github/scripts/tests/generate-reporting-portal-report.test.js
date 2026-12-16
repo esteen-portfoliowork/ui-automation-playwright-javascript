@@ -565,3 +565,17 @@ test('RPG-010: does not fabricate published report URLs', t => {
         null
     );
 });
+test('RPG-011: Portal common summary survives artifact validation', t => {
+    const workspace = createWorkspace(t);
+    const report = buildReportingPortalReport(workspace);
+    const {readStandardizedPortalReport} = require('../reporting/generate-multi-suite-manifest');
+    const args = {artifactDirectory: workspace.suiteDirectory, context: workspace.context, suiteResult: workspace.suiteResult};
+    const file = path.join(workspace.suiteDirectory, 'reporting-portal-report.json');
+    fs.writeFileSync(file, JSON.stringify(report));
+    const valid = readStandardizedPortalReport(args);
+    assert.equal(valid.ready, true, valid.reason);
+    assert.deepEqual(valid.commonSummary, report.commonSummary);
+    report.commonSummary.schemaVersion = '2.0.0';
+    fs.writeFileSync(file, JSON.stringify(report));
+    assert.equal(readStandardizedPortalReport(args).available, false);
+});

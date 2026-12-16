@@ -779,6 +779,74 @@ The standardized Portal report retains the official publication identity and con
 
 Application quality metrics and Reporting Portal regression metrics remain independent.
 
+## 📑 Unified Test Suite Reporting Data Contract
+
+The framework provides a versioned unified reporting contract across application End-to-End, Reporting Integration, and Reporting Portal test suites.
+
+Each standardized suite report exposes a common summary while retaining its original runner-specific evidence.
+
+### Supported Test Suites
+
+| Suite | Runner |
+|---|---|
+| End-to-End | Playwright |
+| Reporting Integration | Node.js Test Runner |
+| Reporting Portal | Playwright |
+
+### Common Reporting Schema
+
+The common summary includes:
+
+- Schema version.
+- Suite identity and execution status.
+- Shared publication identity.
+- Standardized execution metadata.
+- Consistent test metrics.
+- Metric availability.
+- Reporting validation readiness.
+
+The current common summary schema version is `1.0.0`.
+
+### Metric Availability
+
+Unsupported or unavailable metrics are represented as null.
+
+Measured zero values remain valid and available.
+
+Playwright flaky metrics and Node.js cancellation and TODO metrics retain their original runner-specific semantics.
+
+### Execution Consistency
+
+Suite reports must match the originating publication ID, repository, workflow run ID, run attempt, execution type, source commit, and release tag.
+
+Cross-execution reporting data cannot be combined.
+
+### Runner-Specific Evidence
+
+The unified summary does not replace application analytics, individual test results, TAP evidence, Playwright HTML reports, Allure reports, or failure attachments.
+
+### Unified Manifest
+
+Validated common summaries are available in:
+
+`official-reporting-results/multi-suite-manifest.json`
+
+at:
+
+`suites[].standardizedReport.commonSummary`
+
+### Validation Commands
+
+| Command | Purpose |
+|---|---|
+| `npm run test:suite-reporting-contract` | Validate common reporting contract |
+| `npm run test:multi-suite` | Validate multi-suite execution aggregation |
+| `npm run test:unit` | Execute approved framework regression tests |
+
+### Documentation
+
+See [Unified Test Suite Reporting Data Contract](docs/reporting/unified-suite-reporting-contract.md) for the complete schema, metric definitions, execution metadata, versioning policy, and validation rules.
+
 ## Features
 
 ### 🧪 Automation
