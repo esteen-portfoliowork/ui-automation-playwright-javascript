@@ -291,6 +291,10 @@ jobs:
         id: integration_reporting_unit_tests
         run: npm run test:integration-reporting
 
+      - name: 🧪 Validate Standardized Reporting Portal
+        id: portal_reporting_unit_tests
+        run: npm run test:portal-reporting
+
       # ---------- Repository Validation Summary ----------
 
       - name: 📝 Generate Repository Validation Summary
@@ -307,6 +311,7 @@ jobs:
           MULTI_SUITE_TEST_OUTCOME: ${{ steps.multi_suite_unit_tests.outcome }}
           E2E_REPORTING_TEST_OUTCOME: ${{ steps.e2e_reporting_unit_tests.outcome }}
           INTEGRATION_REPORTING_TEST_OUTCOME: ${{ steps.integration_reporting_unit_tests.outcome }}
+          PORTAL_REPORTING_TEST_OUTCOME: ${{ steps.portal_reporting_unit_tests.outcome }}
         run: |
           {
             echo "## 🛡️ Repository Validation"
@@ -325,6 +330,7 @@ jobs:
             echo "| Multi-Suite Reporting Unit Tests | $MULTI_SUITE_TEST_OUTCOME |"
             echo "| End-to-End Reporting Unit Tests | $E2E_REPORTING_TEST_OUTCOME |"
             echo "| Structured Reporting Integration Unit Tests | $INTEGRATION_REPORTING_TEST_OUTCOME |"
+            echo "| Reporting Portal Reporting Unit Tests | $PORTAL_REPORTING_TEST_OUTCOME |"
             echo ""
             echo "### Reporting Publication Policy"
             echo ""
