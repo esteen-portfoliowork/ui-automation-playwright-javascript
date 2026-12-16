@@ -71,6 +71,12 @@ import {
 
 } from './dashboard/release-analysis.js';
 
+import {
+
+    renderPortalRegression
+
+} from './dashboard/portal-regression.js';
+
 // ==================================================
 // 5. Dashboard Configuration
 // ==================================================
@@ -422,29 +428,67 @@ function renderDashboard(data) {
 		)
 	);
 
+    // ---------- Reporting Portal Regression ----------
 
-	// ---------- Release Analysis ----------
+    results.push(
 
-	results.push(
+        safeRender(
 
-		safeRender(
+            'Reporting Portal Regression',
 
-			'Release Analysis',
+            () => renderPortalRegression(
 
-			() => renderReleaseAnalysis(data),
+                $('portal-regression-content'),
 
-			[
-				'release-assessment',
-				'release-quality-chart',
-				'gates',
-				'recommendation-reasons',
-				'recommendation-actions'
-			]
-		)
-	);
+                data.reportingSuites?.reportingPortal ?? null
+            ),
+
+            ['portal-regression-content']
+        )
+    );
 
 
-	return results;
+	
+    // ---------- Release Analysis ----------
+
+    results.push(
+
+        safeRender(
+
+            'Release Analysis',
+
+            () => renderReleaseAnalysis(data),
+
+            [
+                'release-assessment',
+                'release-quality-chart',
+                'gates',
+                'recommendation-reasons',
+                'recommendation-actions'
+            ]
+        )
+    );
+
+    // ---------- Reporting Portal Regression ----------
+
+    results.push(
+
+        safeRender(
+
+            'Reporting Portal Regression',
+
+            () => renderPortalRegression(
+
+                $('portal-regression-content'),
+
+                data.reportingSuites?.reportingPortal ?? null
+            ),
+
+            ['portal-regression-content']
+        )
+    );
+
+    return results;
 }
 
 
@@ -878,6 +922,7 @@ function clearDashboard() {
     }
 
 
+    
     // --------------------------------------------------
     // 10. Reset module search input
     // --------------------------------------------------
@@ -890,6 +935,17 @@ function clearDashboard() {
         moduleSearch.value = '';
 
     }
+
+    // --------------------------------------------------
+    // 11. Reset Reporting Portal regression results
+    // --------------------------------------------------
+
+    renderPortalRegression(
+
+        $('portal-regression-content'),
+
+        null
+    );
 
 }
 
