@@ -225,6 +225,19 @@ jobs:
               continue-on-error: true
               run: npm run generate:integration-report
 
+            # ---------- Standardized Reporting Portal Dataset ----------
+
+            - name: 📊 Generate Standardized Reporting Portal Report
+              id: standardized_portal_report
+              if: >-
+                ${{
+                  !cancelled() &&
+                  inputs.suite-id == 'reporting-portal' &&
+                  hashFiles('official-reporting-results/suites/reporting-portal/suite-result.json') != ''
+                }}
+              continue-on-error: true
+              run: npm run generate:portal-report
+
             # ---------- Official Suite Artifacts ----------
 
             - name: 📦 Upload Official Suite Results
@@ -399,6 +412,29 @@ jobs:
                 fi
 
                 echo "Reporting Integration completeness validation passed."
+
+            # ---------- Reporting Portal Enforcement ----------
+
+            - name: 🔒 Enforce Reporting Portal Completeness
+              id: portal_reporting_enforcement
+              if: >-
+                ${{
+                  !cancelled() &&
+                  inputs.suite-id == 'reporting-portal'
+                }}
+              shell: bash
+              env:
+                REPORT_OUTCOME: ${{ steps.standardized_portal_report.outcome }}
+              run: |
+                if [[ "$REPORT_OUTCOME" != "success" ]]; then
+
+                  echo "::error::Standardized Reporting Portal data is incomplete."
+
+                  exit 1
+
+                fi
+
+                echo "Reporting Portal completeness validation passed."
 
             # ---------- Final Status Enforcement ----------
 
