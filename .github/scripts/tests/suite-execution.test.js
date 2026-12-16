@@ -618,3 +618,76 @@ test('SUE-022: rejects missing raw Integration evidence configuration', () => {
         /Invalid raw reporting integration/
     );
 });
+
+test('SUE-023: validates the dedicated portal browser project', () => {
+
+    const suite = resolveSuite(
+
+        CONFIG,
+
+        'reporting-portal'
+    );
+
+    assert.equal(
+
+        suite.project,
+
+        'dashboard-chromium'
+    );
+
+    assert.equal(
+
+        suite.browser,
+
+        'chromium'
+    );
+
+    assert.equal(
+
+        suite.requireDataSourceAnnotation,
+
+        true
+    );
+});
+
+test('SUE-024: rejects an incorrect portal browser project', () => {
+
+    const config = structuredClone(CONFIG);
+
+    const suite = config.suites.find(
+
+        item =>
+
+            item.id === 'reporting-portal'
+    );
+
+    suite.project = 'chromium';
+
+    assert.throws(
+
+        () => validateSuiteConfiguration(config),
+
+        /Invalid Reporting Portal execution configuration/
+    );
+});
+
+test('SUE-025: portal and E2E output directories remain isolated', () => {
+
+    const root = process.cwd();
+
+    const e2e = resolveSuiteOutputDirectory(
+
+        root,
+
+        'end-to-end'
+    );
+
+    const portal = resolveSuiteOutputDirectory(
+
+        root,
+
+        'reporting-portal'
+    );
+
+    assert.notEqual(e2e, portal);
+});
