@@ -173,6 +173,14 @@ const UNIT_TEST_SUITES = [
         ]
     },
 
+    // ---------- Unified Suite Reporting Contract ----------
+    {
+        name: 'Unified Suite Reporting Contract',
+        files: [
+            '.github/scripts/tests/suite-reporting-contract.test.js'
+        ]
+    },
+
 ];
 
 // ---------- Excluded Test Directories ----------
