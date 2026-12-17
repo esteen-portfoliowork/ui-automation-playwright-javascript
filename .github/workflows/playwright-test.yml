@@ -660,6 +660,110 @@ jobs:
         run: |
           node .github/scripts/core/run-release-governance-enforcement.js --inspect-only
 
+      - name: 🔍 Inspect Historical Bootstrap Policy
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          node <<'NODE'
+
+          const fs = require('node:fs');
+
+          const read = file => {
+
+              try {
+
+                  return JSON.parse(
+                      fs.readFileSync(file, 'utf8')
+                  );
+
+              } catch (error) {
+
+                  console.log(
+                      `${file}: ${error.message}`
+                  );
+
+                  return null;
+              }
+          };
+
+          const config = read(
+              '.github/config/quality-gates.json'
+          );
+
+          const history = read(
+              'history/previous-summary.json'
+          );
+
+          const risk = read(
+              'risk-analysis.json'
+          );
+
+          const gates = read(
+              'quality-gates.json'
+          );
+
+          const governance = read(
+              'release-governance.json'
+          );
+
+          console.log(
+              '\n========== BOOTSTRAP DIAGNOSTICS =========='
+          );
+
+          console.log(JSON.stringify({
+
+              environment: {
+
+                  githubActions:
+                      process.env.GITHUB_ACTIONS ?? null,
+
+                  workflow:
+                      process.env.GITHUB_WORKFLOW ?? null,
+
+                  event:
+                      process.env.GITHUB_EVENT_NAME ?? null,
+
+                  ref:
+                      process.env.GITHUB_REF ?? null,
+
+                  sha:
+                      process.env.GITHUB_SHA ?? null,
+
+                  historyValidated:
+                      process.env.QA_HISTORY_SNAPSHOT_VALIDATED ?? null
+              },
+
+              policy: config?.policy ?? null,
+
+              historicalRuns:
+                  history?.runs?.length ?? null,
+
+              stability:
+                  risk?.testStabilityIndex ?? null,
+
+              readiness:
+                  risk?.releaseReadiness ?? null,
+
+              recommendation:
+                  risk?.releaseRecommendation ?? null,
+
+              qualityGateStatus:
+                  gates?.status ?? null,
+
+              qualityGateSummary:
+                  gates?.summary ?? null,
+
+              governance:
+                  governance ?? null
+
+          }, null, 2));
+
+          console.log(
+              '==========================================='
+          );
+
+          NODE
+      
       - name: 🔐 Enforce Quality Gates
         id: enforce_quality_gates
         if: always()
