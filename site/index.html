@@ -353,6 +353,55 @@
                     <p class="muted"> Only validated scheduled executions contribute to historical trend calculations. </p>
                 </div>
             </section>
+            <!-- Versioned Release QA Archives -->
+            <section
+                id="release-archives"
+                class="section"
+                aria-labelledby="release-archives-heading">
+
+                <p class="eyebrow">
+                    VERSIONED QUALITY REPORTING
+                </p>
+
+                <h2 id="release-archives-heading">
+                    🗂️ Release QA Archives
+                </h2>
+
+                <div class="feature-card">
+
+                    <p class="muted">
+                        Explore retained official QA execution results
+                        for individual framework release versions.
+                    </p>
+
+                    <p id="release-archive-message" role="status">
+                        Loading release archives...
+                    </p>
+
+                    <div id="release-archive-controls" hidden>
+
+                        <label for="release-archive-selector">
+                            Select release version
+                        </label>
+
+                        <select id="release-archive-selector">
+                        </select>
+
+                    </div>
+
+                    <div
+                        id="release-archive-content"
+                        aria-live="polite">
+                    </div>
+
+                    <p class="muted">
+                        Archived test results are informational.
+                        They do not authorize application deployment.
+                    </p>
+
+                </div>
+
+            </section>
             <section id="documentation" class="section">
                 <p class="eyebrow">PROJECT RESOURCES</p>
                 <h2>Documentation</h2>
