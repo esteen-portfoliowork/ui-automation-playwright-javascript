@@ -99,14 +99,10 @@ test('creates trend reports when no historical baseline exists', (t) => {
 
     assert.match(
         markdown,
-        /No previous successful main run/i
+        /No previous successful official run/i
     );
 
-    // A valid current run should be saved for a future comparison.
-    const savedHistory = readJson(workspace, HISTORY_PATH);
-
-    assert.equal(savedHistory.runs.length, 1);
-    assert.equal(savedHistory.runs[0].total, 12);
+    assert.equal(fs.existsSync(path.join(workspace, HISTORY_PATH)), false);
 });
 
 test('uses the latest successful historical run as the baseline', (t) => {
@@ -141,10 +137,10 @@ test('uses the latest successful historical run as the baseline', (t) => {
     assert.ok(trend.baseline);
     assert.equal(trend.baseline.total, 10);
 
-    // The current run should be appended to valid history.
+    // Historical comparison is read-only.
     const savedHistory = readJson(workspace, HISTORY_PATH);
 
-    assert.equal(savedHistory.runs.length, 3);
+    assert.equal(savedHistory.runs.length, 2);
 });
 
 test('does not use an unsuccessful historical run as the baseline', (t) => {
@@ -180,7 +176,7 @@ test('does not use an unsuccessful historical run as the baseline', (t) => {
 
     assert.match(
         markdown,
-        /No previous successful main run/i
+        /No previous successful official run/i
     );
 });
 

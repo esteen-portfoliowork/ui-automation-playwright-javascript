@@ -56,7 +56,9 @@ const UNIT_TEST_SUITES = [
         name: 'Historical Reporting',
         files: [
             '.github/scripts/core/historical-data.test.js',
-            '.github/scripts/tests/generate-historical-trend.test.js'
+            '.github/scripts/tests/generate-historical-trend.test.js',
+            '.github/scripts/analytics/generate-historical-trend.test.js',
+            '.github/scripts/tests/official-history.test.js'
         ]
     },
 

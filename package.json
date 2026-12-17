@@ -28,6 +28,7 @@
     "test:official:e2e": "node .github/scripts/testing/run-official-suite.js end-to-end",
     "test:official:integration": "node .github/scripts/testing/run-official-suite.js reporting-integration",
     "test:official:portal": "node .github/scripts/testing/run-official-suite.js reporting-portal",
+    "test:official-history": "node --test .github/scripts/tests/official-history.test.js",
     "test:portal-reporting": "node --test .github/scripts/tests/reporting-portal-results.test.js .github/scripts/tests/generate-reporting-portal-report.test.js",
     "test:publication-policy": "node --test .github/scripts/tests/reporting-publication-policy.test.js",
     "test:reporting-integration": "node --test --test-concurrency=2 tests/reporting-integration/*.test.js",

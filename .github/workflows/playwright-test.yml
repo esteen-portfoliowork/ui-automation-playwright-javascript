@@ -124,14 +124,54 @@ jobs:
       - name: 📥 Checkout Code
         uses: actions/checkout@v4
 
-      - name: 📚 Restore Historical Test Data
-        id: restore_history
-        uses: actions/cache/restore@v4
-        with:
-          path: history/previous-summary.json
-          key: playwright-history-main-${{ github.run_id }}
-          restore-keys: |
-            playwright-history-main-
+      - name: 📚 Read Official Historical Test Data
+        id: read_official_history
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          HISTORY_REF="refs/heads/qa-reporting-history"
+          HISTORY_FILE="history/previous-summary.json"
+
+          mkdir -p history
+
+          # Prevent previously checked-out historical data
+          # from being treated as the latest official history.
+          rm -f "$HISTORY_FILE" "${HISTORY_FILE}.tmp"
+
+          # Check whether the official historical branch exists.
+          if git ls-remote --exit-code --heads origin "$HISTORY_REF" > /dev/null; then
+
+            echo "Official historical reporting branch found."
+
+            git fetch --no-tags --depth=1 origin "$HISTORY_REF"
+
+            # Remove temporary files if retrieval fails.
+            trap 'rm -f "${HISTORY_FILE}.tmp"' EXIT
+
+            git show "FETCH_HEAD:$HISTORY_FILE" > "${HISTORY_FILE}.tmp"
+
+            mv "${HISTORY_FILE}.tmp" "$HISTORY_FILE"
+
+            echo "Official historical data loaded successfully."
+
+          else
+
+            STATUS=$?
+
+            if [[ "$STATUS" -eq 2 ]]; then
+
+              echo "::warning::Official historical branch is not available yet. Continuing without historical data."
+
+            else
+
+              echo "::error::Unable to check the official historical branch (exit $STATUS)."
+
+              exit "$STATUS"
+
+            fi
+
+          fi
 
       - name: 📋 Execution Configuration
         if: github.event_name == 'workflow_dispatch'
@@ -658,19 +698,6 @@ jobs:
         id: breakdown
         if: always()
         run: node .github/scripts/analytics/generate-breakdown.js
-
-      - name: 💾 Save Historical Test Data
-        if: >-
-          ${{
-            !cancelled() &&
-            steps.reporting_publication_policy.outputs.historical_retention_eligible == 'true' &&
-            env.TOTAL_TESTS != '' &&
-            env.TOTAL_TESTS != '0'
-          }}
-        uses: actions/cache/save@v4
-        with:
-          path: history/previous-summary.json
-          key: playwright-history-main-${{ github.run_id }}
 
       - name: 🎭 Upload Playwright Report
         id: upload_playwright_report

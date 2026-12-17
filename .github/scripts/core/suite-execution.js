@@ -397,6 +397,25 @@ function readPlaywrightMetrics(reportFile) {
         );
     }
 
+    // Global runner errors or interrupted tests are not ordinary test failures.
+    if (report.errors !== undefined &&
+        (!Array.isArray(report.errors) || report.errors.length > 0)) {
+        throw new Error('Playwright global execution errors are present.');
+    }
+
+    function containsInterrupted(suites) {
+        return suites.some(suite =>
+            (suite.specs ?? []).some(spec =>
+                (spec.tests ?? []).some(test =>
+                    (test.results ?? []).some(result => result.status === 'interrupted')
+                )
+            ) || containsInterrupted(suite.suites ?? [])
+        );
+    }
+    if (containsInterrupted(report.suites)) {
+        throw new Error('Playwright execution was interrupted.');
+    }
+
     const fields = [
         'expected',
         'unexpected',

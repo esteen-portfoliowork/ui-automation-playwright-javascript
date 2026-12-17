@@ -116,3 +116,6 @@ Open <http://localhost:8080>. Do not use `file://` because browser fetch restric
 - [ ] No sensitive generated data is committed or published.
 
 See [troubleshooting](dashboard-troubleshooting.md) if any check fails.
+## Official history (Ticket 10)
+
+Historical trend generation is read-only with respect to `history/previous-summary.json`. A missing history file means no baseline. Local runs and validation workflows only generate trend outputs, never official records. See [Official Historical Test Trend Collection](official-historical-trend.md).

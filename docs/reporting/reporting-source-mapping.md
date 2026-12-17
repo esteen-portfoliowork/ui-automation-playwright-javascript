@@ -95,3 +95,7 @@ When a generator changes, inspect its JSON output, update the adapter mapping an
 | `suite-result.json` and shared `execution-context.json` | Official suite runner and execution generator | Identity, timing and metric reconciliation |
 
 The manifest generator validates each summary with `core/suite-reporting-contract.js`, retaining it under the corresponding `suites[].standardizedReport.commonSummary`. Runner-specific evidence stays in the original suite artifact. See [Unified Test Suite Reporting Data Contract](unified-suite-reporting-contract.md).
+
+## Official historical source
+
+`qa-reporting-history:history/previous-summary.json` is the durable official End-to-End historical source. Current-attempt unified manifests supply validated metrics; duplicate run IDs are ignored. `historical-trend.json` and `historical-test-trend.md` remain derived comparison outputs, not the historical store. See [Official historical trend](official-historical-trend.md).
