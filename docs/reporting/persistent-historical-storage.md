@@ -136,3 +136,17 @@ Persistent storage regression tests verify that:
 - Archived release records remain available outside the active historical window.
 
 Historical trend generation occurs only after successful persistent storage validation.
+
+## Versioned Release Archive Storage
+
+Release-specific QA reporting records are stored independently under the `release-archives/` directory of the authoritative historical reporting branch.
+
+Historical execution records and release archive updates use the same optimistic Git persistence mechanism.
+
+Release archives are protected against duplicate creation, conflicting release identities, incomplete reporting data, and accidental corruption.
+
+Scheduled historical retention does not remove release archive records.
+
+The first valid archived execution is retained for each release version. Subsequent reruns must not replace the original archive.
+
+See [Versioned Release QA Reporting Archives](release-archives.md) for the complete archive policy.

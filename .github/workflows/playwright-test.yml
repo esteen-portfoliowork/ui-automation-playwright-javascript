@@ -275,6 +275,11 @@ jobs:
       - name: 📦 Install Dependencies
         run: npm ci
 
+      # ---------- Release Archive Validation ----------
+
+      - name: 🗂️ Validate Release QA Archives
+        run: npm run test:release-archives
+
       # ---------- Centralized Reporting Policy ----------
 
       - name: 🛡️ Evaluate Reporting Publication Policy

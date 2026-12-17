@@ -724,6 +724,11 @@ jobs:
                 ref: qa-reporting-history
                 path: official-history-store
 
+            # ---------- Release Archive Regression Validation ----------
+
+            - name: 🧪 Validate Release Archive Implementation
+              run: npm run test:release-archives
+
             # ---------- Durable Historical and Release Storage ----------
 
             - name: 💾 Validate and Persist Official History

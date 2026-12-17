@@ -134,3 +134,17 @@ Historical reporting validation includes:
 - Rerun deduplication.
 - Stability history availability.
 - Execution identity validation.
+
+## Release-Specific Historical Reporting
+
+Official release-tag executions contribute to eligible historical trend series and may also produce dedicated release QA archives.
+
+Historical trend datasets and release archives serve different purposes.
+
+Historical trends support longitudinal quality analysis, configuration-compatible comparisons, and stability calculations.
+
+Release archives preserve the original validated reporting record associated with an individual release version.
+
+Release archive datasets must not be counted as additional historical executions when calculating the Test Stability Index.
+
+All three suite records remain independently identifiable within each release archive.
