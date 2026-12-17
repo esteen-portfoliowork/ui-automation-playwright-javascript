@@ -7,6 +7,19 @@ const { spawnSync } = require('node:child_process');
 const { updateStore, validateStore, checksum, validatePolicy } = require('../core/persistent-history');
 const { readHistoricalData } = require('../core/historical-data');
 const policy = require('../../config/historical-retention.json');
+const {
+
+    createSuiteHistoricalRecord,
+
+    selectHistoricalSeries
+
+} = require('../core/suite-history');
+
+const {
+
+    readSuiteHistoricalData
+
+} = require('../core/historical-data');
 
 const repo = 'owner/repo';
 const now = '2026-12-17T10:00:00.000Z';
@@ -21,6 +34,228 @@ function record(id = '100', overrides = {}) {
         passRate:90, failRate:0, flakyRate:0, durationSeconds:10,
         successful:true, generatedAt:'2026-12-17T09:00:00.000Z',
         ...overrides
+    };
+}
+// ---------- Multi-Suite Historical Fixture ----------
+
+function multiSuiteRecord(
+
+    id = '100',
+
+    overrides = {}
+
+) {
+
+    const base = record(id, overrides);
+
+    const suiteIds = [
+
+        'end-to-end',
+
+        'reporting-integration',
+
+        'reporting-portal'
+    ];
+
+    const suiteHistory = suiteIds.map(suiteId => {
+
+        const nodeSuite =
+
+            suiteId === 'reporting-integration';
+
+        return createSuiteHistoricalRecord({
+
+            suiteId,
+
+            status: base.status,
+
+            readyForReportingValidation: true,
+
+            availability: {
+
+                results: true,
+
+                metrics: true,
+
+                executionTiming: true
+            },
+
+            execution: {
+
+                publicationId: base.publicationId,
+
+                repository: base.repository,
+
+                runId: base.runId,
+
+                runAttempt: base.runAttempt,
+
+                commitSha: base.commitSha,
+
+                executionType: base.executionType,
+
+                releaseTag: base.releaseTag,
+
+                runner:
+
+                    nodeSuite
+
+                        ? 'node:test'
+
+                        : 'playwright',
+
+                browser:
+
+                    nodeSuite
+
+                        ? null
+
+                        : base.browser,
+
+                environment:
+
+                    suiteId === 'end-to-end'
+
+                        ? base.environment
+
+                        : null,
+
+                project:
+
+                    nodeSuite
+
+                        ? null
+
+                        : base.browser,
+
+                executionMode:
+
+                    nodeSuite
+
+                        ? null
+
+                        : 'headless',
+
+                workers:
+
+                    nodeSuite
+
+                        ? null
+
+                        : 4,
+
+                retries:
+
+                    nodeSuite
+
+                        ? null
+
+                        : 2,
+
+                nodeVersion:
+
+                    nodeSuite
+
+                        ? '22.0.0'
+
+                        : null,
+
+                dataSource: null,
+
+                fixtureBased: null,
+
+                durationMs:
+
+                    base.durationSeconds * 1000,
+
+                completedAt:
+
+                    base.generatedAt
+            },
+
+            metrics: {
+
+                total: base.total,
+
+                executed:
+
+                    base.passed +
+
+                    base.failed +
+
+                    base.flaky,
+
+                passed: base.passed,
+
+                failed: base.failed,
+
+                flaky:
+
+                    nodeSuite
+
+                        ? null
+
+                        : base.flaky,
+
+                skipped: base.skipped,
+
+                cancelled:
+
+                    nodeSuite ? 0 : null,
+
+                todo:
+
+                    nodeSuite ? 0 : null,
+
+                ordinaryFailed:
+
+                    nodeSuite
+
+                        ? base.failed
+
+                        : null,
+
+                executionErrorCount:
+
+                    nodeSuite ? 0 : null,
+
+                passRate: base.passRate,
+
+                failureRate: base.failRate,
+
+                flakyRate:
+
+                    nodeSuite
+
+                        ? null
+
+                        : base.flakyRate,
+
+                skippedRate:
+
+                    Number(
+
+                        (
+
+                            base.skipped /
+
+                            base.total *
+
+                            100
+
+                        ).toFixed(2)
+                    )
+            }
+        });
+    });
+
+    return {
+
+        ...base,
+
+        schemaVersion: '2.0.0',
+
+        suiteHistory
     };
 }
 function release(id, overrides = {}) {
@@ -244,3 +479,611 @@ test('PHS bootstrap ends after three distinct retained runs, not rerun attempts'
     assert.equal(stability.runsAnalyzed, 3);
     assert.equal(stability.score, 100);
 });
+
+test(
+
+    'SH-013: persists all three historical suites',
+
+    () => {
+
+        const input = multiSuiteRecord();
+
+        const result = first(
+
+            { runs: [] },
+
+            input
+        );
+
+        assert.equal(
+
+            result.store.archives.length,
+
+            1
+        );
+
+        const retained =
+
+            result.store.archives[0];
+
+        assert.equal(
+
+            retained.schemaVersion,
+
+            '2.0.0'
+        );
+
+        assert.deepEqual(
+
+            retained.suiteHistory,
+
+            input.suiteHistory
+        );
+
+        assert.equal(
+
+            retained.suiteHistory.length,
+
+            3
+        );
+
+        validateStore(result.store, repo);
+    }
+);
+
+test(
+
+    'SH-014: preserves legacy End-to-End history',
+
+    () => {
+
+        const result = first();
+
+        const retained =
+
+            result.store.archives[0];
+
+        assert.equal(
+
+            retained.schemaVersion,
+
+            '1.0.0'
+        );
+
+        assert.equal(
+
+            Object.hasOwn(
+
+                retained,
+
+                'suiteHistory'
+            ),
+
+            false
+        );
+
+        validateStore(result.store, repo);
+    }
+);
+
+test(
+
+    'SH-015: supports mixed historical record versions',
+
+    () => {
+
+        const previous = first().store;
+
+        const result = next(
+
+            previous,
+
+            multiSuiteRecord('101')
+        );
+
+        assert.equal(
+
+            result.store.archives.length,
+
+            2
+        );
+
+        assert.deepEqual(
+
+            result.store.archives.map(
+
+                item => item.schemaVersion
+            ),
+
+            ['1.0.0', '2.0.0']
+        );
+
+        validateStore(result.store, repo);
+    }
+);
+
+test(
+
+    'SH-016: detects modified suite historical metrics',
+
+    () => {
+
+        const result = first(
+
+            { runs: [] },
+
+            multiSuiteRecord()
+        );
+
+        const corrupted = structuredClone(
+
+            result.store
+        );
+
+        corrupted.archives[0]
+
+            .suiteHistory[0]
+
+            .metrics.passed = 999;
+
+        assert.throws(
+
+            () => validateStore(corrupted),
+
+            /checksum mismatch/i
+        );
+    }
+);
+
+test(
+
+    'SH-017: rejects duplicate historical suites',
+
+    () => {
+
+        const input = multiSuiteRecord();
+
+        input.suiteHistory[1] =
+
+            structuredClone(
+
+                input.suiteHistory[0]
+            );
+
+        assert.throws(
+
+            () => first(
+
+                { runs: [] },
+
+                input
+            ),
+
+            /Missing or duplicate historical suite/
+        );
+    }
+);
+
+test(
+
+    'SH-018: rejects incomplete multi-suite history',
+
+    () => {
+
+        const input = multiSuiteRecord();
+
+        input.suiteHistory.pop();
+
+        assert.throws(
+
+            () => first(
+
+                { runs: [] },
+
+                input
+            ),
+
+            /Multi-suite historical data is incomplete/
+        );
+    }
+);
+
+test(
+
+    'SH-019: rejects mismatched suite publication identity',
+
+    () => {
+
+        const input = multiSuiteRecord();
+
+        input.suiteHistory[1].publicationId =
+
+            'another-publication-100-1';
+
+        assert.throws(
+
+            () => first(
+
+                { runs: [] },
+
+                input
+            ),
+
+            /Historical suite identity mismatch/
+        );
+    }
+);
+
+test(
+
+    'SH-020: preserves first retained multi-suite attempt',
+
+    () => {
+
+        const previous = first(
+
+            { runs: [] },
+
+            multiSuiteRecord()
+        ).store;
+
+        const rerun = multiSuiteRecord(
+
+            '100',
+
+            {
+
+                runAttempt: '2',
+
+                publicationId: 'repo-100-2'
+            }
+        );
+
+        const result = next(
+
+            previous,
+
+            rerun
+        );
+
+        assert.equal(
+
+            result.changed,
+
+            false
+        );
+
+        assert.equal(
+
+            result.store.archives.length,
+
+            1
+        );
+
+        assert.equal(
+
+            result.store.archives[0].runAttempt,
+
+            '1'
+        );
+
+        assert.equal(
+
+            result.store.archives[0]
+
+                .suiteHistory.length,
+
+            3
+        );
+    }
+);
+
+test(
+
+    'SH-021: removes expired multi-suite executions atomically',
+
+    () => {
+
+        const previous = first(
+
+            { runs: [] },
+
+            multiSuiteRecord()
+        ).store;
+
+        const result = next(
+
+            previous,
+
+            multiSuiteRecord('101', {
+
+                generatedAt:
+
+                    '2028-01-01T00:00:00Z'
+            }),
+
+            policy,
+
+            '2028-01-01T01:00:00Z'
+        );
+
+        assert.equal(
+
+            result.store.archives.length,
+
+            1
+        );
+
+        assert.equal(
+
+            result.store.archives[0].runId,
+
+            '101'
+        );
+
+        assert.equal(
+
+            result.store.archives[0]
+
+                .suiteHistory.length,
+
+            3
+        );
+
+        validateStore(result.store, repo);
+    }
+);
+
+test(
+
+    'SH-022: reads release history outside the active window',
+
+    t => {
+
+        const settings = {
+
+            ...policy,
+
+            activeHistoryLimit: 1
+        };
+
+        const previous = first(
+
+            { runs: [] },
+
+            multiSuiteRecord('99', {
+
+                executionType: 'RELEASE_TAG',
+
+                eventName: 'push',
+
+                releaseTag: 'v0.8.0'
+            }),
+
+            settings
+        ).store;
+
+        const result = next(
+
+            previous,
+
+            multiSuiteRecord('100'),
+
+            settings
+        );
+
+        assert.equal(
+
+            result.store.runs.length,
+
+            1
+        );
+
+        assert.equal(
+
+            result.store.archives.length,
+
+            2
+        );
+
+        const file = path.join(
+
+            temp(t),
+
+            'history.json'
+        );
+
+        fs.writeFileSync(
+
+            file,
+
+            JSON.stringify(result.store)
+        );
+
+        const history = readSuiteHistoricalData(file);
+
+        assert.equal(history.valid, true);
+
+        const series = selectHistoricalSeries({
+
+            records: history.records,
+
+            suiteId: 'end-to-end',
+
+            executionType: 'RELEASE_TAG'
+        });
+
+        assert.equal(series.length, 1);
+
+        assert.equal(
+
+            series[0].releaseTag,
+
+            'v0.8.0'
+        );
+    }
+);
+
+test(
+
+    'SH-023: rejects inconsistent End-to-End projections',
+
+    () => {
+
+        const input = multiSuiteRecord();
+
+        input.suiteHistory[0].metrics.passed = 8;
+
+        input.suiteHistory[0].metrics.skipped = 2;
+
+        input.suiteHistory[0].metrics.executed = 8;
+
+        input.suiteHistory[0].metrics.passRate = 80;
+
+        input.suiteHistory[0].metrics.skippedRate = 20;
+
+        assert.throws(
+
+            () => first(
+
+                { runs: [] },
+
+                input
+            ),
+
+            /End-to-End historical projection mismatch/
+        );
+    }
+);
+
+test(
+
+    'SH-024: excludes legacy records from segmented trends',
+
+    t => {
+
+        const previous = first().store;
+
+        const result = next(
+
+            previous,
+
+            multiSuiteRecord('101')
+        );
+
+        const file = path.join(
+
+            temp(t),
+
+            'history.json'
+        );
+
+        fs.writeFileSync(
+
+            file,
+
+            JSON.stringify(result.store)
+        );
+
+        const history = readSuiteHistoricalData(file);
+
+        assert.equal(history.valid, true);
+
+        assert.equal(
+
+            history.excludedLegacyRecords,
+
+            1
+        );
+
+        assert.equal(
+
+            history.records.length,
+
+            3
+        );
+    }
+);
+
+test(
+
+    'SH-025: supports empty initialized history',
+
+    t => {
+
+        const file = path.join(
+
+            temp(t),
+
+            'history.json'
+        );
+
+        fs.writeFileSync(
+
+            file,
+
+            JSON.stringify({
+
+                runs: []
+            })
+        );
+
+        const history = readSuiteHistoricalData(file);
+
+        assert.equal(history.valid, true);
+
+        assert.equal(history.available, true);
+
+        assert.deepEqual(history.records, []);
+
+        assert.equal(
+
+            history.excludedLegacyRecords,
+
+            0
+        );
+    }
+);
+
+test(
+
+    'SH-026: excludes incompatible historical configurations',
+
+    () => {
+
+        const previous = multiSuiteRecord(
+
+            '99',
+
+            {
+
+                browser: 'firefox',
+
+                generatedAt:
+
+                    '2026-12-16T09:00:00Z'
+            }
+        );
+
+        const current = multiSuiteRecord(
+
+            '100',
+
+            {
+
+                browser: 'chromium'
+            }
+        );
+
+        const series = selectHistoricalSeries({
+
+            records: previous.suiteHistory,
+
+            suiteId: 'end-to-end',
+
+            current: current.suiteHistory[0]
+        });
+
+        assert.equal(series.length, 0);
+    }
+);

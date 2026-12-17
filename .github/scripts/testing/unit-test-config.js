@@ -59,7 +59,9 @@ const UNIT_TEST_SUITES = [
             '.github/scripts/tests/generate-historical-trend.test.js',
             '.github/scripts/analytics/generate-historical-trend.test.js',
             '.github/scripts/tests/official-history.test.js',
-            '.github/scripts/tests/persistent-history.test.js'
+            '.github/scripts/tests/persistent-history.test.js',
+            '.github/scripts/tests/suite-history.test.js',
+            '.github/scripts/tests/stability-history.test.js'
         ]
     },
 

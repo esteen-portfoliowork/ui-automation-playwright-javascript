@@ -16,6 +16,10 @@ const {
     readHistoricalData
 } = require('../core/historical-data');
 
+const {
+    resolveStabilityHistory
+} = require('../core/stability-history');
+
 // Import functions from test-data.js
 const {
     readPlaywrightResults
@@ -58,20 +62,49 @@ const flakyTests = tests.filter(
 const failedModuleCounts = {};
 const moduleRiskCounts = {};
 
+// ---------- Configuration-Aware Stability History ----------
+
 const historyPath = 'history/previous-summary.json';
 
-const historyData = readHistoricalData(historyPath);
+const stabilityHistory = resolveStabilityHistory({
 
-if (!historyData.valid) {
+    historyFile: historyPath
+});
+
+if (!stabilityHistory.available) {
+
     console.warn(
-        `⚠️ Test Stability Index unavailable: ${historyData.reason}`
+
+        `⚠️ Test Stability Index unavailable: ${stabilityHistory.reason}`
     );
 }
 
 const testStabilityIndex =
-    calculateTestStabilityIndex(
-        historyData.valid ? historyData.runs : []
-    );
+
+    stabilityHistory.available
+
+        ? calculateTestStabilityIndex(
+
+            stabilityHistory.runs
+        )
+
+        : {
+
+            available: false,
+
+            score: null,
+
+            status: 'UNKNOWN',
+
+            reason: stabilityHistory.reason,
+
+            runsAnalyzed: 0
+        };
+
+console.log(
+
+    `📚 Compatible historical executions: ${stabilityHistory.runs.length}`
+);
 // ---------- ----------
 
 // ---------- Build module metrics from normalized tests ----------

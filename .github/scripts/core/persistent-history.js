@@ -64,9 +64,26 @@ function safeRecord(record, repository) {
             throw new Error('Invalid historical execution metadata: ' + field);
         }
     }
-    const result = Object.fromEntries(RECORD_FIELDS.map(
-        key => [key, record[key] ?? null]
-    ));
+    const result = Object.fromEntries(
+
+        RECORD_FIELDS.map(
+
+            key => [key, record[key] ?? null]
+        )
+    );
+
+    // Preserve the new multi-suite historical data.
+
+    if (record.schemaVersion === '2.0.0') {
+
+        result.suiteHistory =
+
+            JSON.parse(
+
+                JSON.stringify(record.suiteHistory)
+            );
+    }
+
     return result;
 }
 

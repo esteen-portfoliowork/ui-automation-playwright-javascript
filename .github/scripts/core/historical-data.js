@@ -154,7 +154,115 @@ function readHistoricalData(filePath) {
     };
 }
 
+// ---------- Read Multi-Suite Historical Data ----------
+
+function readSuiteHistoricalData(filePath) {
+
+    const source = readHistoricalData(filePath);
+
+    if (!source.valid || !source.exists) {
+
+        return {
+
+            valid: source.valid,
+
+            available: false,
+
+            records: [],
+
+            excludedLegacyRecords: 0,
+
+            reason:
+
+                source.reason ??
+
+                'Official historical storage is unavailable.'
+        };
+    }
+
+    try {
+
+        const history = JSON.parse(
+
+            fs.readFileSync(filePath, 'utf8')
+        );
+
+        // Use retained archives so filtering is applied
+        // before the per-suite historical limit.
+
+        const runs =
+
+            history.archives ??
+
+            history.runs;
+
+        const {
+
+            validateSuiteHistoricalRecord
+
+        } = require('./suite-history');
+
+        const {
+
+            validateOfficialRecord
+
+        } = require('./official-history');
+
+        const records = [];
+
+        let excludedLegacyRecords = 0;
+
+        for (const [index, run] of runs.entries()) {
+
+            if (run.schemaVersion !== '2.0.0') {
+
+                excludedLegacyRecords++;
+
+                continue;
+            }
+
+            validateOfficialRecord(run, index);
+
+            for (const suite of run.suiteHistory) {
+
+                validateSuiteHistoricalRecord(suite);
+
+                records.push(suite);
+            }
+        }
+
+        return {
+
+            valid: true,
+
+            available: true,
+
+            records,
+
+            excludedLegacyRecords,
+
+            reason: null
+        };
+
+    } catch (error) {
+
+        return {
+
+            valid: false,
+
+            available: false,
+
+            records: [],
+
+            excludedLegacyRecords: 0,
+
+            reason: error.message
+        };
+    }
+}
+
 module.exports = {
     readHistoricalData,
-    validateHistoricalRun
+    validateHistoricalRun,
+    readSuiteHistoricalData
 };

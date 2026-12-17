@@ -894,6 +894,18 @@ dedicated `qa-reporting-history` branch.
 For more information, see the
 [Persistent Historical Reporting Storage](docs/reporting/persistent-historical-storage.md).
 
+### 📈 Multi-Suite Historical Reporting
+
+- Independent End-to-End historical trends
+- Independent Reporting Integration historical trends
+- Independent Reporting Portal historical trends
+- Scheduled and release-tag execution filtering
+- Configuration-compatible historical comparisons
+- Persistent versioned historical storage
+- Metric availability and legacy data handling
+
+[Multi-Suite Historical Trend Documentation](docs/reporting/multi-suite-historical-trends.md)
+
 ## Features
 
 ### 🧪 Automation

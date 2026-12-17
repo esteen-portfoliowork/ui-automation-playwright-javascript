@@ -4,6 +4,7 @@ const { evaluatePublicationEligibility, isValidReleaseTag } = require('./reporti
 const { createPublicationIdentity, SUITE_IDS } = require('./suite-execution');
 const { SCHEMA_VERSION } = require('./suite-reporting-contract');
 const { validateHistoricalRun } = require('./historical-data');
+const { createSuiteHistoricalRecord, validateSuiteHistoricalRecord } = require('./suite-history');
 
 const rate = (n, total) => Number((100 * n / total).toFixed(2));
 const isCount = n => Number.isSafeInteger(n) && n >= 0;
@@ -90,15 +91,24 @@ function buildHistoricalRecord({ context, manifest, config, eventPayload, env })
         return summary;
     });
     assert.equal(manifest.status, summaries.some(s => s.status === 'FAILED') ? 'FAILED' : 'PASSED');
+    // ---------- Multi-Suite Historical Records ----------
+
+    const suiteHistory = summaries.map(
+
+        summary =>
+
+            createSuiteHistoricalRecord(summary)
+    );
     const e2e = summaries.find(summary => summary.suiteId === 'end-to-end');
     const m = e2e.metrics;
     const e = e2e.execution;
     const runNumber = Number(context.runNumber);
     if (!Number.isSafeInteger(runNumber) || runNumber < 1) throw new Error('Invalid run number.');
     return {
-        schemaVersion: '1.0.0',
+        schemaVersion: '2.0.0',
         suiteId: 'end-to-end',
         ...identity,
+        suiteHistory,
         runNumber,
         runUrl: 'https://github.com/' + context.repository + '/actions/runs/' + identity.runId,
         eventName: context.eventName,
@@ -118,7 +128,7 @@ function buildHistoricalRecord({ context, manifest, config, eventPayload, env })
 function validateOfficialRecord(run, index) {
     const error = validateHistoricalRun(run, index);
     if (error) throw new Error(error);
-    if (run.schemaVersion !== '1.0.0' || run.suiteId !== 'end-to-end' ||
+    if (!['1.0.0', '2.0.0'].includes(run.schemaVersion) || run.suiteId !== 'end-to-end' ||
         !/^[^/\s]+\/[^/\s]+$/.test(run.repository || '') ||
         !/^[1-9]\d*$/.test(run.runId || '') ||
         !/^[1-9]\d*$/.test(run.runAttempt || '') ||
@@ -136,6 +146,134 @@ function validateOfficialRecord(run, index) {
           run.executionType === 'RELEASE_TAG' && run.eventName === 'push' &&
           isValidReleaseTag(run.releaseTag))) {
         throw new Error('Invalid official historical record ' + (index + 1));
+    }
+
+    // ---------- Validate Multi-Suite History ----------
+
+    if (run.schemaVersion === '2.0.0') {
+
+        if (
+
+            !Array.isArray(run.suiteHistory) ||
+
+            run.suiteHistory.length !== SUITE_IDS.length
+        ) {
+
+            throw new Error(
+                'Multi-suite historical data is incomplete.'
+            );
+        }
+
+        for (const suiteId of SUITE_IDS) {
+
+            const matches = run.suiteHistory.filter(
+
+                suite => suite.suiteId === suiteId
+            );
+
+            if (matches.length !== 1) {
+
+                throw new Error(
+                    `Missing or duplicate historical suite: ${suiteId}`
+                );
+            }
+
+            const suite = matches[0];
+
+            validateSuiteHistoricalRecord(suite);
+
+            for (const field of [
+
+                'publicationId',
+
+                'repository',
+
+                'runId',
+
+                'runAttempt',
+
+                'commitSha',
+
+                'executionType',
+
+                'releaseTag'
+
+            ]) {
+
+                assert.equal(
+
+                    suite[field],
+
+                    run[field],
+
+                    `Historical suite identity mismatch: ${field}`
+                );
+            }
+        }
+
+        const endToEnd = run.suiteHistory.find(
+
+            suite => suite.suiteId === 'end-to-end'
+        );
+
+        for (const field of [
+
+            'total',
+
+            'passed',
+
+            'failed',
+
+            'flaky',
+
+            'skipped'
+
+        ]) {
+
+            assert.equal(
+
+                endToEnd.metrics[field],
+
+                run[field],
+
+                `End-to-End historical projection mismatch: ${field}`
+            );
+        }
+
+        assert.equal(
+
+            endToEnd.status,
+
+            run.status
+        );
+
+        assert.equal(
+
+            endToEnd.metrics.durationMs / 1000,
+
+            run.durationSeconds
+        );
+
+        assert.equal(
+
+            endToEnd.generatedAt,
+
+            run.generatedAt
+        );
+
+        assert.equal(
+
+            endToEnd.configuration.browser,
+
+            run.browser
+        );
+
+        assert.equal(
+
+            endToEnd.configuration.environment,
+
+            run.environment
+        );
     }
 }
 
