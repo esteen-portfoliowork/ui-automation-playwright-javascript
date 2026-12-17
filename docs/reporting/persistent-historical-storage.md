@@ -82,3 +82,24 @@ then inspect the history branch:
 Check schemaVersion, updatedAt, policy, archives, runIndex and runs. Re-run all jobs for an already recorded
 post-migration run and verify no duplicate record. If no retention change is due, the checksum and branch
 tip must remain unchanged. Confirm ordinary validation never pushes, and corrupted snapshots are rejected.
+
+## Initial history and branch validation
+
+Test Stability Index (TSI) requires at least three distinct eligible historical runs.
+The branch-only bootstrap policy in `.github/config/quality-gates.json` is explicit:
+`policy.allowHistoryBootstrapForBranchValidation` can be set to true to allow a
+warning on PR and main-push validation while a verified, initialized official history
+contains insufficient samples. It requires all other Quality Gates to pass,
+a valid blocked governance report and no test failures. A missing branch, missing
+or corrupt history, any other unavailable/failed criterion, and manual or release
+validation remain strict. The canonical Quality Gate remains FAILED and Release
+Governance remains REVIEW REQUIRED; neither grants release authorization.
+Set the option to false to enforce the strict gate on ordinary branch validation too.
+
+The first eligible reporting-complete official run migrates the initialized empty
+legacy snapshot to the versioned store. Wait for three distinct eligible retained
+runs; retries of the same run ID do not build the baseline. Never fabricate
+historical data or create release tags merely to fill it. Once TSI is available,
+the normal gate applies automatically. The history writer still requires all
+standardized reports to be complete; actual test failures may be retained if their
+reports are valid, but infrastructure or reporting failures are not valid evidence.

@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 
 const {
 
@@ -770,4 +771,105 @@ test('ERG-013: E2E common summary survives artifact validation', t => {
     report.commonSummary.execution.runAttempt = '2';
     writeJson(path.join(workspace.suiteDirectory, 'end-to-end-report.json'), report);
     assert.equal(readStandardizedEndToEndReport(args).available, false);
+});
+
+// Exercise the actual analytics producer rather than hand-writing identity in the fixture.
+function generateAnalyticsFixture(workspace, overrides = {}, mutate = () => {}) {
+    const resultsFile = path.join(workspace.suiteDirectory, 'results.json');
+    const source = JSON.parse(fs.readFileSync(resultsFile, 'utf8'));
+    const statuses = [
+        ...Array(source.stats.expected).fill('expected'),
+        ...Array(source.stats.unexpected).fill('unexpected'),
+        ...Array(source.stats.flaky).fill('flaky'),
+        ...Array(source.stats.skipped).fill('skipped')
+    ];
+    source.suites = [{
+        file: 'sauce-demo/authentication.spec.js',
+        specs: statuses.map((status, i) => ({
+            title: 'Fixture test ' + i,
+            tags: ['@e2e'],
+            tests: [{
+                status,
+                projectName: 'chromium',
+                results: [{ status: status === 'unexpected' ? 'failed' :
+                    status === 'skipped' ? 'skipped' : 'passed', duration: 1 }]
+            }]
+        }))
+    }];
+    mutate(source);
+    writeJson(resultsFile, source);
+    const env = {
+        ...process.env,
+        QA_JSON_REPORT_FILE: resultsFile,
+        QA_ANALYTICS_OUTPUT_FILE: path.join(workspace.suiteDirectory, 'analytics.json'),
+        QA_EXECUTION_CONTEXT_FILE: path.join(workspace.resultsDirectory, 'execution-context.json'),
+        ...overrides
+    };
+    if (env.QA_EXECUTION_CONTEXT_FILE === undefined) delete env.QA_EXECUTION_CONTEXT_FILE;
+    return spawnSync(process.execPath, [
+        path.resolve(__dirname, '../analytics/generate-analytics.js')
+    ], { cwd: workspace.rootDir, env, encoding: 'utf8' });
+}
+
+test('ERG-A01 real analytics producer satisfies all canonical E2E identities', t => {
+    const workspace = createWorkspace(t);
+    const run = generateAnalyticsFixture(workspace);
+    assert.equal(run.status, 0, run.stderr);
+    const analytics = JSON.parse(fs.readFileSync(path.join(workspace.suiteDirectory, 'analytics.json')));
+    for (const [key, value] of Object.entries(createPublicationIdentity(workspace.context))) {
+        assert.equal(analytics.execution[key], value, key);
+    }
+    assert.equal(analytics.execution.totalTests, 10);
+    const report = generateEndToEndReport({rootDir: workspace.rootDir});
+    assert.equal(report.availability.analytics, true);
+    assert.equal(report.readyForReportingValidation, true);
+    assert.equal(report.commonSummary.readyForReportingValidation, true);
+});
+
+test('ERG-A02 real analytics producer rejects stale suite attempt', t => {
+    const workspace = createWorkspace(t);
+    writeJson(path.join(workspace.suiteDirectory, 'suite-result.json'), {
+        ...workspace.suiteResult, runAttempt: '2'
+    });
+    const run = generateAnalyticsFixture(workspace);
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /identity mismatch: runAttempt/);
+});
+
+test('ERG-A03 ordinary analytics works without official context', t => {
+    const workspace = createWorkspace(t);
+    const run = generateAnalyticsFixture(workspace, { QA_EXECUTION_CONTEXT_FILE: undefined });
+    assert.equal(run.status, 0, run.stderr);
+    const analytics = JSON.parse(fs.readFileSync(path.join(workspace.suiteDirectory, 'analytics.json')));
+    assert.equal(analytics.execution.totalTests, 10);
+    assert.equal(Object.hasOwn(analytics.execution, 'publicationId'), false);
+});
+
+test('ERG-A04 explicit missing context fails closed', t => {
+    const workspace = createWorkspace(t);
+    const run = generateAnalyticsFixture(workspace, {
+        QA_EXECUTION_CONTEXT_FILE: path.join(workspace.rootDir, 'missing.json')
+    });
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /ENOENT/);
+});
+
+test('ERG-A05 report stats inconsistent with official suite fail closed', t => {
+    const workspace = createWorkspace(t);
+    writeJson(path.join(workspace.suiteDirectory, 'suite-result.json'), {
+        ...workspace.suiteResult, metrics: { ...workspace.suiteResult.metrics, passed: 10, flaky: 0 }
+    });
+    const run = generateAnalyticsFixture(workspace);
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /metric mismatch/);
+});
+
+test('ERG-A06 parsed individual results must match official totals by status', t => {
+    const workspace = createWorkspace(t);
+    const run = generateAnalyticsFixture(workspace, {}, source => {
+        source.suites[0].specs[0].tests[0].status = 'unexpected';
+        source.suites[0].specs[0].tests[0].results[0].status = 'failed';
+    });
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /Normalized analytics metric mismatch/);
 });

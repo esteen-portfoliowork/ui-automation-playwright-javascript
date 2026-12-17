@@ -227,3 +227,20 @@ test('PHS-020 first migration stages creation and legacy removal as a single Git
     validateStore(JSON.parse(git(['show','HEAD:'+canonical])),repo);
     assert.equal(JSON.parse(git(['show','HEAD~1:'+legacy])).runs[0].runId,'99');
 });
+
+test('PHS bootstrap ends after three distinct retained runs, not rerun attempts', () => {
+    const { calculateTestStabilityIndex } = require('../core/quality-scoring');
+    assert.equal(calculateTestStabilityIndex([]).available, false);
+    const one = first().store;
+    assert.equal(calculateTestStabilityIndex(one.runs).available, false);
+    const retry = next(one, record('100', { runAttempt:'2', publicationId:'repo-100-2' }));
+    assert.equal(retry.store.runs.length, 1);
+    const two = next(retry.store, record('101')).store;
+    assert.equal(calculateTestStabilityIndex(two.runs).available, false);
+    const three = next(two, record('102')).store;
+    validateStore(three, repo);
+    const stability = calculateTestStabilityIndex(three.runs);
+    assert.equal(stability.available, true);
+    assert.equal(stability.runsAnalyzed, 3);
+    assert.equal(stability.score, 100);
+});

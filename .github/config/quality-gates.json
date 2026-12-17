@@ -4,7 +4,8 @@
   "enabled": true,
 
   "policy": {
-    "failOnUnavailable": true
+    "failOnUnavailable": true,
+    "allowHistoryBootstrapForBranchValidation": true
   },
 
   "enforcement": {

@@ -5,6 +5,11 @@ const {
     evaluateQualityGateEnforcement
 } = require('../core/quality-gate-enforcement');
 
+const {
+    isBootstrapBranch,
+    evaluateHistoryBootstrap
+} = require('../core/branch-history-bootstrap');
+
 const ROOT_DIR = path.resolve(__dirname, '../../..');
 
 const CONFIG_PATH = path.join(
@@ -121,7 +126,9 @@ function generateMarkdown(report) {
         '',
         '## CI/CD Decision',
         '',
-        report.exitCode === 0
+        report.status === 'WARNING'
+            ? '⚠️ Branch validation may continue. Release remains blocked.'
+            : report.exitCode === 0
             ? '✅ CI/CD is allowed to continue.'
             : '❌ CI/CD is blocked by Quality Gate enforcement.',
         ''
@@ -143,6 +150,25 @@ function main() {
             config,
             gates
         });
+
+        if (enforcement.status === 'FAILED' &&
+            isBootstrapBranch(process.env, config)) {
+            try {
+                enforcement = evaluateHistoryBootstrap({
+                    config,
+                    gates,
+                    risk: readJson(path.join(ROOT_DIR, 'risk-analysis.json')),
+                    governance: readJson(path.join(ROOT_DIR, 'release-governance.json')),
+                    governanceConfig: readJson(path.join(ROOT_DIR, '.github/config/release-governance.json')),
+                    history: readJson(path.join(ROOT_DIR, 'history/previous-summary.json')),
+                    env: process.env,
+                    strict: enforcement
+                });
+            } catch (error) {
+                // A failed bootstrap check never erases the original gate diagnostics.
+                console.error('History bootstrap not allowed: ' + error.message);
+            }
+        }
     } catch (error) {
         enforcement = {
             enforced: true,
@@ -244,6 +270,8 @@ function main() {
 
     if (report.status === 'PASSED') {
         console.log('\n✅ CI/CD Quality Gate PASSED.');
+    } else if (report.status === 'WARNING') {
+        console.warn('::warning::' + report.reason);
     } else if (report.status === 'SKIPPED') {
         console.log('\n⚪ CI/CD Quality Gate enforcement skipped.');
     } else {

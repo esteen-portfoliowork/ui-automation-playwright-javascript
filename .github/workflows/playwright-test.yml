@@ -153,19 +153,6 @@ jobs:
             echo "ENVIRONMENT=N/A" >> $GITHUB_ENV
           fi
 
-      - name: 🧾 Identify Regular Execution Type
-        shell: bash
-        run: |
-          echo "OFFICIAL_REPORTING_ELIGIBLE=false" >> "$GITHUB_ENV"
-
-          echo "EXECUTION_TYPE=$EXECUTION_TYPE" >> "$GITHUB_ENV"
-
-          echo "OFFICIAL_REPORTING_ELIGIBLE=false" >> "$GITHUB_ENV"
-
-          echo "Execution type: $EXECUTION_TYPE"
-
-          echo "Official reporting eligible: false"
-
       - name: 🧾 Capture Pull Request Details
         if: github.event_name == 'pull_request'
         env:
@@ -235,6 +222,7 @@ jobs:
           git show "FETCH_HEAD:$SOURCE" > history/previous-summary.json.tmp
           node .github/scripts/reporting/validate-history-snapshot.js history/previous-summary.json.tmp "${VALIDATION_ARGS[@]}"
           mv history/previous-summary.json.tmp history/previous-summary.json
+          echo "QA_HISTORY_SNAPSHOT_VALIDATED=true" >> "$GITHUB_ENV"
 
       - name: 🔍 Inspect Historical Data Availability
         if: always()
@@ -672,8 +660,17 @@ jobs:
         run: |
           node .github/scripts/core/run-release-governance-enforcement.js --inspect-only
 
+      - name: 🔐 Enforce Quality Gates
+        id: enforce_quality_gates
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          node .github/scripts/analytics/enforce-quality-gates.js
+          node -e "const r = require('./quality-gate-enforcement.json'); console.log('status=' + r.status)" >> "$GITHUB_OUTPUT"
+
       - name: 🔒 Enforce Release Governance
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && steps.enforce_quality_gates.outputs.status != 'WARNING'
         run: node .github/scripts/analytics/enforce-release-governance.js
 
       - name: 🧪 Validate Release Governance Generator
@@ -907,6 +904,7 @@ jobs:
         if: always()
         env:
           JOB_STATUS: ${{ job.status }}
+          VALIDATION_GATE_STATUS: ${{ steps.enforce_quality_gates.outputs.status }}
         run: |
           GATE_STATUS=$(node -e "
             const fs = require('fs');
@@ -945,7 +943,12 @@ jobs:
               ;;
 
             *)
-              if [ "$ENFORCEMENT_ENABLED" = "true" ] &&
+              if [ "$VALIDATION_GATE_STATUS" = "WARNING" ]; then
+                echo "BUILD_STATUS=PASSED_WITH_WARNING" >> "$GITHUB_ENV"
+                echo "BUILD_EMOJI=🟡" >> "$GITHUB_ENV"
+                echo "BUILD_TEXT=⚠️ Branch validation passed with insufficient official history; release remains blocked." >> "$GITHUB_ENV"
+                echo "BUILD_COLOR=warning" >> "$GITHUB_ENV"
+              elif [ "$ENFORCEMENT_ENABLED" = "true" ] &&
                 [ "$GATE_STATUS" != "PASSED" ]; then
 
                 echo "BUILD_STATUS=FAILED" >> "$GITHUB_ENV"
@@ -1493,12 +1496,6 @@ jobs:
               core.info('New Playwright PR comment created.');
             }
 
-      - name: 🔐 Enforce Quality Gates
-        id: enforce_quality_gates
-        if: always()
-        run: |
-          node .github/scripts/analytics/enforce-quality-gates.js   
-          
       - name: 📦 Upload Quality Gate Reports
         if: always()
         uses: actions/upload-artifact@v4

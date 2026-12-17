@@ -28,10 +28,21 @@ const {
 } = require('../core/test-aggregation');
 
 // ---------- Initialize variables ----------
-const officialIdentity =
-    resolveOfficialAnalyticsIdentity();
+const {
+    identity: officialIdentity,
+    metrics: officialMetrics
+} = resolveOfficialAnalyticsIdentity();
 
 const tests = readPlaywrightResults();
+if (officialMetrics) {
+    const counts = { total: tests.length, passed: 0, failed: 0, flaky: 0, skipped: 0 };
+    for (const test of tests) counts[test.status]++;
+    for (const [field, count] of Object.entries(counts)) {
+        if (count !== officialMetrics[field]) {
+            throw new Error(`Normalized analytics metric mismatch: ${field}`);
+        }
+    }
+}
 
 const analytics = {
     execution: {},
@@ -53,63 +64,6 @@ const EXCLUDED_APPLICATIONS = [
     'orange-hrm'
 ];
 
-// ---------- Official Execution Identity ----------
-
-const executionContextPath =
-    process.env.QA_EXECUTION_CONTEXT_FILE;
-
-if (executionContextPath) {
-
-    const context = JSON.parse(
-
-        fs.readFileSync(
-
-            executionContextPath,
-
-            'utf8'
-        )
-    );
-
-    const {
-        createPublicationIdentity
-    } = require('../core/suite-execution');
-
-    const identity =
-        createPublicationIdentity(context);
-
-    analytics.execution = {
-
-        ...analytics.execution,
-
-        publicationId:
-            identity.publicationId,
-
-        repository:
-            identity.repository,
-
-        runId:
-            identity.runId,
-
-        runAttempt:
-            identity.runAttempt,
-
-        executionType:
-            identity.executionType,
-
-        commitSha:
-            identity.commitSha,
-
-        releaseTag:
-            identity.releaseTag,
-
-        browser:
-            context.executionSettings.browser,
-
-        environment:
-            context.executionSettings.environment
-    };
-}
-
 // ---------- Resolve Official Analytics Execution Identity ----------
 
 function resolveOfficialAnalyticsIdentity() {
@@ -120,7 +74,7 @@ function resolveOfficialAnalyticsIdentity() {
     // Preserve existing behavior for ordinary validation.
     if (contextPath === undefined) {
 
-        return {};
+        return { identity: {}, metrics: null };
     }
 
     if (!contextPath.trim()) {
@@ -130,8 +84,6 @@ function resolveOfficialAnalyticsIdentity() {
         );
     }
 
-    const fs = require('node:fs');
-    const path = require('node:path');
 
     const {
         createPublicationIdentity
@@ -198,7 +150,19 @@ function resolveOfficialAnalyticsIdentity() {
         }
     }
 
-    return identity;
+    const { readEndToEndResults } = require('../core/end-to-end-reporting');
+    const result = readEndToEndResults(resultsPath, suiteResult);
+    if (!result.available) {
+        throw new Error(result.reason);
+    }
+    return {
+        identity: {
+            ...identity,
+            browser: context.executionSettings?.browser ?? null,
+            environment: context.executionSettings?.environment ?? null
+        },
+        metrics: result.metrics
+    };
 }
 
 // ---------- Analytics Output Configuration ----------
@@ -408,5 +372,3 @@ fs.writeFileSync(
 console.log(
     `Analytics generated: ${ANALYTICS_OUTPUT_PATH}`
 );
-
-console.log('analytics.json generated');
