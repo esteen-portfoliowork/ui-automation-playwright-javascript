@@ -667,18 +667,6 @@ jobs:
         run: |
           node .github/scripts/analytics/generate-release-governance.js
 
-      # # remove
-      # - name: 🐛 Debug Governance Report
-      #   if: always()
-      #   run: |
-      #     if [ -f release-governance.json ]; then
-      #       echo "✅ Release Governance JSON found."
-      #       cat release-governance.json
-      #     else
-      #       echo "::warning::release-governance.json was not generated."
-      #       echo "Check the Generate Release Governance step for the original error."
-      #     fi
-
       - name: 🔎 Inspect Release Governance Enforcement
         if: always()
         run: |
@@ -829,7 +817,7 @@ jobs:
             historical-test-trend.md
             risk-analysis.json
             historical-trend.json
-            notification-data.json
+            application-health.json
           if-no-files-found: warn
           retention-days: 7
 
@@ -1533,5 +1521,49 @@ jobs:
             release-governance.json
             release-governance.md
             release-exception.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      # ---------- Consolidated Final Execution Reports ----------
+
+      - name: 📦 Upload All JSON and Markdown Execution Reports
+        id: upload_all_execution_reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event_name == 'pull_request' && format('pr-complete-execution-reports-{0}-attempt-{1}', github.run_number, github.run_attempt) || format('complete-execution-reports-{0}-attempt-{1}', github.run_number, github.run_attempt) }}
+          path: |
+            analytics.json
+            application-health.json
+            risk-analysis.json
+            historical-trend.json
+            release-readiness.json
+            release-recommendations.json
+            quality-gates.json
+            quality-gate-enforcement.json
+            release-governance.json
+            release-governance-enforcement.json
+            quality-scoring-dashboard.json
+            notification-data.json
+            application-health-dashboard.md
+            module-breakdown.md
+            tag-execution-summary.md
+            top-risk-modules.md
+            failed-modules.md
+            failed-tests.md
+            flaky-tests.md
+            slowest-module.md
+            historical-test-trend.md
+            release-readiness.md
+            release-recommendations.md
+            quality-gates.md
+            quality-gate-enforcement.md
+            release-governance.md
+            release-governance-enforcement.md
+            quality-scoring-dashboard.md
+            report-links.md
+            execution-summary.md
+            pr-comment.md
+            playwright-report/results.json
           if-no-files-found: warn
           retention-days: 14
