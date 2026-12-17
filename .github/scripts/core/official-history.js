@@ -157,4 +157,4 @@ function appendHistoricalRecord(history, record) {
     return { appended: true, history: { ...history, runs } };
 }
 
-module.exports = { buildHistoricalRecord, appendHistoricalRecord };
+module.exports = { buildHistoricalRecord, appendHistoricalRecord, validateOfficialRecord };
