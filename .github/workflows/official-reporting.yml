@@ -787,6 +787,52 @@ jobs:
                 echo "::error::Unable to persist official history after five attempts."
                 exit 1
 
+            # ---------- Release Archive Catalog ----------
+
+            - name: 🗂️ Generate Release Archive Catalog
+              id: release_archive_catalog
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                npm run generate:release-archive-catalog
+
+            # ---------- Release Archive Dataset Artifact ----------
+
+            - name: 📦 Upload Release Archive Catalog
+              id: upload_release_archive_catalog
+              uses: actions/upload-artifact@v4
+              with:
+                name: official-release-archives-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/release-archives/
+                if-no-files-found: error
+                retention-days: 14
+
+            # ---------- Release Archive Summary ----------
+
+            - name: 📝 Generate Release Archive Summary
+              if: ${{ !cancelled() }}
+              shell: bash
+              env:
+                CATALOG_OUTCOME: ${{ steps.release_archive_catalog.outcome }}
+                ARTIFACT_URL: ${{ steps.upload_release_archive_catalog.outputs.artifact-url }}
+              run: |
+                {
+                    echo "## 🗂️ Release QA Archives"
+                    echo ""
+                    echo "| Component | Status |"
+                    echo "|---|---|"
+                    echo "| Catalog Generation | ${CATALOG_OUTCOME:-skipped} |"
+                    echo "| Retention Policy | Indefinite |"
+                    echo "| Rerun Policy | First Valid Attempt |"
+                    echo ""
+
+                    if [[ -n "$ARTIFACT_URL" ]]; then
+                        echo "[Download Release Archive Catalog]($ARTIFACT_URL)"
+                    fi
+
+                } >> "$GITHUB_STEP_SUMMARY"
+
             # ---------- Multi-Suite Historical Trends ----------
 
             - name: 📈 Generate Multi-Suite Historical Trends
