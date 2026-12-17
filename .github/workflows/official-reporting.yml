@@ -1,3 +1,4 @@
+
 name: 📊 Official Reporting Execution
 
 run-name: >-
@@ -665,3 +666,98 @@ jobs:
                 fi
 
                 echo "Unified official QA execution completed successfully."
+
+    # ==========================================
+    # DURABLE OFFICIAL HISTORICAL RETENTION
+    # ==========================================
+
+    retain-official-history:
+
+        name: 📚 Retain Official Historical Test Data
+
+        needs:
+            - validate-execution
+            - official-end-to-end
+            - official-reporting-integration
+            - official-reporting-portal
+            - aggregate-official-results
+
+        if: >-
+            ${{
+                !cancelled() &&
+                needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.historical_retention_eligible == 'true' &&
+                contains(fromJSON('["success","failure"]'), needs.aggregate-official-results.result) &&
+                contains(fromJSON('["success","failure"]'), needs.official-end-to-end.result) &&
+                contains(fromJSON('["success","failure"]'), needs.official-reporting-integration.result) &&
+                contains(fromJSON('["success","failure"]'), needs.official-reporting-portal.result)
+            }}
+
+        permissions:
+            contents: write
+
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+
+        steps:
+
+            - name: 📥 Checkout Official Execution Source
+              uses: actions/checkout@v4
+              with:
+                ref: ${{ needs.validate-execution.outputs.commit_sha }}
+                persist-credentials: false
+
+            - name: ⚙️ Setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                node-version: 22
+
+            - name: 📥 Download Current Attempt Manifest
+              uses: actions/download-artifact@v4
+              with:
+                name: official-multi-suite-manifest-attempt-${{ github.run_attempt }}
+                path: official-reporting-results
+
+            - name: 📥 Checkout Durable History Branch
+              uses: actions/checkout@v4
+              with:
+                ref: qa-reporting-history
+                path: official-history-store
+
+            - name: 💾 Validate and Persist Official History
+              shell: bash
+              env:
+                QA_OFFICIAL_HISTORY_WRITE: 'true'
+              run: |
+                set -euo pipefail
+
+                # Do not force-push, and do not serialize with Actions concurrency:
+                # a pending run could be replaced by a newer queued execution.
+                STORE=official-history-store
+                git -C "$STORE" config user.name "github-actions[bot]"
+                git -C "$STORE" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+                for attempt in 1 2 3 4 5; do
+                    git -C "$STORE" fetch --no-tags origin refs/heads/qa-reporting-history
+                    git -C "$STORE" reset --hard FETCH_HEAD
+
+                    node .github/scripts/reporting/append-official-history.js
+
+                    if git -C "$STORE" diff --quiet -- history/previous-summary.json; then
+                        echo "Historical run already retained." >> "$GITHUB_STEP_SUMMARY"
+                        exit 0
+                    fi
+
+                    git -C "$STORE" add -- history/previous-summary.json
+                    git -C "$STORE" commit -m "Retain official QA run $GITHUB_RUN_ID"
+
+                    if git -C "$STORE" push origin HEAD:refs/heads/qa-reporting-history; then
+                        echo "Official historical record retained." >> "$GITHUB_STEP_SUMMARY"
+                        exit 0
+                    fi
+
+                    sleep "$((attempt * 2))"
+                done
+
+                echo "::error::Unable to persist official history after five attempts."
+                exit 1
