@@ -105,3 +105,7 @@ See [Unified Test Suite Reporting Data Contract](unified-suite-reporting-contrac
 ## Official historical trend storage
 
 The official reporting pipeline retains one E2E historical record per eligible, complete scheduled or stable release-tag workflow run on the dedicated `qa-reporting-history` branch. Ordinary validation workflows read the snapshot; trend and risk generators never append official history. See [Official Historical Test Trend Collection](official-historical-trend.md).
+
+## Persistent historical storage (Ticket 11)
+
+Ticket 11 introduces a versioned canonical store with an integrity checksum, retained archives, permanent run identity index and a bounded active trend projection. See [Persistent Historical Reporting Storage](persistent-historical-storage.md).

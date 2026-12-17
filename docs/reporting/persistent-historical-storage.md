@@ -1,0 +1,84 @@
+# Persistent Historical Reporting Storage (Ticket 11)
+
+## Authority and scope
+
+The dedicated `qa-reporting-history` Git branch is authoritative. Its canonical file is
+`history/official-history-store.json` (storage schema 2.0.0). GitHub Actions artifacts and
+cache are not the authoritative historical source; Git commits remain readable independently of artifact expiration.
+The stored archive consists of sanitized End-to-End summary records, not raw browser traces,
+HTML, Allure reports, screenshots, credentials, or the entire unified manifest. Those evidence and
+publication archives are separate work. Official eligibility and completeness checks from Ticket 10
+remain in effect. Integration and portal counts are not added to E2E quality trends.
+
+## Retention policy
+
+The proposed defaults in `.github/config/historical-retention.json` are:
+- Last 30 retained samples in the active `runs` projection, sorted by E2E completion time.
+- Scheduled summary archives retained for 365 days from completion (the exact boundary is included).
+- Release-tag summary archives retained indefinitely.
+- Minimal run identity index entries retained indefinitely, including expired scheduled samples.
+- The first valid attempt for each repository/run ID wins; later attempts remain duplicates even after expiration.
+
+Pruning happens on every valid official write, including duplicate reruns. No scheduled sample expires
+merely by reading the file. The store records the retention evaluation timestamp in `updatedAt`.
+A changed policy requires a deliberate migration; older tagged workflows cannot silently revert policy.
+Expired archive records are removed from the current branch snapshot, not purged from earlier Git commits.
+This is operational retention, not a legal or secure deletion policy. Do not store sensitive data.
+Monitor file/branch growth as releases and index entries accumulate.
+
+## Storage format
+
+The envelope includes schemaVersion, repository, policy, updatedAt, runIndex, archives, runs and sha256.
+The record schema stays 1.0.0. Archives contain sanitized historical records, the run index keeps
+identity and completion metadata, and runs is the bounded projection consumed by existing analytics.
+SHA-256 covers the canonical JSON payload excluding sha256 itself (object keys sorted recursively).
+It detects accidental corruption, not malicious modification by someone with write access. Structural
+validation also checks record counts, identity, expiry, archive/index consistency, ordering and the trend projection.
+
+## Migration from Ticket 10
+
+1. Confirm the history branch exists and back up its current tip by recording the commit SHA.
+2. Do not reset or recreate an existing history file. An uninitialized branch should contain the Ticket 10
+   `history/previous-summary.json` with `{"runs":[]}` only when genuinely empty.
+3. Merge the updated framework. The first eligible, complete official execution reads and validates the
+   legacy file, applies retention, writes the v2 store and removes the legacy file in the same Git commit.
+   The previous file remains available in Git history. There is no cache import.
+4. When the v2 store exists, never fall back to the old file if v2 validation fails. If both files
+   exist, fail and investigate. Do not rerun pre-Ticket-11 workflow revisions after migration; their old
+   writer lacks the required schema and will normally fail because its old file is gone.
+
+The Playwright Validation workflow reads either the canonical store or the legacy snapshot during rollout
+and validates it before storing a local copy at `history/previous-summary.json` for existing generators.
+If the branch has not been initialized, ordinary validation logs a warning and uses an empty local snapshot.
+Official writes still require the configured branch and an existing valid store or migration source.
+Neither the local copy nor a missing-branch fallback is published.
+
+## Concurrent updates and recovery
+
+Only the official retention job obtains repository contents:write; it fetches the latest branch,
+validates the input and existing store, stages only the canonical store and legacy migration removal,
+and pushes normally. On a conflict it fetches, resets its disposable checkout, revalidates and reapplies.
+After five failed pushes it reports failure. No force push or automatic reset of remote history is allowed.
+Protect the branch against force pushes and deletion while permitting the repository Actions token to commit.
+If corruption is detected, stop retention, inspect Git history, and restore a verified known-good snapshot
+through an audited normal commit after reviewing which newer records need reconciliation.
+
+## Local and CI verification
+
+`node --test .github/scripts/tests/persistent-history.test.js`
+
+`npm run validate:syntax`
+
+`npm run test:unit`
+
+The tests cover migration, retention, duplicate and expired reruns, unsupported versions, checksum and
+structural corruption, read compatibility, repository identity and a real two-clone local Git conflict.
+The local tests do not push to GitHub. Verify the next scheduled and planned release-tag runs in Actions,
+then inspect the history branch:
+
+    git fetch origin qa-reporting-history
+    git show FETCH_HEAD:history/official-history-store.json
+
+Check schemaVersion, updatedAt, policy, archives, runIndex and runs. Re-run all jobs for an already recorded
+post-migration run and verify no duplicate record. If no retention change is due, the checksum and branch
+tip must remain unchanged. Confirm ordinary validation never pushes, and corrupted snapshots are rejected.

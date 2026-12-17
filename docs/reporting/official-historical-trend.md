@@ -8,9 +8,9 @@ History currently describes the application End-to-End suite. Integration and po
 
 ## Storage and ownership
 
-The dedicated Git branch `qa-reporting-history` holds the canonical file `history/previous-summary.json`. Branch-scoped caches are not durable/shared across release tags and scheduled runs. The first version starts with `{"runs":[]}`. Create the branch and commit this file before merging the retention workflow. Preserve any old history externally; do not import old PR/push/manual records, or unverifiable records, into the official series.
+The dedicated Git branch `qa-reporting-history` holds the canonical file `history/official-history-store.json` after Ticket 11 migration. The Ticket 10 file `history/previous-summary.json` is the legacy migration source and remains the local consumer path. Branch-scoped caches are not authoritative. See [Persistent Historical Reporting Storage](persistent-historical-storage.md) for migration, schema and retention policy.
 
-Only the `retain-official-history` job in `official-reporting.yml` writes to this branch. It reads the current-attempt manifest artifact, checks the live event/policy and identity, and commits only the history file. This job requires repository contents:write; the rest of the official workflow remains read-only. Configure the history branch so the repository Actions token can push without bypassing protections on main. Do not force-push, delete, or manually edit historical records.
+Only the `retain-official-history` job in `official-reporting.yml` writes to this branch. It reads the current-attempt manifest artifact, checks the live event/policy and identity, and commits only the canonical storage file and the one-time legacy removal. This job requires repository contents:write; the rest of the official workflow remains read-only. Configure the history branch so the repository Actions token can push without bypassing protections on main. Do not force-push, delete, or manually edit historical records.
 
 The writer attempts a normal push, fetching and reapplying the record after conflicts up to five times; if all attempts fail the job fails. No official history write occurs during local report generation, PR, main push or manual validation. CI environment checks are defense in depth, not a security boundary: the repository write permission and workflow triggers are the actual authority.
 
@@ -20,7 +20,7 @@ Each record has schemaVersion 1.0.0, suiteId end-to-end, repository, publication
 
 Pass rate includes flaky results, as in existing analytics. Duration is stored in seconds. Zero counts are valid; zero executed tests are not valid samples. A failed E2E execution is retained with successful=false and contributes to stability history, but is not selected as a successful trend comparison baseline.
 
-The identity for deduplication is repository + GitHub run ID (not commit SHA or tag). First valid attempt wins; retries do not add a second record. Separate scheduled runs on the same commit are independent. Records sort by completion timestamp and are not truncated; existing stability window still applies independently.
+The identity for deduplication is repository + GitHub run ID (not commit SHA or tag). First valid attempt wins; retries do not add a second record. Separate scheduled runs on the same commit are independent. Records sort by completion timestamp. Ticket 11 keeps the latest 30 retained samples in the active projection, retains scheduled archives for 365 days and release archives indefinitely, and preserves minimal run identity entries after expiration. The existing stability window still applies independently.
 
 ## Consumers and local usage
 
@@ -35,6 +35,6 @@ From the repo root:
 To inspect retained data without modifying it:
 
     git fetch origin qa-reporting-history
-    git show FETCH_HEAD:history/previous-summary.json
+    git show FETCH_HEAD:history/official-history-store.json
 
 Use an ordinary manual validation run to verify that history is unchanged. Verify the first scheduled run and first planned stable release tag by checking the retention job, branch commit, run ID, counts, commit SHA and execution type. Rerun all jobs for an already retained execution to confirm no duplicate. Never create a production release tag solely for a test; use a dedicated sandbox repository or wait for a planned release.
