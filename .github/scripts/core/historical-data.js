@@ -110,6 +110,22 @@ function readHistoricalData(filePath) {
         };
     }
 
+    // Ticket 11: validate the entire versioned store before exposing its projection.
+    if (history.schemaVersion !== undefined || history.sha256 !== undefined ||
+        history.archives !== undefined || history.runIndex !== undefined) {
+        try {
+            // Lazy import avoids the dependency cycle with the record validator.
+            require('./persistent-history').validateStore(history);
+        } catch (error) {
+            return {
+                valid: false,
+                exists: true,
+                runs: [],
+                reason: error.message
+            };
+        }
+    }
+
     for (
         let index = 0;
         index < history.runs.length;

@@ -28,7 +28,21 @@ const {
 } = require('../core/test-aggregation');
 
 // ---------- Initialize variables ----------
+const {
+    identity: officialIdentity,
+    metrics: officialMetrics
+} = resolveOfficialAnalyticsIdentity();
+
 const tests = readPlaywrightResults();
+if (officialMetrics) {
+    const counts = { total: tests.length, passed: 0, failed: 0, flaky: 0, skipped: 0 };
+    for (const test of tests) counts[test.status]++;
+    for (const [field, count] of Object.entries(counts)) {
+        if (count !== officialMetrics[field]) {
+            throw new Error(`Normalized analytics metric mismatch: ${field}`);
+        }
+    }
+}
 
 const analytics = {
     execution: {},
@@ -50,60 +64,104 @@ const EXCLUDED_APPLICATIONS = [
     'orange-hrm'
 ];
 
-// ---------- Official Execution Identity ----------
+// ---------- Resolve Official Analytics Execution Identity ----------
 
-const executionContextPath =
-    process.env.QA_EXECUTION_CONTEXT_FILE;
+function resolveOfficialAnalyticsIdentity() {
 
-if (executionContextPath) {
+    const contextPath =
+        process.env.QA_EXECUTION_CONTEXT_FILE;
 
-    const context = JSON.parse(
+    // Preserve existing behavior for ordinary validation.
+    if (contextPath === undefined) {
 
-        fs.readFileSync(
+        return { identity: {}, metrics: null };
+    }
 
-            executionContextPath,
+    if (!contextPath.trim()) {
 
-            'utf8'
-        )
-    );
+        throw new Error(
+            'Official execution context path is empty.'
+        );
+    }
+
 
     const {
         createPublicationIdentity
     } = require('../core/suite-execution');
 
+    const context = JSON.parse(
+
+        fs.readFileSync(
+
+            contextPath,
+
+            'utf8'
+        )
+    );
+
     const identity =
         createPublicationIdentity(context);
 
-    analytics.execution = {
+    const resultsPath =
+        process.env.QA_JSON_REPORT_FILE;
 
-        ...analytics.execution,
+    if (!resultsPath?.trim()) {
 
-        publicationId:
-            identity.publicationId,
+        throw new Error(
+            'Official Playwright results path is unavailable.'
+        );
+    }
 
-        repository:
-            identity.repository,
+    const suiteResultPath = path.join(
 
-        runId:
-            identity.runId,
+        path.dirname(resultsPath),
 
-        runAttempt:
-            identity.runAttempt,
+        'suite-result.json'
+    );
 
-        executionType:
-            identity.executionType,
+    const suiteResult = JSON.parse(
 
-        commitSha:
-            identity.commitSha,
+        fs.readFileSync(
 
-        releaseTag:
-            identity.releaseTag,
+            suiteResultPath,
 
-        browser:
-            context.executionSettings.browser,
+            'utf8'
+        )
+    );
 
-        environment:
-            context.executionSettings.environment
+    if (suiteResult.suiteId !== 'end-to-end') {
+
+        throw new Error(
+            'Official analytics requires an End-to-End suite result.'
+        );
+    }
+
+    // Ensure the suite and execution context belong
+    // to the same official workflow execution.
+
+    for (const [field, expected] of Object.entries(identity)) {
+
+        if (suiteResult[field] !== expected) {
+
+            throw new Error(
+
+                `Analytics source execution identity mismatch: ${field}`
+            );
+        }
+    }
+
+    const { readEndToEndResults } = require('../core/end-to-end-reporting');
+    const result = readEndToEndResults(resultsPath, suiteResult);
+    if (!result.available) {
+        throw new Error(result.reason);
+    }
+    return {
+        identity: {
+            ...identity,
+            browser: context.executionSettings?.browser ?? null,
+            environment: context.executionSettings?.environment ?? null
+        },
+        metrics: result.metrics
     };
 }
 
@@ -269,10 +327,21 @@ analytics.tags = addMetrics(tags).map(tag => {
 analytics.untaggedTests = untaggedTests;
 
 
+// ---------- Analytics Execution Metadata ----------
+
 analytics.execution = {
+
+    // Preserve existing execution metadata.
+    ...analytics.execution,
+
     totalApplications: analytics.applications.length,
+
     totalModules: analytics.modules.length,
-    totalTests: tests.length
+
+    totalTests: tests.length,
+
+    // Canonical official execution identity.
+    ...officialIdentity
 };
 // ---------- ----------
 
@@ -303,5 +372,3 @@ fs.writeFileSync(
 console.log(
     `Analytics generated: ${ANALYTICS_OUTPUT_PATH}`
 );
-
-console.log('analytics.json generated');

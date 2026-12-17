@@ -114,3 +114,7 @@ Run the isolated common-contract tests with `node --test .github/scripts/tests/s
 ## Official historical retention validation
 
 History unit tests verify eligible and ineligible events, invalid or incomplete manifests, failed test retention, identity matching and duplicate suppression. Integration fixtures remain isolated from the official history branch. See [Official Historical Test Trend Collection](official-historical-trend.md).
+
+## Persistent historical storage (Ticket 11)
+
+Persistent history tests validate schema and checksum, legacy migration, archive retention, expired reruns, consumer compatibility and a real local Git non-fast-forward conflict. See [Persistent Historical Reporting Storage](persistent-historical-storage.md).

@@ -69,15 +69,20 @@ function evaluateQualityGateEnforcement({
         result => result.status === 'UNAVAILABLE'
     );
 
-    if (failedResults.length > 0 || gates.status === 'FAILED') {
+    // ---------- Failed Criteria ----------
+
+    if (failedResults.length > 0) {
         return {
             enforced: true,
             status: 'FAILED',
             exitCode: 1,
             reason:
-                `${failedResults.length} Quality Gate criterion(s) failed.`
+                `${failedResults.length} Quality Gate criterion(s) failed. ` +
+                `${unavailableResults.length} criterion(s) unavailable.`
         };
     }
+
+    // ---------- Unavailable Criteria ----------
 
     if (
         config.policy?.failOnUnavailable !== false &&
@@ -88,7 +93,21 @@ function evaluateQualityGateEnforcement({
             status: 'FAILED',
             exitCode: 1,
             reason:
-                `${unavailableResults.length} Quality Gate criterion(s) are unavailable.`
+                `${unavailableResults.length} required Quality Gate ` +
+                'criterion(s) could not be evaluated.'
+        };
+    }
+
+    // ---------- Overall Evaluation Consistency ----------
+
+    if (gates.status === 'FAILED') {
+        return {
+            enforced: true,
+            status: 'FAILED',
+            exitCode: 1,
+            reason:
+                'Quality Gate evaluation reports failure without ' +
+                'a matching enforcement reason.'
         };
     }
 

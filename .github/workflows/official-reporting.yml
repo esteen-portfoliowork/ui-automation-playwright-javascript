@@ -743,12 +743,18 @@ jobs:
 
                     node .github/scripts/reporting/append-official-history.js
 
-                    if git -C "$STORE" diff --quiet -- history/previous-summary.json; then
-                        echo "Historical run already retained." >> "$GITHUB_STEP_SUMMARY"
+                    # Stage the new store (including initial creation) and the
+                    # legacy deletion together. Never stage unrelated files.
+                    git -C "$STORE" add -- history/official-history-store.json
+                    if git -C "$STORE" ls-files --error-unmatch history/previous-summary.json >/dev/null 2>&1; then
+                        git -C "$STORE" add -u -- history/previous-summary.json
+                    fi
+
+                    if git -C "$STORE" diff --cached --quiet; then
+                        echo "Historical run already retained; store unchanged." >> "$GITHUB_STEP_SUMMARY"
                         exit 0
                     fi
 
-                    git -C "$STORE" add -- history/previous-summary.json
                     git -C "$STORE" commit -m "Retain official QA run $GITHUB_RUN_ID"
 
                     if git -C "$STORE" push origin HEAD:refs/heads/qa-reporting-history; then

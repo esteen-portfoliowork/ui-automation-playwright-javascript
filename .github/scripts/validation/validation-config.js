@@ -74,6 +74,7 @@ const REQUIRED_JSON_FILES = [
     '.github/config/release-governance.json',
     '.github/config/official-reporting.json',
     '.github/config/reporting-suites.json',
+    '.github/config/historical-retention.json',
     'site/assets/js/package.json'
 ];
 

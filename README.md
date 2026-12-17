@@ -870,6 +870,30 @@ execution errors and missing results are excluded.
 For more information, see the
 [Official Historical Test Trend Collection](docs/reporting/official-historical-trend.md).
 
+### Persistent Historical Reporting Storage
+
+Official QA historical records are maintained through
+a durable, versioned historical reporting store.
+
+Capabilities include:
+
+- Scheduled and stable release-tag execution retention
+- Historical storage independent of workflow artifact expiration
+- Versioned historical data contracts
+- Historical data integrity verification
+- Configurable retention policies
+- Release-tag historical archives
+- Duplicate workflow execution prevention
+- Concurrent historical update protection
+- Historical data corruption detection
+- Backward-compatible historical analytics
+
+Official historical records are maintained on the
+dedicated `qa-reporting-history` branch.
+
+For more information, see the
+[Persistent Historical Reporting Storage](docs/reporting/persistent-historical-storage.md).
+
 ## Features
 
 ### 🧪 Automation

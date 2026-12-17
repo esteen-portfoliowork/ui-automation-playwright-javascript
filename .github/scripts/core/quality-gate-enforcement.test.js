@@ -182,6 +182,150 @@ test('Invalid criterion status fails closed', () => {
     assert.equal(result.exitCode, 1);
 });
 
+test(
+    'Unavailable TSI reports the correct blocking reason',
+    () => {
+        const gates = {
+            configured: true,
+            status: 'FAILED',
+            results: [
+                {
+                    id: 'minimumPassRate',
+                    status: 'PASSED'
+                },
+                {
+                    id: 'minimumTestStabilityIndex',
+                    status: 'UNAVAILABLE'
+                }
+            ]
+        };
+
+        const result = evaluateQualityGateEnforcement({
+            config: createConfig(),
+            gates
+        });
+
+        assert.equal(result.enforced, true);
+        assert.equal(result.status, 'FAILED');
+        assert.equal(result.exitCode, 1);
+
+        assert.match(
+            result.reason,
+            /1 required Quality Gate criterion/
+        );
+
+        assert.doesNotMatch(
+            result.reason,
+            /0 Quality Gate criterion\(s\) failed/
+        );
+    }
+);
+
+// ---------- Branch validation bootstrap (release remains blocked) ----------
+
+const {
+    evaluateHistoryBootstrap
+} = require('./branch-history-bootstrap');
+const {
+    calculateTestStabilityIndex
+} = require('./quality-scoring');
+const {
+    evaluateQualityGates
+} = require('./quality-gates');
+const {
+    evaluateReleaseGovernance
+} = require('./release-governance');
+
+function createBootstrapFixture() {
+    const config = structuredClone(require('../../config/quality-gates.json'));
+    const governanceConfig = require('../../config/release-governance.json');
+    const history = {runs: []};
+    const risk = {
+        testStabilityIndex: calculateTestStabilityIndex(history.runs),
+        releaseReadiness: {
+            available: true, status: 'GO', score: 99, qualityScore: 99,
+            metrics: {
+                totalTests: 14, executedTests: 14, passedTests: 14,
+                failedTests: 0, flakyTests: 0, skippedTests: 0,
+                passRate: 100, failureRate: 0, flakyRate: 0
+            }
+        },
+        modules: [{healthScore: 100, riskLevel: '🟢 Healthy'}],
+        releaseRecommendation: {
+            recommendation: 'REVIEW REQUIRED',
+            reasons: ['Test Stability Index is unavailable or insufficient.']
+        }
+    };
+    const gates = evaluateQualityGates({
+        config, riskAnalysis: risk,
+        reportingFiles: Object.fromEntries(config.reportingData.requiredFiles.map(file => [file, true]))
+    });
+    // Use real gate evaluation; required reporting evidence is present.
+    const evidence = Object.fromEntries(governanceConfig.evidencePolicy.required.map(key => [key, true]));
+    const governance = {
+        ...evaluateReleaseGovernance({
+            recommendation: {status: 'REVIEW REQUIRED'},
+            qualityGate: {status: 'FAILED'}, evidence
+        }, governanceConfig),
+        schemaVersion: '1.0.0', recommendation: 'REVIEW REQUIRED',
+        qualityGate: 'FAILED', governanceDecision: 'REVIEW REQUIRED',
+        releaseEligibility: 'Blocked', exceptionDetails: null,
+        exceptionAccepted: false, acceptedExceptionDetails: null, evidence
+    };
+    return {
+        config, gates, risk, governance, governanceConfig, history,
+        env: { GITHUB_ACTIONS: 'true', GITHUB_WORKFLOW: '🎭 Playwright Validation',
+            QA_HISTORY_SNAPSHOT_VALIDATED: 'true', GITHUB_REPOSITORY: 'owner/repo',
+            GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/pull/1/merge' },
+        strict: evaluateQualityGateEnforcement({config,gates})
+    };
+}
+
+test('verified empty official history warns only for branch validation; strict release remains blocked', () => {
+    const f = createBootstrapFixture();
+    assert.equal(f.gates.status, 'FAILED');
+    assert.equal(f.gates.summary.passed, 8);
+    assert.equal(f.strict.exitCode, 1);
+    const result = evaluateHistoryBootstrap(f);
+    assert.equal(result.status, 'WARNING');
+    assert.equal(result.exitCode, 0);
+    assert.equal(f.gates.status, 'FAILED');
+    assert.equal(f.governance.blocked, true);
+    assert.equal(f.governance.deploymentAuthorization, false);
+});
+
+test('main branch push can continue with warning during history initialization', () => {
+    const f = createBootstrapFixture();
+    f.env.GITHUB_EVENT_NAME = 'push';
+    f.env.GITHUB_REF = 'refs/heads/main';
+    assert.equal(evaluateHistoryBootstrap(f).status, 'WARNING');
+});
+
+for (const [name, modify] of [
+    ['release tag', f => {f.env.GITHUB_EVENT_NAME = 'push'; f.env.GITHUB_REF = 'refs/tags/v0.8.0';}],
+    ['scheduled run', f => {f.env.GITHUB_EVENT_NAME = 'schedule'; f.env.GITHUB_REF = 'refs/heads/main';}],
+    ['manual run', f => {f.env.GITHUB_EVENT_NAME = 'workflow_dispatch';}],
+    ['unverified snapshot', f => {delete f.env.QA_HISTORY_SNAPSHOT_VALIDATED;}],
+    ['missing snapshot', f => {f.history = null;}],
+    ['invalid history', f => {f.history = {runs:[{total:10}]};}],
+    ['corrupt canonical store', f => {f.history={schemaVersion:'2.0.0',runs:[],sha256:'bad'};}],
+    ['other unavailable gate', f => {f.gates.results[0].status='UNAVAILABLE';}],
+    ['failed gate', f => {f.gates.results[1].status='FAILED';}],
+    ['incomplete gates', f => {f.gates.results.pop();}],
+    ['test failures', f => {f.risk.releaseReadiness.metrics.failedTests=1;}],
+    ['wrong risk TSI reason', f => {f.risk.testStabilityIndex.reason='Corrupted';}],
+    ['missing release evidence', f => {f.governance.missingEvidence=['analytics'];f.governance.evidence.analytics=false;}],
+    ['invalid governance authorization', f => {f.governance.deploymentAuthorization=true;}],
+    ['policy disabled', f => {f.config.policy.allowHistoryBootstrapForBranchValidation=false;}],
+    ['different workflow', f => {f.env.GITHUB_WORKFLOW='Other';}]
+]) {
+    test('bootstrap does not bypass ' + name, () => {
+        const f = createBootstrapFixture();
+        modify(f);
+        assert.equal(evaluateHistoryBootstrap(f).exitCode, 1);
+    });
+}
+
 // ---------- Summary ----------
 
 console.log('\n--------------------------------');

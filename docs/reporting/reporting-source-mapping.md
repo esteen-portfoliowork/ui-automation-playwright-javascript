@@ -98,4 +98,6 @@ The manifest generator validates each summary with `core/suite-reporting-contrac
 
 ## Official historical source
 
-`qa-reporting-history:history/previous-summary.json` is the durable official End-to-End historical source. Current-attempt unified manifests supply validated metrics; duplicate run IDs are ignored. `historical-trend.json` and `historical-test-trend.md` remain derived comparison outputs, not the historical store. See [Official historical trend](official-historical-trend.md).
+`qa-reporting-history:history/official-history-store.json` is the durable, versioned official End-to-End historical source. The local `history/previous-summary.json` is a read-only validated snapshot exposing the bounded `runs` projection. Current-attempt unified manifests supply validated metrics; duplicate run IDs are ignored. `historical-trend.json` and `historical-test-trend.md` remain derived comparison outputs, not the historical store. See [Official historical trend](official-historical-trend.md).
+
+See [Persistent Historical Reporting Storage](persistent-historical-storage.md) for archive and index retention.

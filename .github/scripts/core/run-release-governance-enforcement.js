@@ -53,12 +53,42 @@ const result = evaluateGovernanceEnforcement(
     config
 );
 
-if (!result.valid || result.blocked) {
-    console.error('❌ Release governance enforcement failed.');
+// ---------- Invalid Governance Report ----------
 
-    result.errors.forEach(error => {
+if (!result.valid) {
+    console.error(
+        '❌ Release governance report validation failed.'
+    );
+
+    for (const error of result.errors || []) {
         console.error(`- ${error}`);
-    });
+    }
+
+    process.exit(1);
+}
+
+// ---------- Valid but Blocked Governance ----------
+
+if (result.blocked) {
+    console.warn(
+        '⚠️ Release Governance decision is blocked.'
+    );
+
+    console.log(
+        `Decision: ${reportResult.report.status}`
+    );
+
+    for (const reason of reportResult.report.reasons || []) {
+        console.log(`- ${reason}`);
+    }
+
+    console.log('Deployment authorization: disabled');
+    console.log('Automatic deployment: disabled');
+
+    // Inspection-only mode must not authorize a release.
+    if (process.argv.includes('--inspect-only')) {
+        process.exit(0);
+    }
 
     process.exit(1);
 }
