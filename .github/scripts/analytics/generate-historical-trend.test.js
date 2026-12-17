@@ -77,7 +77,7 @@ test('malformed history does not crash or overwrite the existing file', () => {
     }
 });
 
-test('valid history is used as baseline and current run is appended', () => {
+test('valid history is used as baseline without appending', () => {
     const cwd = fs.mkdtempSync(
         path.join(os.tmpdir(), 'historical-trend-valid-')
     );
@@ -124,14 +124,14 @@ test('valid history is used as baseline and current run is appended', () => {
             )
         );
 
-        assert.equal(savedHistory.runs.length, 2);
-        assert.equal(savedHistory.runs[1].runNumber, 42);
+        assert.equal(savedHistory.runs.length, 1);
+        assert.equal(savedHistory.runs[0].runNumber, 41);
     } finally {
         fs.rmSync(cwd, { recursive: true, force: true });
     }
 });
 
-test('multiple historical runs are preserved when appending a new run', () => {
+test('multiple historical runs are preserved without mutation', () => {
 
  const cwd = fs.mkdtempSync(
    path.join(os.tmpdir(), 'historical-trend-multiple-')
@@ -213,12 +213,12 @@ test('multiple historical runs are preserved when appending a new run', () => {
 
    assert.equal(
      savedHistory.runs.length,
-     4
+     3
    );
 
    assert.equal(
-     savedHistory.runs[3].runNumber,
-     42
+     savedHistory.runs[2].runNumber,
+     41
    );
 
  } finally {
@@ -235,7 +235,7 @@ test('multiple historical runs are preserved when appending a new run', () => {
 
 });
 
-test('missing history file initializes a new baseline', () => {
+test('missing history file does not create official history', () => {
 
  const cwd = fs.mkdtempSync(
    path.join(os.tmpdir(), 'historical-trend-new-')
@@ -268,17 +268,7 @@ test('missing history file initializes a new baseline', () => {
      null
    );
 
-   const savedHistory = JSON.parse(
-     fs.readFileSync(
-       path.join(cwd, 'history/previous-summary.json'),
-       'utf8'
-     )
-   );
-
-   assert.equal(
-     savedHistory.runs.length,
-     1
-   );
+   assert.equal(fs.existsSync(path.join(cwd, 'history/previous-summary.json')), false);
 
  } finally {
 
