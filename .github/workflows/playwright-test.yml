@@ -125,13 +125,53 @@ jobs:
         uses: actions/checkout@v4
 
       - name: 📚 Read Official Historical Test Data
+        id: read_official_history
         shell: bash
         run: |
           set -euo pipefail
-          git fetch --no-tags origin refs/heads/qa-reporting-history
+
+          HISTORY_REF="refs/heads/qa-reporting-history"
+          HISTORY_FILE="history/previous-summary.json"
+
           mkdir -p history
-          git show FETCH_HEAD:history/previous-summary.json > history/previous-summary.json.tmp
-          mv history/previous-summary.json.tmp history/previous-summary.json
+
+          # Prevent previously checked-out historical data
+          # from being treated as the latest official history.
+          rm -f "$HISTORY_FILE" "${HISTORY_FILE}.tmp"
+
+          # Check whether the official historical branch exists.
+          if git ls-remote --exit-code --heads origin "$HISTORY_REF" > /dev/null; then
+
+            echo "Official historical reporting branch found."
+
+            git fetch --no-tags --depth=1 origin "$HISTORY_REF"
+
+            # Remove temporary files if retrieval fails.
+            trap 'rm -f "${HISTORY_FILE}.tmp"' EXIT
+
+            git show "FETCH_HEAD:$HISTORY_FILE" > "${HISTORY_FILE}.tmp"
+
+            mv "${HISTORY_FILE}.tmp" "$HISTORY_FILE"
+
+            echo "Official historical data loaded successfully."
+
+          else
+
+            STATUS=$?
+
+            if [[ "$STATUS" -eq 2 ]]; then
+
+              echo "::warning::Official historical branch is not available yet. Continuing without historical data."
+
+            else
+
+              echo "::error::Unable to check the official historical branch (exit $STATUS)."
+
+              exit "$STATUS"
+
+            fi
+
+          fi
 
       - name: 📋 Execution Configuration
         if: github.event_name == 'workflow_dispatch'
