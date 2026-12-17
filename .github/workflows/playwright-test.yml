@@ -124,55 +124,6 @@ jobs:
       - name: 📥 Checkout Code
         uses: actions/checkout@v4
 
-      - name: 📚 Read Official Historical Test Data
-        id: read_official_history
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          HISTORY_REF="refs/heads/qa-reporting-history"
-          HISTORY_FILE="history/previous-summary.json"
-
-          mkdir -p history
-
-          # Prevent previously checked-out historical data
-          # from being treated as the latest official history.
-          rm -f "$HISTORY_FILE" "${HISTORY_FILE}.tmp"
-
-          # Check whether the official historical branch exists.
-          if git ls-remote --exit-code --heads origin "$HISTORY_REF" > /dev/null; then
-
-            echo "Official historical reporting branch found."
-
-            git fetch --no-tags --depth=1 origin "$HISTORY_REF"
-
-            # Remove temporary files if retrieval fails.
-            trap 'rm -f "${HISTORY_FILE}.tmp"' EXIT
-
-            git show "FETCH_HEAD:$HISTORY_FILE" > "${HISTORY_FILE}.tmp"
-
-            mv "${HISTORY_FILE}.tmp" "$HISTORY_FILE"
-
-            echo "Official historical data loaded successfully."
-
-          else
-
-            STATUS=$?
-
-            if [[ "$STATUS" -eq 2 ]]; then
-
-              echo "::warning::Official historical branch is not available yet. Continuing without historical data."
-
-            else
-
-              echo "::error::Unable to check the official historical branch (exit $STATUS)."
-
-              exit "$STATUS"
-
-            fi
-
-          fi
-
       - name: 📋 Execution Configuration
         if: github.event_name == 'workflow_dispatch'
         run: |
@@ -248,6 +199,42 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: 📚 Read Official Historical Test Data
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p history
+
+          # Absence during initial setup is not a test failure.
+          if git ls-remote --exit-code origin refs/heads/qa-reporting-history > /dev/null; then
+            git fetch --no-tags origin refs/heads/qa-reporting-history
+          else
+            status=$?
+            if [[ "$status" == 2 ]]; then
+              echo "::warning::Official history branch is not initialized. No comparison baseline."
+              printf '{"runs":[]}\n' > history/previous-summary.json
+              exit 0
+            fi
+            exit "$status"
+          fi
+
+          SOURCE=history/official-history-store.json
+          LEGACY=history/previous-summary.json
+          VALIDATION_ARGS=()
+          if git cat-file -e "FETCH_HEAD:$SOURCE" 2>/dev/null; then
+            if git cat-file -e "FETCH_HEAD:$LEGACY" 2>/dev/null; then
+              echo "::error::Both historical storage files exist."
+              exit 1
+            fi
+          else
+            SOURCE="$LEGACY"
+            VALIDATION_ARGS+=(--legacy)
+          fi
+
+          git show "FETCH_HEAD:$SOURCE" > history/previous-summary.json.tmp
+          node .github/scripts/reporting/validate-history-snapshot.js history/previous-summary.json.tmp "${VALIDATION_ARGS[@]}"
+          mv history/previous-summary.json.tmp history/previous-summary.json
 
       - name: 🔢 Get Node.js Version
         run: |
