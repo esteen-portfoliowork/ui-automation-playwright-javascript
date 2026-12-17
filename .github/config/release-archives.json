@@ -1,0 +1,12 @@
+{
+    "schemaVersion": "1.0.0",
+    "enabled": true,
+    "executionType": "RELEASE_TAG",
+    "rerunPolicy": "FIRST_VALID_ATTEMPT",
+    "retentionPolicy": "INDEFINITE",
+    "requiredSuites": [
+        "end-to-end",
+        "reporting-integration",
+        "reporting-portal"
+    ]
+}
