@@ -110,3 +110,7 @@ Outstanding source lineage, historical integration and notification payload scen
 ## Unified suite contract regression coverage (v0.8.0 Ticket 08)
 
 Run the isolated common-contract tests with `node --test .github/scripts/tests/suite-reporting-contract.test.js`. Existing standardized report generator regression tests also verify that each actual generated summary is accepted by its manifest reader and reject missing, unsupported or tampered summaries. These tests use fixtures and must never be published as official execution evidence. See [Unified Test Suite Reporting Data Contract](unified-suite-reporting-contract.md). The earlier Ticket 08 reference in this document concerns a separate reporting pipeline integration issue.
+
+## Official historical retention validation
+
+History unit tests verify eligible and ineligible events, invalid or incomplete manifests, failed test retention, identity matching and duplicate suppression. Integration fixtures remain isolated from the official history branch. See [Official Historical Test Trend Collection](official-historical-trend.md).
