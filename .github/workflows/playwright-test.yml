@@ -124,14 +124,14 @@ jobs:
       - name: 📥 Checkout Code
         uses: actions/checkout@v4
 
-      - name: 📚 Restore Historical Test Data
-        id: restore_history
-        uses: actions/cache/restore@v4
-        with:
-          path: history/previous-summary.json
-          key: playwright-history-main-${{ github.run_id }}
-          restore-keys: |
-            playwright-history-main-
+      - name: 📚 Read Official Historical Test Data
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin refs/heads/qa-reporting-history
+          mkdir -p history
+          git show FETCH_HEAD:history/previous-summary.json > history/previous-summary.json.tmp
+          mv history/previous-summary.json.tmp history/previous-summary.json
 
       - name: 📋 Execution Configuration
         if: github.event_name == 'workflow_dispatch'
@@ -658,19 +658,6 @@ jobs:
         id: breakdown
         if: always()
         run: node .github/scripts/analytics/generate-breakdown.js
-
-      - name: 💾 Save Historical Test Data
-        if: >-
-          ${{
-            !cancelled() &&
-            steps.reporting_publication_policy.outputs.historical_retention_eligible == 'true' &&
-            env.TOTAL_TESTS != '' &&
-            env.TOTAL_TESTS != '0'
-          }}
-        uses: actions/cache/save@v4
-        with:
-          path: history/previous-summary.json
-          key: playwright-history-main-${{ github.run_id }}
 
       - name: 🎭 Upload Playwright Report
         id: upload_playwright_report
