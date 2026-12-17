@@ -182,6 +182,45 @@ test('Invalid criterion status fails closed', () => {
     assert.equal(result.exitCode, 1);
 });
 
+test(
+    'Unavailable TSI reports the correct blocking reason',
+    () => {
+        const gates = {
+            configured: true,
+            status: 'FAILED',
+            results: [
+                {
+                    id: 'minimumPassRate',
+                    status: 'PASSED'
+                },
+                {
+                    id: 'minimumTestStabilityIndex',
+                    status: 'UNAVAILABLE'
+                }
+            ]
+        };
+
+        const result = evaluateQualityGateEnforcement({
+            config: createConfig(),
+            gates
+        });
+
+        assert.equal(result.enforced, true);
+        assert.equal(result.status, 'FAILED');
+        assert.equal(result.exitCode, 1);
+
+        assert.match(
+            result.reason,
+            /1 required Quality Gate criterion/
+        );
+
+        assert.doesNotMatch(
+            result.reason,
+            /0 Quality Gate criterion\(s\) failed/
+        );
+    }
+);
+
 // ---------- Summary ----------
 
 console.log('\n--------------------------------');

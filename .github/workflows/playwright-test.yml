@@ -236,6 +236,50 @@ jobs:
           node .github/scripts/reporting/validate-history-snapshot.js history/previous-summary.json.tmp "${VALIDATION_ARGS[@]}"
           mv history/previous-summary.json.tmp history/previous-summary.json
 
+      - name: 🔍 Inspect Historical Data Availability
+        if: always()
+        shell: bash
+        run: |
+          node <<'NODE'
+          const {
+              readHistoricalData
+          } = require('./.github/scripts/core/historical-data');
+
+          const {
+              calculateTestStabilityIndex
+          } = require('./.github/scripts/core/quality-scoring');
+
+          const result = readHistoricalData(
+              'history/previous-summary.json'
+          );
+
+          console.log('Historical Data Availability');
+          console.log('--------------------------------');
+          console.log(`File exists: ${result.exists}`);
+          console.log(`Valid: ${result.valid}`);
+          console.log(`Historical runs: ${result.runs.length}`);
+
+          if (!result.valid) {
+              console.error(result.reason);
+              process.exit(1);
+          }
+
+          const stability = calculateTestStabilityIndex(
+              result.runs
+          );
+
+          console.log(`TSI available: ${stability.available}`);
+          console.log(`TSI score: ${stability.score ?? 'Unavailable'}`);
+          console.log(`TSI status: ${stability.status}`);
+          console.log(`Reason: ${stability.reason ?? 'None'}`);
+
+          if (!stability.available) {
+              console.log(
+                  '::warning::Test Stability Index is unavailable.'
+              );
+          }
+          NODE
+      
       - name: 🔢 Get Node.js Version
         run: |
           echo "NODE_VERSION=$(node -v)" >> $GITHUB_ENV
@@ -638,7 +682,7 @@ jobs:
       - name: 🔎 Inspect Release Governance Enforcement
         if: always()
         run: |
-          node .github/scripts/core/run-release-governance-enforcement.js
+          node .github/scripts/core/run-release-governance-enforcement.js --inspect-only
 
       - name: 🔒 Enforce Release Governance
         if: github.event_name != 'pull_request'
