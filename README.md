@@ -847,6 +847,29 @@ at:
 
 See [Unified Test Suite Reporting Data Contract](docs/reporting/unified-suite-reporting-contract.md) for the complete schema, metric definitions, execution metadata, versioning policy, and validation rules.
 
+### Official Historical Reporting
+
+The QA reporting platform maintains an official
+historical test execution dataset.
+
+Supported official executions:
+
+- Scheduled QA validation
+- Stable release-tag validation
+
+Pull request, main branch push, manual and local
+executions do not contribute to official historical
+records.
+
+Valid failed test executions are retained to support
+accurate historical quality analysis.
+
+Duplicate workflow executions, cancelled executions,
+execution errors and missing results are excluded.
+
+For more information, see the
+[Official Historical Test Trend Collection](docs/reporting/official-historical-trend.md).
+
 ## Features
 
 ### 🧪 Automation
