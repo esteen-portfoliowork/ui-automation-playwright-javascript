@@ -711,6 +711,66 @@ function buildHistoricalComparison(
     );
 }
 
+// ---------- Select End-to-End Stability History ----------
+
+function selectEndToEndStabilityHistory({
+
+    records,
+
+    current,
+
+    limit = 30
+
+}) {
+
+    if (
+
+        !current ||
+
+        current.suiteId !== 'end-to-end'
+    ) {
+
+        throw new Error(
+
+            'End-to-End execution configuration is required.'
+        );
+    }
+
+    const eligible = selectHistoricalSeries({
+
+        records,
+
+        suiteId: 'end-to-end',
+
+        executionType: 'ALL',
+
+        current,
+
+        limit
+    });
+
+    return eligible.map(record => ({
+
+        total: record.metrics.total,
+
+        passed: record.metrics.passed,
+
+        failed: record.metrics.failed,
+
+        flaky: record.metrics.flaky,
+
+        skipped: record.metrics.skipped,
+
+        successful: record.status === 'PASSED',
+
+        durationSeconds:
+
+            record.metrics.durationMs / 1000,
+
+        generatedAt: record.generatedAt
+    }));
+}
+
 // ---------- Exports ----------
 
 module.exports = {
@@ -731,5 +791,7 @@ module.exports = {
 
     selectHistoricalSeries,
 
-    buildHistoricalComparison
+    buildHistoricalComparison,
+
+    selectEndToEndStabilityHistory
 };

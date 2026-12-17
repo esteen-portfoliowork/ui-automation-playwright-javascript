@@ -103,3 +103,36 @@ historical data or create release tags merely to fill it. Once TSI is available,
 the normal gate applies automatically. The history writer still requires all
 standardized reports to be complete; actual test failures may be retained if their
 reports are valid, but infrastructure or reporting failures are not valid evidence.
+
+## Multi-Suite Historical Record Support
+
+The persistent historical storage envelope supports both legacy End-to-End historical records and versioned multi-suite historical records.
+
+New official historical records contain standardized historical metrics for End-to-End, Reporting Integration, and Reporting Portal executions.
+
+All suite records are retained atomically as part of the same official execution.
+
+Historical retention, checksum validation, run identity protection, and rerun deduplication apply to the complete multi-suite record.
+
+Legacy historical records remain readable and are excluded from segmented historical series when complete suite metadata is unavailable.
+
+The existing persistent storage envelope remains at schema version 2.0.0.
+
+## Multi-Suite Persistence Validation
+
+Each new official historical record contains the historical datasets for all three supported test suites.
+
+The datasets are retained atomically under the same official execution identity.
+
+Persistent storage regression tests verify that:
+
+- All required suite datasets are retained.
+- Legacy historical records remain readable.
+- Missing or duplicate suite records are rejected.
+- Publication identity mismatches are rejected.
+- Nested historical metrics are protected by checksum validation.
+- Rerun attempts do not create duplicate historical records.
+- Retention removes complete expired execution records.
+- Archived release records remain available outside the active historical window.
+
+Historical trend generation occurs only after successful persistent storage validation.

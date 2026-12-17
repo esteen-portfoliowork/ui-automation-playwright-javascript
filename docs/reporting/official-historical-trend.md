@@ -38,3 +38,15 @@ To inspect retained data without modifying it:
     git show FETCH_HEAD:history/official-history-store.json
 
 Use an ordinary manual validation run to verify that history is unchanged. Verify the first scheduled run and first planned stable release tag by checking the retention job, branch commit, run ID, counts, commit SHA and execution type. Rerun all jobs for an already retained execution to confirm no duplicate. Never create a production release tag solely for a test; use a dedicated sandbox repository or wait for a planned release.
+
+## Suite-Specific Historical Trends
+
+Official historical reporting supports independent historical series for End-to-End, Reporting Integration, and Reporting Portal executions.
+
+Scheduled and release-tag executions can be filtered independently.
+
+Historical comparisons require compatible execution configurations.
+
+The existing application historical trend and Test Stability Index remain isolated from reporting integration and reporting portal test results.
+
+See [Multi-Suite Historical Trend Segmentation](multi-suite-historical-trends.md) for historical record structure, compatibility rules, metric availability, and validation requirements.

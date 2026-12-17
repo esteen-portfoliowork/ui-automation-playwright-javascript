@@ -767,3 +767,61 @@ jobs:
 
                 echo "::error::Unable to persist official history after five attempts."
                 exit 1
+
+            # ---------- Multi-Suite Historical Trends ----------
+
+            - name: 📈 Generate Multi-Suite Historical Trends
+              id: suite_historical_trends
+              shell: bash
+              env:
+                QA_HISTORY_FILE: official-history-store/history/official-history-store.json
+              run: |
+                set -euo pipefail
+
+                if [[ ! -s "$QA_HISTORY_FILE" ]]; then
+
+                    echo "::error::Persistent historical store is unavailable."
+
+                    exit 1
+
+                fi
+
+                npm run generate:suite-historical-trends
+
+            # ---------- Historical Trend Artifacts ----------
+
+            - name: 📦 Upload Multi-Suite Historical Trends
+              id: upload_suite_historical_trends
+              uses: actions/upload-artifact@v4
+              with:
+                name: official-suite-historical-trends-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/historical-trends/
+                if-no-files-found: error
+                retention-days: 14
+
+            # ---------- Historical Trend Summary ----------
+
+            - name: 📝 Generate Historical Trend Summary
+              if: ${{ !cancelled() }}
+              shell: bash
+              env:
+                TREND_OUTCOME: ${{ steps.suite_historical_trends.outcome }}
+                UPLOAD_OUTCOME: ${{ steps.upload_suite_historical_trends.outcome }}
+                TREND_ARTIFACT_URL: ${{ steps.upload_suite_historical_trends.outputs.artifact-url }}
+              run: |
+                {
+                    echo "## 📈 Multi-Suite Historical Trends"
+                    echo ""
+                    echo "| Component | Status |"
+                    echo "|---|---|"
+                    echo "| Trend Generation | ${TREND_OUTCOME:-skipped} |"
+                    echo "| Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
+                    echo ""
+
+                    if [[ -n "$TREND_ARTIFACT_URL" ]]; then
+
+                        echo "[Download Historical Trend Dataset]($TREND_ARTIFACT_URL)"
+
+                    fi
+
+                } >> "$GITHUB_STEP_SUMMARY"
