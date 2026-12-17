@@ -212,6 +212,86 @@ jobs:
               continue-on-error: true
               run: npm run generate:e2e-report
 
+            # remove after
+            - name: 🔍 Inspect Standardized End-to-End Reporting
+              if: >-
+                ${{
+                  !cancelled() &&
+                  inputs.suite-id == 'end-to-end'
+                }}
+              shell: bash
+              env:
+                EXECUTION_OUTCOME: ${{ steps.suite_execution.outcome }}
+                ANALYTICS_OUTCOME: ${{ steps.e2e_analytics.outcome }}
+                ALLURE_OUTCOME: ${{ steps.e2e_allure_report.outcome }}
+                REPORT_OUTCOME: ${{ steps.standardized_e2e_report.outcome }}
+              run: |
+                echo "========================================"
+                echo "End-to-End Reporting Diagnostics"
+                echo "========================================"
+
+                echo "Execution Outcome: $EXECUTION_OUTCOME"
+                echo "Analytics Outcome: $ANALYTICS_OUTCOME"
+                echo "Allure Outcome: $ALLURE_OUTCOME"
+                echo "Standardized Report Outcome: $REPORT_OUTCOME"
+
+                node <<'NODE'
+
+                const fs = require('node:fs');
+
+                const requiredFiles = [
+                    'official-reporting-results/execution-context.json',
+                    'official-reporting-results/suites/end-to-end/suite-result.json',
+                    'official-reporting-results/suites/end-to-end/results.json',
+                    'official-reporting-results/suites/end-to-end/analytics.json',
+                    'official-reporting-results/suites/end-to-end/end-to-end-report.json'
+                ];
+
+                console.log('\nReporting File Availability');
+                console.log('----------------------------------------');
+
+                for (const file of requiredFiles) {
+
+                    if (!fs.existsSync(file)) {
+                        console.log(`MISSING: ${file}`);
+                        continue;
+                    }
+
+                    try {
+                        const data = JSON.parse(
+                            fs.readFileSync(file, 'utf8')
+                        );
+
+                        console.log(`VALID JSON: ${file}`);
+                        console.log(`Size: ${fs.statSync(file).size} bytes`);
+
+                        if (
+                            data &&
+                            typeof data === 'object' &&
+                            !Array.isArray(data)
+                        ) {
+                            console.log(
+                                `Fields: ${Object.keys(data).join(', ')}`
+                            );
+                        }
+
+                        if (file.endsWith('/end-to-end-report.json')) {
+                            console.log(JSON.stringify({
+                                available: data.available,
+                                ready: data.ready,
+                                status: data.status,
+                                reason: data.reason
+                            }, null, 2));
+                        }
+
+                    } catch (error) {
+                        console.log(`INVALID JSON: ${file}`);
+                        console.log(`Reason: ${error.message}`);
+                    }
+                }
+
+                NODE
+
             # ---------- Standardized Integration Dataset ----------
 
             - name: 📊 Generate Standardized Reporting Integration Report
@@ -421,24 +501,41 @@ jobs:
 
                 REPORTING_FAILED=0
 
+                echo "End-to-End Reporting Completeness"
+                echo "----------------------------------------"
+
+                echo "Analytics: ${ANALYTICS_OUTCOME:-unavailable}"
+                echo "Allure: ${ALLURE_OUTCOME:-unavailable}"
+                echo "Standardized Report: ${REPORT_OUTCOME:-unavailable}"
+
                 if [[ "$ANALYTICS_OUTCOME" != "success" ]]; then
-                    echo "::error::Official End-to-End analytics are unavailable."
+
+                    echo "::error::Official End-to-End analytics outcome: $ANALYTICS_OUTCOME."
                     REPORTING_FAILED=1
+
                 fi
 
                 if [[ "$ALLURE_OUTCOME" != "success" ]]; then
-                    echo "::error::Official Allure report is unavailable."
+
+                    echo "::error::Official Allure report outcome: $ALLURE_OUTCOME."
                     REPORTING_FAILED=1
+
                 fi
 
                 if [[ "$REPORT_OUTCOME" != "success" ]]; then
-                    echo "::error::Standardized End-to-End reporting is incomplete."
+
+                    echo "::error::Standardized End-to-End report outcome: $REPORT_OUTCOME."
+                    echo "::error::Inspect the Generate Standardized End-to-End Report step for the original error."
+
                     REPORTING_FAILED=1
+
                 fi
 
                 if [[ "$REPORTING_FAILED" -ne 0 ]]; then
+
                     echo "::error::End-to-End reporting completeness validation failed."
                     exit 1
+
                 fi
 
                 echo "End-to-End reporting completeness validation passed."

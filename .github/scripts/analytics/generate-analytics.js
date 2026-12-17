@@ -28,6 +28,9 @@ const {
 } = require('../core/test-aggregation');
 
 // ---------- Initialize variables ----------
+const officialIdentity =
+    resolveOfficialAnalyticsIdentity();
+
 const tests = readPlaywrightResults();
 
 const analytics = {
@@ -105,6 +108,97 @@ if (executionContextPath) {
         environment:
             context.executionSettings.environment
     };
+}
+
+// ---------- Resolve Official Analytics Execution Identity ----------
+
+function resolveOfficialAnalyticsIdentity() {
+
+    const contextPath =
+        process.env.QA_EXECUTION_CONTEXT_FILE;
+
+    // Preserve existing behavior for ordinary validation.
+    if (contextPath === undefined) {
+
+        return {};
+    }
+
+    if (!contextPath.trim()) {
+
+        throw new Error(
+            'Official execution context path is empty.'
+        );
+    }
+
+    const fs = require('node:fs');
+    const path = require('node:path');
+
+    const {
+        createPublicationIdentity
+    } = require('../core/suite-execution');
+
+    const context = JSON.parse(
+
+        fs.readFileSync(
+
+            contextPath,
+
+            'utf8'
+        )
+    );
+
+    const identity =
+        createPublicationIdentity(context);
+
+    const resultsPath =
+        process.env.QA_JSON_REPORT_FILE;
+
+    if (!resultsPath?.trim()) {
+
+        throw new Error(
+            'Official Playwright results path is unavailable.'
+        );
+    }
+
+    const suiteResultPath = path.join(
+
+        path.dirname(resultsPath),
+
+        'suite-result.json'
+    );
+
+    const suiteResult = JSON.parse(
+
+        fs.readFileSync(
+
+            suiteResultPath,
+
+            'utf8'
+        )
+    );
+
+    if (suiteResult.suiteId !== 'end-to-end') {
+
+        throw new Error(
+            'Official analytics requires an End-to-End suite result.'
+        );
+    }
+
+    // Ensure the suite and execution context belong
+    // to the same official workflow execution.
+
+    for (const [field, expected] of Object.entries(identity)) {
+
+        if (suiteResult[field] !== expected) {
+
+            throw new Error(
+
+                `Analytics source execution identity mismatch: ${field}`
+            );
+        }
+    }
+
+    return identity;
 }
 
 // ---------- Analytics Output Configuration ----------
@@ -269,10 +363,21 @@ analytics.tags = addMetrics(tags).map(tag => {
 analytics.untaggedTests = untaggedTests;
 
 
+// ---------- Analytics Execution Metadata ----------
+
 analytics.execution = {
+
+    // Preserve existing execution metadata.
+    ...analytics.execution,
+
     totalApplications: analytics.applications.length,
+
     totalModules: analytics.modules.length,
-    totalTests: tests.length
+
+    totalTests: tests.length,
+
+    // Canonical official execution identity.
+    ...officialIdentity
 };
 // ---------- ----------
 
