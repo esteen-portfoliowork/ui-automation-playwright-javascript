@@ -80,6 +80,7 @@ const UNIT_TEST_SUITES = [
         name: 'Reporting',
         files: [
             '.github/scripts/tests/validate-report-completeness.test.js',
+            '.github/scripts/tests/detailed-suite-reports.test.js',
             '.github/scripts/tests/generate-notification-data.test.js',
             '.github/scripts/reporting/generate-dashboard-data.test.js'
         ]
