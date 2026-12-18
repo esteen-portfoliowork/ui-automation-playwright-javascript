@@ -18,6 +18,8 @@ const testOutputDir =
  */
 export default defineConfig({
   testDir: './tests',
+  /* Test Output Directory */
+  outputDir: testOutputDir,
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
@@ -28,8 +30,8 @@ export default defineConfig({
   workers: process.env.CI ? 4 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: [
-    ['html', { outputFolder: process.env.QA_HTML_REPORT_DIR || 'playwright-report', open: 'never' }],
     ['list'],
+    ['html', { outputFolder: process.env.QA_HTML_REPORT_DIR || 'playwright-report', open: 'never' }],
     ['json', { outputFile: process.env.QA_JSON_REPORT_FILE || 'playwright-report/results.json' }],
     ['allure-playwright', { resultsDir: process.env.QA_ALLURE_RESULTS_DIR || 'allure-results' }]
   ],
