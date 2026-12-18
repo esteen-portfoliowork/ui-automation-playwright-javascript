@@ -21,7 +21,7 @@
                 <a href="#overview">Overview</a>
                 <a href="#dashboard">Dashboard</a>
                 <a href="#portal-regression-section">Portal Regression</a>
-                <a href="#allure">Allure Reports</a>
+                <a href="#allure">Detailed Reports</a>
                 <a href="#history">History</a>
                 <a href="#documentation">Documentation</a>
             </nav>
@@ -33,7 +33,7 @@
                 <p> Centralized test reporting, quality analytics, historical trends, and detailed Allure reports. </p>
                 <div class="hero-actions">
                     <a href="#dashboard" class="primary-button"> View QA Dashboard </a>
-                    <a href="#allure" class="secondary-button"> Explore Allure Reports </a>
+                    <a href="#allure" class="secondary-button"> Explore Detailed Reports </a>
                 </div>
             </section>
             <section id="dashboard" class="section">
@@ -332,17 +332,10 @@
                     </div>
                 </div>
             </section>
-            <section id="allure" class="section">
-                <p class="eyebrow">DETAILED TEST REPORTING</p>
-                <h2>Allure Reports</h2>
-                <div class="feature-card">
-                    <h3>Latest Allure Report</h3>
-                    <p id="allure-message"> Allure report publication has not been configured yet. </p>
-                    <a id="allure-link" class="primary-button" href="#allure" hidden> Open Allure Report </a>
-                </div>
-                <div class="feature-card">
-                    <h3>Historical Allure Reports</h3>
-                    <p> Previous scheduled execution reports will be available here. </p>
+            <section id="allure" class="section" aria-labelledby="detailed-reports-heading">
+                <h2 id="detailed-reports-heading">Detailed QA Reports</h2>
+                <div id="detailed-report-content" aria-live="polite">
+                    <p>Loading official detailed reports…</p>
                 </div>
             </section>
             <section id="history" class="section">
