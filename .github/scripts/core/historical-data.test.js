@@ -4,6 +4,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
+const {
+    extractHistoricalSuiteRecords
+} = require('./historical-data');
+
 const { readHistoricalData } = require('./historical-data');
 
 function withTempFile(content, callback) {
@@ -175,3 +179,146 @@ test('successful run with failures is rejected', () => {
         assert.equal(result.valid, false);
     });
 });
+
+// ---------- Shared Historical Extraction Tests ----------
+
+test(
+    'HD-015: extracts verified empty historical records',
+    () => {
+
+        const result =
+            extractHistoricalSuiteRecords({
+
+                runs: []
+            });
+
+        assert.deepEqual(result, {
+
+            records: [],
+
+            excludedLegacyRecords: 0
+        });
+    }
+);
+
+test(
+    'HD-016: excludes legacy historical records',
+    () => {
+
+        const result =
+            extractHistoricalSuiteRecords({
+
+                runs: [
+                    {
+                        schemaVersion: '1.0.0'
+                    }
+                ]
+            });
+
+        assert.deepEqual(
+
+            result.records,
+
+            []
+        );
+
+        assert.equal(
+
+            result.excludedLegacyRecords,
+
+            1
+        );
+    }
+);
+
+test(
+    'HD-017: prefers retained archives over active runs',
+    () => {
+
+        const result =
+            extractHistoricalSuiteRecords({
+
+                archives: [
+                    {
+                        schemaVersion: '1.0.0'
+                    },
+                    {
+                        schemaVersion: '1.0.0'
+                    }
+                ],
+
+                runs: []
+            });
+
+        assert.equal(
+
+            result.excludedLegacyRecords,
+
+            2
+        );
+    }
+);
+
+test(
+    'HD-018: rejects a missing historical snapshot',
+    () => {
+
+        assert.throws(
+
+            () => extractHistoricalSuiteRecords(null),
+
+            /Historical snapshot must be an object/
+        );
+    }
+);
+
+test(
+    'HD-019: rejects an invalid historical runs array',
+    () => {
+
+        assert.throws(
+
+            () => extractHistoricalSuiteRecords({
+
+                runs: {}
+            }),
+
+            /valid runs array/
+        );
+    }
+);
+
+test(
+    'HD-020: rejects malformed historical records',
+    () => {
+
+        assert.throws(
+
+            () => extractHistoricalSuiteRecords({
+
+                runs: [null]
+            }),
+
+            /Historical run 1 must be an object/
+        );
+    }
+);
+
+test(
+    'HD-021: rejects malformed multi-suite historical records',
+    () => {
+
+        assert.throws(
+
+            () => extractHistoricalSuiteRecords({
+
+                runs: [
+                    {
+                        schemaVersion: '2.0.0',
+                        suiteHistory: []
+                    }
+                ]
+            })
+        );
+    }
+);

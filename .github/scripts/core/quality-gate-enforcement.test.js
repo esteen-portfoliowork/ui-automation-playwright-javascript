@@ -230,6 +230,11 @@ const {
     calculateTestStabilityIndex
 } = require('./quality-scoring');
 const {
+
+    resolveStabilityHistoryFromRecords
+
+} = require('./stability-history');
+const {
     evaluateQualityGates
 } = require('./quality-gates');
 const {
@@ -325,6 +330,196 @@ for (const [name, modify] of [
         assert.equal(evaluateHistoryBootstrap(f).exitCode, 1);
     });
 }
+
+// ---------- Configuration-Aware Bootstrap Regression ----------
+
+test(
+    'HB-001: empty historical records resolve without filesystem access',
+    () => {
+
+        const result =
+            resolveStabilityHistoryFromRecords({
+
+                records: [],
+
+                resultsFile:
+                    'nonexistent-playwright-results.json',
+
+                env: {}
+            });
+
+        assert.deepEqual(result, {
+
+            available: true,
+
+            runs: [],
+
+            reason: null
+        });
+    }
+);
+
+test(
+    'HB-002: invalid historical records remain unavailable',
+    () => {
+
+        const result =
+            resolveStabilityHistoryFromRecords({
+
+                records: null
+            });
+
+        assert.equal(
+            result.available,
+            false
+        );
+
+        assert.deepEqual(
+            result.runs,
+            []
+        );
+
+        assert.equal(
+
+            result.reason,
+
+            'Historical suite records are invalid.'
+        );
+    }
+);
+
+test(
+    'HB-003: bootstrap does not require a physical report for verified empty history',
+    () => {
+
+        const f = createBootstrapFixture();
+
+        f.resultsFile =
+            'nonexistent-playwright-results.json';
+
+        const result =
+            evaluateHistoryBootstrap(f);
+
+        assert.equal(
+            result.status,
+            'WARNING'
+        );
+
+        assert.equal(
+            result.exitCode,
+            0
+        );
+
+        assert.match(
+
+            result.reason,
+
+            /0 run\(s\)/
+        );
+    }
+);
+
+test(
+    'HB-004: mismatched historical run counts block bootstrap',
+    () => {
+
+        const f = createBootstrapFixture();
+
+        f.risk.testStabilityIndex.runsAnalyzed = 1;
+
+        const result =
+            evaluateHistoryBootstrap(f);
+
+        assert.equal(
+            result.status,
+            'FAILED'
+        );
+
+        assert.equal(
+            result.exitCode,
+            1
+        );
+    }
+);
+
+test(
+    'HB-005: bootstrap warning preserves strict release decisions',
+    () => {
+
+        const f = createBootstrapFixture();
+
+        const originalGates =
+            structuredClone(f.gates);
+
+        const originalGovernance =
+            structuredClone(f.governance);
+
+        const result =
+            evaluateHistoryBootstrap(f);
+
+        assert.equal(
+            result.status,
+            'WARNING'
+        );
+
+        assert.deepEqual(
+
+            f.gates,
+
+            originalGates
+        );
+
+        assert.deepEqual(
+
+            f.governance,
+
+            originalGovernance
+        );
+
+        assert.equal(
+            f.governance.deploymentAuthorization,
+            false
+        );
+
+        assert.equal(
+            f.governance.automaticDeployment,
+            false
+        );
+    }
+);
+
+test(
+    'HB-006: populated history with missing execution results is unavailable',
+    () => {
+
+        const result =
+            resolveStabilityHistoryFromRecords({
+
+                records: [
+                    {
+                        suiteId: 'end-to-end'
+                    }
+                ],
+
+                resultsFile:
+                    'nonexistent-playwright-results.json',
+
+                env: {}
+            });
+
+        assert.equal(
+            result.available,
+            false
+        );
+
+        assert.deepEqual(
+            result.runs,
+            []
+        );
+
+        assert.ok(result.reason);
+    }
+);
 
 // ---------- Summary ----------
 

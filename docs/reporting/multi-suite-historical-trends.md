@@ -148,3 +148,45 @@ Release archives preserve the original validated reporting record associated wit
 Release archive datasets must not be counted as additional historical executions when calculating the Test Stability Index.
 
 All three suite records remain independently identifiable within each release archive.
+
+### Shared Stability History Resolution
+
+Risk analysis and historical bootstrap enforcement use a shared configuration-aware historical selection mechanism.
+
+The stability history resolver separates historical file loading from compatible execution selection.
+
+Branch bootstrap enforcement validates the supplied historical snapshot before extracting its historical suite records. It does not independently reload a separate historical snapshot.
+
+This design provides:
+
+- Consistent Test Stability Index calculations.
+- Historical evidence integrity validation.
+- Configuration-aware End-to-End execution selection.
+- Deterministic unit test execution.
+- Reduced filesystem dependencies.
+- Consistent behavior across Windows and Linux validation environments.
+
+Verified empty historical storage remains a supported initialization state.
+
+Unavailable or invalid historical evidence remains a blocking condition. Branch bootstrap warnings do not override release Quality Gates, modify release governance decisions, or authorize deployment.
+
+### Shared Historical Record Extraction
+
+Historical suite record extraction is centralized in `historical-data.js` through the `extractHistoricalSuiteRecords()` function.
+
+Both risk analysis and branch historical bootstrap enforcement use the same extraction mechanism.
+
+The shared extractor:
+
+- Uses retained historical archives before applying historical selection limits.
+- Supports initialized empty historical storage.
+- Excludes legacy records without suite-specific execution configuration.
+- Validates official historical records.
+- Validates individual historical suite records.
+- Rejects malformed historical structures.
+
+Historical consumers reuse the validated historical snapshot rather than independently reloading the historical file.
+
+This ensures consistent historical evidence selection, reduces duplicated implementation logic, and supports deterministic unit testing across Windows and Linux environments.
+
+Historical bootstrap warnings remain restricted to eligible branch validation executions and do not override release Quality Gates, release governance, or deployment authorization.
