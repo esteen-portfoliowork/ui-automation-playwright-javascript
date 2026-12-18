@@ -147,10 +147,105 @@ function readHistoricalData(filePath) {
     }
 
     return {
+
         valid: true,
         exists: true,
         runs: history.runs,
+        snapshot: history,
         reason: null
+    };
+}
+
+// ---------- Extract Historical Suite Records ----------
+
+// The caller must validate the historical snapshot
+// before invoking this function.
+
+function extractHistoricalSuiteRecords(history) {
+
+    if (
+        !history ||
+        typeof history !== 'object' ||
+        Array.isArray(history)
+    ) {
+
+        throw new Error(
+            'Historical snapshot must be an object.'
+        );
+    }
+
+    // Use retained archives so filtering is applied
+    // before the per-suite historical limit.
+
+    const runs =
+        history.archives ??
+        history.runs;
+
+    if (!Array.isArray(runs)) {
+
+        throw new Error(
+            'Historical data must contain a valid runs array.'
+        );
+    }
+
+    const {
+
+        validateSuiteHistoricalRecord
+
+    } = require('./suite-history');
+
+    const {
+
+        validateOfficialRecord
+
+    } = require('./official-history');
+
+    const records = [];
+
+    let excludedLegacyRecords = 0;
+
+    for (const [index, run] of runs.entries()) {
+
+        if (
+            !run ||
+            typeof run !== 'object' ||
+            Array.isArray(run)
+        ) {
+
+            throw new Error(
+                `Historical run ${index + 1} must be an object.`
+            );
+        }
+
+        // Legacy records do not contain sufficient
+        // suite-specific execution configuration.
+
+        if (run.schemaVersion !== '2.0.0') {
+
+            excludedLegacyRecords++;
+
+            continue;
+        }
+
+        // Validate the official historical record.
+
+        validateOfficialRecord(run, index);
+
+        // Validate and extract each suite record.
+
+        for (const suite of run.suiteHistory) {
+
+            validateSuiteHistoricalRecord(suite);
+
+            records.push(suite);
+        }
+    }
+
+    return {
+
+        records,
+
+        excludedLegacyRecords
     };
 }
 
@@ -182,54 +277,19 @@ function readSuiteHistoricalData(filePath) {
 
     try {
 
-        const history = JSON.parse(
+        // Reuse the exact validated historical snapshot.
+        // Do not independently reload the historical file.
 
-            fs.readFileSync(filePath, 'utf8')
+        const {
+
+            records,
+
+            excludedLegacyRecords
+
+        } = extractHistoricalSuiteRecords(
+
+            source.snapshot
         );
-
-        // Use retained archives so filtering is applied
-        // before the per-suite historical limit.
-
-        const runs =
-
-            history.archives ??
-
-            history.runs;
-
-        const {
-
-            validateSuiteHistoricalRecord
-
-        } = require('./suite-history');
-
-        const {
-
-            validateOfficialRecord
-
-        } = require('./official-history');
-
-        const records = [];
-
-        let excludedLegacyRecords = 0;
-
-        for (const [index, run] of runs.entries()) {
-
-            if (run.schemaVersion !== '2.0.0') {
-
-                excludedLegacyRecords++;
-
-                continue;
-            }
-
-            validateOfficialRecord(run, index);
-
-            for (const suite of run.suiteHistory) {
-
-                validateSuiteHistoricalRecord(suite);
-
-                records.push(suite);
-            }
-        }
 
         return {
 
@@ -261,8 +321,11 @@ function readSuiteHistoricalData(filePath) {
     }
 }
 
+// ---------- Exports ----------
+
 module.exports = {
     readHistoricalData,
     validateHistoricalRun,
-    readSuiteHistoricalData
+    readSuiteHistoricalData,
+    extractHistoricalSuiteRecords
 };

@@ -724,6 +724,13 @@ jobs:
                 ref: qa-reporting-history
                 path: official-history-store
 
+            # ---------- Release Archive Regression Validation ----------
+
+            - name: 🧪 Validate Release Archive Implementation
+              run: npm run test:release-archives
+
+            # ---------- Durable Historical and Release Storage ----------
+
             - name: 💾 Validate and Persist Official History
               shell: bash
               env:
@@ -738,25 +745,42 @@ jobs:
                 git -C "$STORE" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
                 for attempt in 1 2 3 4 5; do
+
+                    # ---------- Refresh Authoritative Storage ----------
                     git -C "$STORE" fetch --no-tags origin refs/heads/qa-reporting-history
                     git -C "$STORE" reset --hard FETCH_HEAD
 
+                    # Remove untracked archive files left by
+                    # an unsuccessful previous push attempt.
+                    git -C "$STORE" clean -fd -- release-archives/
+
+                    # ---------- Persist Historical Data ----------
                     node .github/scripts/reporting/append-official-history.js
+
+                    # ---------- Persist Release Archive ----------
+                    node .github/scripts/reporting/append-release-archive.js
 
                     # Stage the new store (including initial creation) and the
                     # legacy deletion together. Never stage unrelated files.
                     git -C "$STORE" add -- history/official-history-store.json
+                    if [[ -d "$STORE/release-archives" ]]; then
+                        git -C "$STORE" add -- release-archives/
+                    fi
                     if git -C "$STORE" ls-files --error-unmatch history/previous-summary.json >/dev/null 2>&1; then
                         git -C "$STORE" add -u -- history/previous-summary.json
                     fi
+
+                    # ---------- Detect Duplicate Execution ----------
 
                     if git -C "$STORE" diff --cached --quiet; then
                         echo "Historical run already retained; store unchanged." >> "$GITHUB_STEP_SUMMARY"
                         exit 0
                     fi
 
+                    # ---------- Commit Validated Reporting Data ----------
                     git -C "$STORE" commit -m "Retain official QA run $GITHUB_RUN_ID"
 
+                    # ---------- Push Without Overwriting History ----------
                     if git -C "$STORE" push origin HEAD:refs/heads/qa-reporting-history; then
                         echo "Official historical record retained." >> "$GITHUB_STEP_SUMMARY"
                         exit 0
@@ -767,6 +791,52 @@ jobs:
 
                 echo "::error::Unable to persist official history after five attempts."
                 exit 1
+
+            # ---------- Release Archive Catalog ----------
+
+            - name: 🗂️ Generate Release Archive Catalog
+              id: release_archive_catalog
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                npm run generate:release-archive-catalog
+
+            # ---------- Release Archive Dataset Artifact ----------
+
+            - name: 📦 Upload Release Archive Catalog
+              id: upload_release_archive_catalog
+              uses: actions/upload-artifact@v4
+              with:
+                name: official-release-archives-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/release-archives/
+                if-no-files-found: error
+                retention-days: 14
+
+            # ---------- Release Archive Summary ----------
+
+            - name: 📝 Generate Release Archive Summary
+              if: ${{ !cancelled() }}
+              shell: bash
+              env:
+                CATALOG_OUTCOME: ${{ steps.release_archive_catalog.outcome }}
+                ARTIFACT_URL: ${{ steps.upload_release_archive_catalog.outputs.artifact-url }}
+              run: |
+                {
+                    echo "## 🗂️ Release QA Archives"
+                    echo ""
+                    echo "| Component | Status |"
+                    echo "|---|---|"
+                    echo "| Catalog Generation | ${CATALOG_OUTCOME:-skipped} |"
+                    echo "| Retention Policy | Indefinite |"
+                    echo "| Rerun Policy | First Valid Attempt |"
+                    echo ""
+
+                    if [[ -n "$ARTIFACT_URL" ]]; then
+                        echo "[Download Release Archive Catalog]($ARTIFACT_URL)"
+                    fi
+
+                } >> "$GITHUB_STEP_SUMMARY"
 
             # ---------- Multi-Suite Historical Trends ----------
 

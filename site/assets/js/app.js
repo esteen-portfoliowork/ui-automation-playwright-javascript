@@ -77,6 +77,12 @@ import {
 
 } from './dashboard/portal-regression.js';
 
+import {
+
+    initializeReleaseArchives
+
+} from './dashboard/release-archives.js';
+
 // ==================================================
 // 5. Dashboard Configuration
 // ==================================================
@@ -1167,3 +1173,21 @@ document.addEventListener(
     'DOMContentLoaded',
     initializeDashboard
 );
+
+// ---------- Initialize Release Archives ----------
+
+if (document.readyState === 'loading') {
+
+    document.addEventListener(
+
+        'DOMContentLoaded',
+
+        initializeReleaseArchives,
+
+        { once: true }
+    );
+
+} else {
+
+    initializeReleaseArchives();
+}

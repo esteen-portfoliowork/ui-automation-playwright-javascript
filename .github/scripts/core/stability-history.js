@@ -120,11 +120,11 @@ function resolveCurrentEndToEndExecution({
     };
 }
 
-// ---------- Resolve Eligible Stability History ----------
+// ---------- Select Compatible Stability History ----------
 
-function resolveStabilityHistory({
+function resolveStabilityHistoryFromRecords({
 
-    historyFile = 'history/previous-summary.json',
+    records,
 
     resultsFile,
 
@@ -132,12 +132,7 @@ function resolveStabilityHistory({
 
 } = {}) {
 
-    const source = readSuiteHistoricalData(
-
-        historyFile
-    );
-
-    if (!source.valid || !source.available) {
+    if (!Array.isArray(records)) {
 
         return {
 
@@ -145,16 +140,14 @@ function resolveStabilityHistory({
 
             runs: [],
 
-            reason: source.reason ??
-
-                'Historical data is unavailable.'
+            reason: 'Historical suite records are invalid.'
         };
     }
 
     // A verified empty history is a valid
     // initialization state.
 
-    if (source.records.length === 0) {
+    if (records.length === 0) {
 
         return {
 
@@ -169,7 +162,6 @@ function resolveStabilityHistory({
     try {
 
         const current =
-
             resolveCurrentEndToEndExecution({
 
                 resultsFile,
@@ -178,10 +170,9 @@ function resolveStabilityHistory({
             });
 
         const runs =
-
             selectEndToEndStabilityHistory({
 
-                records: source.records,
+                records,
 
                 current,
 
@@ -210,11 +201,52 @@ function resolveStabilityHistory({
     }
 }
 
+// ---------- Resolve Eligible Stability History ----------
+
+function resolveStabilityHistory({
+
+    historyFile = 'history/previous-summary.json',
+
+    resultsFile,
+
+    env = process.env
+
+} = {}) {
+
+    const source = readSuiteHistoricalData(
+        historyFile
+    );
+
+    if (!source.valid || !source.available) {
+
+        return {
+
+            available: false,
+
+            runs: [],
+
+            reason: source.reason ??
+                'Historical data is unavailable.'
+        };
+    }
+
+    return resolveStabilityHistoryFromRecords({
+
+        records: source.records,
+
+        resultsFile,
+
+        env
+    });
+}
+
 // ---------- Exports ----------
 
 module.exports = {
 
     resolveCurrentEndToEndExecution,
 
-    resolveStabilityHistory
+    resolveStabilityHistory,
+
+    resolveStabilityHistoryFromRecords
 };

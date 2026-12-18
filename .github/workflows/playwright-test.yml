@@ -275,6 +275,11 @@ jobs:
       - name: 📦 Install Dependencies
         run: npm ci
 
+      # ---------- Release Archive Validation ----------
+
+      - name: 🗂️ Validate Release QA Archives
+        run: npm run test:release-archives
+
       # ---------- Centralized Reporting Policy ----------
 
       - name: 🛡️ Evaluate Reporting Publication Policy
@@ -659,6 +664,113 @@ jobs:
         if: always()
         run: |
           node .github/scripts/core/run-release-governance-enforcement.js --inspect-only
+
+      # ---------- Compatible Historical Data Diagnostics ----------
+
+      - name: 🔍 Inspect Compatible Historical Data
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          node <<'NODE'
+
+          const {
+              readHistoricalData,
+              readSuiteHistoricalData
+          } = require(
+              './.github/scripts/core/historical-data'
+          );
+
+          const {
+              resolveStabilityHistory
+          } = require(
+              './.github/scripts/core/stability-history'
+          );
+
+          const {
+              calculateTestStabilityIndex
+          } = require(
+              './.github/scripts/core/quality-scoring'
+          );
+
+          const historyFile =
+              'history/previous-summary.json';
+
+          const original =
+              readHistoricalData(historyFile);
+
+          const segmented =
+              readSuiteHistoricalData(historyFile);
+
+          const compatible =
+              resolveStabilityHistory({
+                  historyFile
+              });
+
+          console.log(JSON.stringify({
+
+              execution: {
+
+                  event:
+                      process.env.GITHUB_EVENT_NAME ?? null,
+
+                  browser:
+                      process.env.BROWSER ?? null,
+
+                  environment:
+                      process.env.TEST_ENV ?? null,
+
+                  executionMode:
+                      process.env.EXECUTION_MODE ?? null
+              },
+
+              originalHistory: {
+
+                  valid: original.valid,
+
+                  runs: original.runs.length,
+
+                  reason: original.reason ?? null,
+
+                  stability:
+                      calculateTestStabilityIndex(
+                          original.runs
+                      )
+              },
+
+              segmentedHistory: {
+
+                  valid: segmented.valid,
+
+                  available: segmented.available,
+
+                  records:
+                      segmented.records?.length ?? 0,
+
+                  excludedLegacyRecords:
+                      segmented.excludedLegacyRecords ?? 0,
+
+                  reason:
+                      segmented.reason ?? null
+              },
+
+              compatibleHistory: {
+
+                  available: compatible.available,
+
+                  runs: compatible.runs?.length ?? 0,
+
+                  reason: compatible.reason ?? null,
+
+                  stability: compatible.available
+                      ? calculateTestStabilityIndex(
+                          compatible.runs
+                      )
+                      : null
+              }
+
+          }, null, 2));
+
+          NODE
 
       - name: 🔍 Inspect Historical Bootstrap Policy
         if: ${{ !cancelled() }}

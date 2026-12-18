@@ -65,6 +65,15 @@ const UNIT_TEST_SUITES = [
         ]
     },
 
+    // ---------- Release Management ----------
+
+    {
+        name: 'Release Management',
+        files: [
+            '.github/scripts/tests/release-archive.test.js'
+        ]
+    },
+
     // ---------- Reporting ----------
 
     {

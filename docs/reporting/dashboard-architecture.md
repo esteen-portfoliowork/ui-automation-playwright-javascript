@@ -109,3 +109,22 @@ The official reporting pipeline retains one E2E historical record per eligible, 
 ## Persistent historical storage (Ticket 11)
 
 Ticket 11 introduces a versioned canonical store with an integrity checksum, retained archives, permanent run identity index and a bounded active trend projection. See [Persistent Historical Reporting Storage](persistent-historical-storage.md).
+
+## Release Archive Architecture
+
+The release archive layer consumes validated official execution manifests through the existing historical record builder.
+
+The archive pipeline consists of:
+
+1. Official release-tag execution.
+2. Independent execution of all supported QA suites.
+3. Unified execution manifest validation.
+4. Multi-suite historical record generation.
+5. Release archive identity and integrity validation.
+6. Durable Git-based persistence.
+7. Public release archive catalog generation.
+8. GitHub Pages reporting portal presentation.
+
+Release archive persistence shares the existing historical storage concurrency protection.
+
+The archive layer does not modify the Test Stability Index calculation, Quality Gate thresholds, Release Governance decisions, or deployment authorization policies.

@@ -83,7 +83,28 @@ jobs:
       - name: ⚙️ Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 22"
+
+      # ---------- Checkout Release Archive Storage ----------
+
+      - name: 📥 Checkout Official Reporting Storage
+        uses: actions/checkout@v4
+        with:
+          ref: qa-reporting-history
+          path: official-history-store
+          persist-credentials: false
+
+      # ---------- Prepare Release Archive Dataset ----------
+
+      - name: 🗂️ Prepare Release Archive Dataset
+        shell: bash
+        env:
+          QA_RELEASE_ARCHIVE_DIRECTORY: official-history-store/release-archives
+          QA_RELEASE_ARCHIVE_OUTPUT: site/data/release-archives.json
+        run: |
+          set -euo pipefail
+
+          npm run generate:release-archive-catalog
 
       # ---------- Dashboard Dataset Preparation ----------
 
@@ -134,9 +155,11 @@ jobs:
             'site/assets/js/dashboard/module-analysis.js',
             'site/assets/js/dashboard/risk-analysis.js',
             'site/assets/js/dashboard/release-analysis.js',
+            'site/assets/js/dashboard/release-archives.js',
 
             // Reporting dataset
-            'site/data/dashboard.json'
+            'site/data/dashboard.json',
+            'site/data/release-archives.json',
 
           ];
 
@@ -203,6 +226,34 @@ jobs:
           console.log(
               'Source execution:',
               process.env.SOURCE_RUN_ID
+          );
+
+          const releaseArchives = JSON.parse(
+
+              fs.readFileSync(
+
+                  'site/data/release-archives.json',
+
+                  'utf8'
+              )
+          );
+
+          if (
+              releaseArchives.schemaVersion !== '1.0.0' ||
+              releaseArchives.available !== true ||
+              releaseArchives.repository !== process.env.GITHUB_REPOSITORY ||
+              !Array.isArray(releaseArchives.releases) ||
+              releaseArchives.totalReleases !== releaseArchives.releases.length
+          ) {
+
+              throw new Error(
+                  'Invalid release archive publication dataset.'
+              );
+          }
+
+          console.log(
+
+              `Release archive dataset validated: ${releaseArchives.totalReleases} release(s).`
           );
 
           NODE

@@ -906,6 +906,23 @@ For more information, see the
 
 [Multi-Suite Historical Trend Documentation](docs/reporting/multi-suite-historical-trends.md)
 
+### Versioned Release QA Archives
+
+The framework supports durable release-specific QA reporting archives for official release-tag executions.
+
+Each archive preserves the release version, source commit SHA, execution identity, and independent results from End-to-End, Reporting Integration, and Reporting Portal validation.
+
+Release archives provide:
+
+- Release-specific quality traceability.
+- Independent versioned reporting records.
+- Permanent structured reporting retention.
+- First-valid-attempt rerun protection.
+- Archive integrity validation.
+- Historical release selection through the QA Reporting Portal.
+
+For implementation details, see the [Release QA Reporting Archives documentation](docs/reporting/release-archives.md).
+
 ## Features
 
 ### 🧪 Automation

@@ -22,6 +22,22 @@ const GATES_PATH = path.join(
     'quality-gates.json'
 );
 
+const HISTORY_PATH = path.join(
+
+    ROOT_DIR,
+
+    'history/previous-summary.json'
+);
+
+const PLAYWRIGHT_RESULTS_PATH = path.resolve(
+
+    ROOT_DIR,
+
+    process.env.QA_JSON_REPORT_FILE ||
+
+        'playwright-report/results.json'
+);
+
 const JSON_OUTPUT = path.join(
     ROOT_DIR,
     'quality-gate-enforcement.json'
@@ -155,15 +171,36 @@ function main() {
             isBootstrapBranch(process.env, config)) {
             try {
                 enforcement = evaluateHistoryBootstrap({
-                    config,
-                    gates,
-                    risk: readJson(path.join(ROOT_DIR, 'risk-analysis.json')),
-                    governance: readJson(path.join(ROOT_DIR, 'release-governance.json')),
-                    governanceConfig: readJson(path.join(ROOT_DIR, '.github/config/release-governance.json')),
-                    history: readJson(path.join(ROOT_DIR, 'history/previous-summary.json')),
-                    env: process.env,
-                    strict: enforcement
-                });
+                config,
+                gates,
+                risk: readJson(
+
+                    path.join(
+                        ROOT_DIR,
+                        'risk-analysis.json'
+                    )
+                ),
+                governance: readJson(
+
+                    path.join(
+                        ROOT_DIR,
+                        'release-governance.json'
+                    )
+                ),
+                governanceConfig: readJson(
+
+                    path.join(
+                        ROOT_DIR,
+                        '.github/config/release-governance.json'
+                    )
+                ),
+                history: readJson(
+                    HISTORY_PATH
+                ),
+                resultsFile: PLAYWRIGHT_RESULTS_PATH,
+                env: process.env,
+                strict: enforcement
+            });
             } catch (error) {
                 // A failed bootstrap check never erases the original gate diagnostics.
                 console.error('History bootstrap not allowed: ' + error.message);
