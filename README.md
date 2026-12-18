@@ -70,6 +70,7 @@ npm run report:dashboard
 |---|---|
 | [Interactive Dashboard Guide](docs/reporting/interactive-dashboard-guide.md) | Dashboard features and usage |
 | [GitHub Pages Deployment](docs/reporting/github-pages-deployment.md) | Website publication and deployment |
+| [Multi-Suite Detailed Report Publishing](docs/reporting/multi-suite-allure-publishing.md) | Allure and Node HTML report generation, safety and publication |
 | [Dashboard Regression Testing](docs/reporting/dashboard-regression-testing.md) | Local and CI/CD regression validation |
 
 ## 🔗 Reporting Pipeline Integration
@@ -1848,3 +1849,20 @@ QA Automation Consultant
 - CI/CD Automation
 - Test Framework Design
 - Quality Engineering
+
+### Official Multi-Suite Detailed Report Publication
+
+The official reusable suite workflow generates isolated Allure HTML reports for
+End-to-End and Reporting Portal Playwright tests. Reporting Integration uses
+the existing structured node:test output to generate a dedicated HTML report.
+All three detailed reports are retained as current-attempt artifacts. Eligible
+scheduled and newly created stable release-tag executions may publish all
+three report trees through the official Pages job after manifest/evidence
+validation and durable history/catalog retention.
+
+For setup and local validation, see
+[Multi-Suite Detailed Report Publishing](docs/reporting/multi-suite-allure-publishing.md).
+Public detailed evidence requires explicit opt-in and a sensitivity review.
+The report links show the last successful publication; historical release
+summaries remain separate from historical Allure HTML. Legacy official
+analytics dashboard generation is not introduced by this ticket.

@@ -102,3 +102,11 @@ Dashboard regression results must not be included in application execution analy
 - Responsive layout validation passes.
 - GitHub Actions regression validation passes.
 - Test reports and failure evidence are available.
+
+## Detailed report link regression
+
+`tests/reporting-portal/detailed-reports.spec.js` verifies three distinct
+relative report links, published execution identity, missing catalog behavior,
+and rejection of unsafe catalog URLs. The tests identify their fixture-based
+data source. The source data is mocked; verify actual generated report
+navigation after a successful official deployment.

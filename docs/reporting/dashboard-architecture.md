@@ -17,7 +17,7 @@ Architects, developers, QA leads
 
 ## 1. Purpose and scope
 
-The portal presents Playwright execution results, quality intelligence, risk analysis and release governance through a static GitHub Pages website. It is an informational reporting system, not a deployment approval system. Historical trend publication, scheduled-only history and Allure hosting are outside this integration scope.
+The portal presents Playwright execution results, quality intelligence, risk analysis and release governance through a static GitHub Pages website. It is an informational reporting system, not a deployment approval system. Legacy dashboard analytics remain separate from the official detailed report publication described below.
 
 ## 2. System context
 
@@ -61,7 +61,7 @@ Script paths in this table are relative to `.github/` unless prefixed with `site
 
 ## 5. Publication architecture
 
-The Phase 8 design uses two workflows. `playwright-test.yml` generates reports, validates the normalized dashboard and uploads `qa-dashboard-data` on trusted main-branch pushes. `deploy-pages.yml` is intended to consume the artifact from the originating completed workflow run, validate its identity and publish `site/` using GitHub Pages actions. The Pages workflow needs `contents: read`, `actions: read`, `pages: write` and `id-token: write` at the appropriate scope.
+The original, now superseded Phase 8 deployment design used two workflows. `playwright-test.yml` generates reports, validates the normalized dashboard and uploads `qa-dashboard-data` on trusted main-branch pushes. `deploy-pages.yml` is intended to consume the artifact from the originating completed workflow run, validate its identity and publish `site/` using GitHub Pages actions. The Pages workflow needs `contents: read`, `actions: read`, `pages: write` and `id-token: write` at the appropriate scope.
 
 A valid report from a failed application test run or failed Quality Gate is eligible for website publication. Invalid or missing datasets must not replace the existing website. Application release enforcement remains independent of website publication.
 
@@ -83,7 +83,7 @@ Run adapter unit and fixture-based component tests before browser execution. Ver
 - [Troubleshooting](dashboard-troubleshooting.md)
 ## Official multi-suite contract extension (Ticket 08)
 
-The legacy application dashboard flow above remains operational. Official suite execution produces three runner-specific standardized reports that expose a common versioned summary. The aggregation boundary validates each summary before including it in the unified manifest. Historical retention and publication of the combined data remain separate stages.
+The legacy application dashboard generator remains available for regular CI artifacts; its Pages consumer is disabled. Official suite execution produces three runner-specific standardized reports that expose a common versioned summary. The aggregation boundary validates each summary before including it in the unified manifest. Historical retention and publication of the combined data remain separate stages.
 
 ```mermaid
 flowchart TD
@@ -128,3 +128,13 @@ The archive pipeline consists of:
 Release archive persistence shares the existing historical storage concurrency protection.
 
 The archive layer does not modify the Test Stability Index calculation, Quality Gate thresholds, Release Governance decisions, or deployment authorization policies.
+
+## Official detailed report publication
+
+`official-reporting.yml` now owns the sole Pages deployment path. After the
+three isolated suite runs, validated manifest and durable history/catalog
+retention, a separate job checks eligibility, current-attempt identity and
+complete HTML evidence. It stages both Allure report trees and the dedicated
+Node HTML report with fixed project-relative paths and a curated report catalog.
+The frontend renders report links independently of legacy dashboard analytics.
+See [Multi-Suite Detailed Report Publishing](multi-suite-allure-publishing.md).

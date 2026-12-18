@@ -123,3 +123,11 @@ Historical trend generation is read-only with respect to `history/previous-summa
 ## Persistent historical storage (Ticket 11)
 
 The Ticket 11 store is retrieved as a validated local snapshot. Local generation uses the active runs projection and never changes the storage branch. See [Persistent Historical Reporting Storage](persistent-historical-storage.md).
+
+## Detailed HTML reports
+
+The two Playwright configurations use QA_ALLURE_RESULTS_DIR for official runs
+and separate local Allure result folders. For pinned dependencies, report
+generation commands and fixture-based Node HTML verification, see
+[Multi-Suite Detailed Report Publishing](multi-suite-allure-publishing.md).
+Local executions cannot publish official Pages reports.

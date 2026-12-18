@@ -47,7 +47,7 @@ Playwright: `executed = passed + failed + flaky`; `total = executed + skipped`. 
 
 ## 5. Runner-specific evidence
 
-The existing `analytics`, `tests`, `failedTests`, `flakyTests`, `executionErrors`, `failureEvidence`, `reports`, `availability` and `issues` fields remain as defined in each source report. Native Playwright JSON, HTML and Allure outputs, Node JSON/TAP and logs, and portal attachments remain in their isolated artifacts. `commonSummary` does not duplicate these data. Relative artifact paths are not public URLs. Before publication, review evidence for sensitive data.
+The existing `analytics`, `tests`, `failedTests`, `flakyTests`, `executionErrors`, `failureEvidence`, `reports`, `availability` and `issues` fields remain as defined in each source report. Native Playwright JSON, HTML and Allure outputs, Node JSON/TAP, dedicated Node HTML and logs, and portal Allure output/attachments remain in their isolated artifacts. `commonSummary` does not duplicate these data. Relative artifact paths are not public URLs. Before publication, review evidence for sensitive data.
 
 ## 6. Version and validation policy
 
@@ -58,3 +58,13 @@ Validation checks identity, source availability, supported counts, count invaria
 ## 7. Local verification
 
 Run `node --test .github/scripts/tests/suite-reporting-contract.test.js` or register and run `npm run test:suite-reporting-contract`. Run the existing E2E, integration, portal and multi-suite reporting regression commands and the centralized unit runner. Inspect the actual generated `commonSummary` and manifest references in an eligible scheduled or release-tag run. Use a disposable copy for tampering and missing-source scenarios.
+
+## Detailed report publication contract
+
+The separate detailed report catalog is generated only after validating the
+same-attempt manifest, suite identities and complete HTML report trees. It is
+not part of the common summary or application deployment authorization. The
+two Playwright suites use Allure 2; the Node suite uses a standalone HTML
+generator. Public links use fixed paths beneath reports/ and always refer to the
+last successful official publication. See
+[Multi-Suite Detailed Report Publishing](multi-suite-allure-publishing.md).
