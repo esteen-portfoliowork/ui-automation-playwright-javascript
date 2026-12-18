@@ -1,3 +1,5 @@
+import { initializeDetailedReports } from './dashboard/detailed-reports.js';
+
 'use strict';
 
 // ==================================================
@@ -1190,4 +1192,11 @@ if (document.readyState === 'loading') {
 } else {
 
     initializeReleaseArchives();
+}
+
+// Detailed report links are independent of dashboard analytics availability.
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initializeDetailedReports, { once: true });
+} else {
+    initializeDetailedReports();
 }
