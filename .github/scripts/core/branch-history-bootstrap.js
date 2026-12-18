@@ -1,6 +1,9 @@
 // Branch validation only. Never changes the release Quality Gate or governance decision.
 const { isDeepStrictEqual } = require('node:util');
 const { calculateTestStabilityIndex } = require('./quality-scoring');
+const {
+    resolveStabilityHistory
+} = require('./stability-history');
 const { validateStore, validateLegacyHistory } = require('./persistent-history');
 const { evaluateGovernanceEnforcement } = require('./release-governance-enforcement');
 
@@ -48,10 +51,45 @@ function evaluateHistoryBootstrap({ config, gates, risk, governance, governanceC
     } catch {
         return strict;
     }
-    const stability = calculateTestStabilityIndex(history.runs);
-    if (stability.reason !== 'Insufficient historical execution data.' ||
-        stability.available !== false || stability.score !== null ||
-        !isDeepStrictEqual(stability, risk?.testStabilityIndex)) return strict;
+    // ---------- Resolve Compatible Historical Executions ----------
+
+    const stabilityHistory = resolveStabilityHistory({
+
+        historyFile: 'history/previous-summary.json',
+
+        env
+    });
+
+    // Invalid or unavailable historical evidence
+    // must not qualify for a bootstrap warning.
+
+    if (
+        stabilityHistory.available !== true ||
+        !Array.isArray(stabilityHistory.runs)
+    ) {
+        return strict;
+    }
+
+    // ---------- Calculate Configuration-Aware TSI ----------
+
+    const stability = calculateTestStabilityIndex(
+        stabilityHistory.runs
+    );
+
+    // ---------- Validate Historical Bootstrap Eligibility ----------
+
+    if (
+        stability.reason !==
+            'Insufficient historical execution data.' ||
+        stability.available !== false ||
+        stability.score !== null ||
+        !isDeepStrictEqual(
+            stability,
+            risk?.testStabilityIndex
+        )
+    ) {
+        return strict;
+    }
 
     const readiness = risk.releaseReadiness;
     const recommendation = risk.releaseRecommendation;
@@ -74,12 +112,22 @@ function evaluateHistoryBootstrap({ config, gates, risk, governance, governanceC
             'Release requires further review.'
         ])) return strict;
 
+    // ---------- Branch Validation Bootstrap Decision ----------
+
     return {
+
         enforced: true,
+
         status: 'WARNING',
+
         exitCode: 0,
-        reason: 'Branch validation only: insufficient verified official history (' +
-            stability.runsAnalyzed + ' run(s)). Release Quality Gate and Release Governance remain blocked.'
+
+        reason:
+            'Branch validation only: insufficient verified ' +
+            'compatible official End-to-End history ' +
+            `(${stability.runsAnalyzed} run(s)). ` +
+            'Release Quality Gate and Release Governance ' +
+            'remain blocked.'
     };
 }
 
