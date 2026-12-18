@@ -8,6 +8,13 @@ const {
 
 } = require('@playwright/test');
 
+// ---------- Data Source Identification ----------
+
+const {
+    DATA_SOURCES,
+    identifyDataSource
+} = require('./helpers/data-source');
+
 // ---------- Portal Catalog Fixture ----------
 
 function createCatalog() {
@@ -130,6 +137,16 @@ async function mockCatalog(page, data) {
 }
 
 test.describe('Release QA Archives', () => {
+
+    // ---------- Data Source Identification ----------
+
+    test.beforeEach(async ({}, testInfo) => {
+
+        identifyDataSource(
+            testInfo,
+            DATA_SOURCES.FIXTURE
+        );
+    });
 
     test('RAP-001 displays archived release versions', async ({ page }) => {
 

@@ -212,10 +212,49 @@ jobs:
               report.failedTests.length
           );
 
+          // ---------- Validate Test Data Source ----------
+
           if (report.dataSource === 'UNKNOWN') {
 
-              throw new Error(
+              const unidentifiedTests = report.tests.filter(
+
+                  test =>
+
+                      test.status !== 'SKIPPED' &&
+
+                      test.dataSource === 'UNKNOWN'
+              );
+
+              console.error(
                   'Dashboard test data source is unidentified.'
+              );
+
+              console.error(
+                  `Unidentified executed tests: ${unidentifiedTests.length}`
+              );
+
+              if (unidentifiedTests.length > 0) {
+
+                  console.table(
+
+                      unidentifiedTests.map(test => ({
+
+                          name: test.name,
+
+                          project: test.project,
+
+                          status: test.status,
+
+                          dataSource: test.dataSource
+                      }))
+                  );
+              }
+
+              throw new Error(
+
+                  'Dashboard test data source validation failed. ' +
+
+                  'Verify data-source annotations and executed test availability.'
               );
           }
 
