@@ -961,6 +961,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      # ---------- Allure Reporting ----------
+
       - name: 📦 Upload Allure Results
         id: upload_allure_results
         if: always()
@@ -971,36 +973,41 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: 🛠️ Install Allure CLI
-        if: always()
-        run: npm install -g allure-commandline
+      - name: ☕ Setup Java for Allure
+        id: setup_allure_java
+        if: ${{ !cancelled() }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
       - name: 📑 Generate Allure Report
-        if: always()
+        id: generate_allure_report
+        if: ${{ !cancelled() && steps.setup_allure_java.outcome == 'success' }}
+        shell: bash
         run: |
-          if [ -d "allure-results" ] && [ -n "$(find allure-results -type f -print -quit)" ]; then
-            allure generate allure-results --clean -o allure-report
+          if [ -d "allure-results" ] &&
+             [ -n "$(find allure-results -type f -name '*-result.json' -print -quit)" ]; then
+
+            npx --no-install allure generate allure-results \
+              --clean \
+              -o allure-report
+
           else
-            echo "No Allure results found. Skipping report generation."
+            echo "::warning::No Allure test results found. Skipping report generation."
           fi
 
       - name: 📤 Upload Allure Report
         id: upload_allure_report
-        if: always()
+        if: ${{ !cancelled() && steps.generate_allure_report.outcome == 'success' && hashFiles('allure-report/index.html') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: ${{ github.event_name == 'pull_request' && format('pr-allure-report-{0}', github.run_number) || format('allure-report-{0}', github.run_number) }}
           path: allure-report/
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 7
 
-      - name: 📦 Upload Analytics Dataset
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: analytics-dataset-${{ github.run_number }}
-          path: analytics.json
-          retention-days: 7
+      # ---------- Markdown ----------
 
       - name: 📤 Upload Markdown Reports
         id: upload_markdown_reports
