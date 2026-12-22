@@ -24,7 +24,8 @@ module.exports = defineConfig({
     reporter: [
         ['list'],
         ['html', { outputFolder: process.env.QA_HTML_REPORT_DIR || 'dashboard-test-report', open: 'never' }],
-        ['json', { outputFile: process.env.QA_JSON_REPORT_FILE || 'dashboard-test-report/results.json' }]
+        ['json', { outputFile: process.env.QA_JSON_REPORT_FILE || 'dashboard-test-report/results.json' }],
+        ['allure-playwright', { resultsDir: process.env.QA_ALLURE_RESULTS_DIR || 'dashboard-allure-results' }]
     ],
 
     // ---------- Test Evidence Directory ----------
@@ -39,7 +40,7 @@ module.exports = defineConfig({
         baseURL: 'http://127.0.0.1:8081',
         screenshot: 'only-on-failure',
         trace: 'retain-on-failure',
-        videos: 'retain-on-failure'
+        video: 'retain-on-failure'
     },
 
     // ---------- Browser Projects ----------
