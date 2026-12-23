@@ -87,6 +87,7 @@ const PROTECTED_DIRECTORIES = [
     'history',
     'historical-data',
     'historical-records',
+    'allure-history-store',
     'site',
     'src',
     'tests'
@@ -101,6 +102,7 @@ const PROTECTED_NESTED_DIRECTORIES = [
     'history',
     'historical-data',
     'historical-records',
+    'allure-history-store',
     'archive',
     'archives'
 ];

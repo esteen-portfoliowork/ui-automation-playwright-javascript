@@ -51,3 +51,130 @@ test('DRP-003: invalid URL is rejected instead of rendering unsafe links', async
     await expect(section).toContainText('Official detailed reports are unavailable.');
     await expect(section.getByRole('link')).toHaveCount(0);
 });
+
+test(
+
+    'DRP-004: displays historical report navigation',
+
+    async ({ page }) => {
+
+        await page.route(
+
+            '**/reports/history/archive-catalog.json',
+
+            route => route.fulfill({
+
+                status: 200,
+
+                contentType: 'application/json',
+
+                body: JSON.stringify({
+
+                    schemaVersion: '1.0.0',
+
+                    entries: [
+
+                        {
+                            runId: '100',
+                            runAttempt: '1'
+                        }
+                    ]
+                })
+            })
+        );
+
+        await page.goto('/');
+
+        const link = page.locator(
+
+            '#historical-reports-link'
+        );
+
+        await expect(link).toBeVisible();
+
+        await expect(link).toHaveAttribute(
+
+            'href',
+
+            'reports/history/index.html'
+        );
+    }
+);
+
+test(
+
+    'DRP-005: handles unavailable historical reports',
+
+    async ({ page }) => {
+
+        await page.route(
+
+            '**/reports/history/archive-catalog.json',
+
+            route => route.fulfill({
+
+                status: 404,
+
+                body: 'Not Found'
+            })
+        );
+
+        await page.goto('/');
+
+        await expect(
+
+            page.locator(
+                '#historical-reports-link'
+            )
+
+        ).toBeHidden();
+
+        await expect(
+
+            page.locator(
+                '#historical-reports-unavailable'
+            )
+
+        ).toBeVisible();
+    }
+);
+
+test(
+
+    'DRP-006: handles malformed historical catalogs',
+
+    async ({ page }) => {
+
+        await page.route(
+
+            '**/reports/history/archive-catalog.json',
+
+            route => route.fulfill({
+
+                status: 200,
+
+                contentType: 'application/json',
+
+                body: '{invalid-json'
+            })
+        );
+
+        await page.goto('/');
+
+        await expect(
+
+            page.locator(
+                '#historical-reports-link'
+            )
+
+        ).toBeHidden();
+
+        await expect(
+
+            page.locator(
+                '#historical-reports-unavailable'
+            )
+
+        ).toBeVisible();
+    }
+);

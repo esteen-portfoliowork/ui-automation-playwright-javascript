@@ -14,7 +14,9 @@ const {
 
 const {
     cleanupGeneratedReports,
-    resolveSafePath
+    resolveSafePath,
+    isProtectedPath,
+    inspectGeneratedDirectory
 } = require(
     '../maintenance/cleanup-generated-reports'
 );
@@ -899,5 +901,318 @@ test('CLN-024: removes temporary official execution artifacts', t => {
             'official-reporting-results'
         ),
         false
+    );
+});
+
+// ---------- Persistent Allure History Protection ----------
+
+test(
+
+    'CLN-025: protects persistent Allure history storage',
+
+    () => {
+
+        assert.equal(
+
+            isProtectedPath('allure-history-store'),
+
+            true
+        );
+    }
+);
+
+test(
+
+    'CLN-026: protects persistent Allure archive catalog',
+
+    () => {
+
+        assert.equal(
+
+            isProtectedPath(
+                'allure-history-store/archive-catalog.json'
+            ),
+
+            true
+        );
+    }
+);
+
+test(
+
+    'CLN-027: protects nested persistent Allure reports',
+
+    () => {
+
+        assert.equal(
+
+            isProtectedPath(
+                'allure-history-store/archives/run-100-attempt-1/end-to-end/index.html'
+            ),
+
+            true
+        );
+    }
+);
+
+test(
+
+    'CLN-028: detects nested persistent Allure history storage',
+
+    t => {
+
+        const directory = fs.mkdtempSync(
+
+            path.join(
+                os.tmpdir(),
+                'cleanup-allure-history-'
+            )
+        );
+
+        t.after(() => {
+
+            fs.rmSync(directory, {
+
+                recursive: true,
+                force: true
+            });
+        });
+
+        const historyDirectory = path.join(
+
+            directory,
+            'allure-history-store'
+        );
+
+        fs.mkdirSync(historyDirectory, {
+
+            recursive: true
+        });
+
+        fs.writeFileSync(
+
+            path.join(
+                historyDirectory,
+                'archive-catalog.json'
+            ),
+
+            JSON.stringify({
+                schemaVersion: '1.0.0',
+                entries: []
+            })
+        );
+
+        const result =
+            inspectGeneratedDirectory(directory);
+
+        assert.equal(
+            result.safe,
+            false
+        );
+
+        assert.match(
+
+            result.reason,
+
+            /Historical directory found/
+        );
+    }
+);
+
+// ---------- Persistent Allure Storage Cleanup Protection ----------
+
+test('CLN-029: preserves persistent Allure storage during cleanup', t => {
+
+    const workspace = createWorkspace(t);
+
+    const catalogPath =
+        'allure-history-store/archive-catalog.json';
+
+    const archivePath =
+        'allure-history-store/archives/run-100-attempt-1/end-to-end/index.html';
+
+    const catalogContent = JSON.stringify({
+        schemaVersion: '1.0.0',
+        entries: []
+    });
+
+    const archiveContent =
+        '<html>Historical Allure Report</html>';
+
+    const catalogFile = createFile(
+        workspace,
+        catalogPath,
+        catalogContent
+    );
+
+    const archiveFile = createFile(
+        workspace,
+        archivePath,
+        archiveContent
+    );
+
+    // Create temporary generated reports.
+
+    createFile(
+        workspace,
+        'allure-report/index.html'
+    );
+
+    createFile(
+        workspace,
+        'allure-results/result.json'
+    );
+
+    // Execute actual cleanup.
+
+    const report = executeCleanup(workspace);
+
+    assert.equal(report.success, true);
+
+    assert.equal(report.summary.errors, 0);
+
+    // Verify persistent storage remains available.
+
+    assert.equal(
+        exists(workspace, 'allure-history-store'),
+        true
+    );
+
+    assert.equal(
+        exists(workspace, catalogPath),
+        true
+    );
+
+    assert.equal(
+        exists(workspace, archivePath),
+        true
+    );
+
+    // Verify historical content remains unchanged.
+
+    assert.equal(
+        fs.readFileSync(catalogFile, 'utf8'),
+        catalogContent
+    );
+
+    assert.equal(
+        fs.readFileSync(archiveFile, 'utf8'),
+        archiveContent
+    );
+
+    // Verify temporary reports are removed.
+
+    assert.equal(
+        exists(workspace, 'allure-report'),
+        false
+    );
+
+    assert.equal(
+        exists(workspace, 'allure-results'),
+        false
+    );
+
+    assert.equal(
+        getArtifactResult(
+            report,
+            'allure-report'
+        ).status,
+        'DELETED'
+    );
+
+    assert.equal(
+        getArtifactResult(
+            report,
+            'allure-results'
+        ).status,
+        'DELETED'
+    );
+});
+
+// ---------- Nested Persistent Allure Storage Protection ----------
+
+test('CLN-030: preserves generated directories containing persistent Allure storage', t => {
+
+    const workspace = createWorkspace(t);
+
+    const catalogPath =
+        'allure-report/allure-history-store/archive-catalog.json';
+
+    const catalogContent = JSON.stringify({
+        schemaVersion: '1.0.0',
+        entries: []
+    });
+
+    const catalogFile = createFile(
+        workspace,
+        catalogPath,
+        catalogContent
+    );
+
+    createFile(
+        workspace,
+        'allure-report/index.html'
+    );
+
+    // Create an independent temporary report.
+
+    createFile(
+        workspace,
+        'allure-results/result.json'
+    );
+
+    // Execute actual cleanup.
+
+    const report = executeCleanup(workspace);
+
+    assert.equal(report.success, true);
+
+    assert.equal(report.summary.errors, 0);
+
+    // Verify the protected directory is preserved.
+
+    assert.equal(
+        exists(workspace, 'allure-report'),
+        true
+    );
+
+    assert.equal(
+        exists(workspace, catalogPath),
+        true
+    );
+
+    assert.equal(
+        fs.readFileSync(catalogFile, 'utf8'),
+        catalogContent
+    );
+
+    const protectedResult = getArtifactResult(
+        report,
+        'allure-report'
+    );
+
+    assert.equal(
+        protectedResult.status,
+        'PROTECTED'
+    );
+
+    assert.match(
+        protectedResult.reason,
+        /Historical directory found/
+    );
+
+    // Verify unrelated temporary reports are removed.
+
+    assert.equal(
+        exists(workspace, 'allure-results'),
+        false
+    );
+
+    assert.equal(
+        getArtifactResult(
+            report,
+            'allure-results'
+        ).status,
+        'DELETED'
     );
 });
