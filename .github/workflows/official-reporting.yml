@@ -895,3 +895,132 @@ jobs:
                     fi
 
                 } >> "$GITHUB_STEP_SUMMARY"
+
+    # ==========================================
+    # OFFICIAL DETAILED REPORTS AND PAGES
+    # ==========================================
+
+    publish-official-reports:
+
+        name: 🌐 Publish Official Multi-Suite Reports
+
+        needs:
+            - validate-execution
+            - aggregate-official-results
+            - retain-official-history
+
+        if: >-
+            ${{
+                !cancelled() &&
+                vars.QA_PUBLISH_DETAILED_REPORTS == 'true' &&
+                needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.official_eligible == 'true' &&
+                needs.validate-execution.outputs.publication_eligible == 'true' &&
+                needs.retain-official-history.result == 'success' &&
+                contains(fromJSON('["success","failure"]'), needs.aggregate-official-results.result)
+            }}
+
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+
+        permissions:
+            contents: read
+            actions: read
+            pages: write
+            id-token: write
+
+        concurrency:
+            group: qa-reporting-pages
+            cancel-in-progress: false
+
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
+
+        env:
+            SOURCE_SHA: ${{ needs.validate-execution.outputs.commit_sha }}
+
+        steps:
+            - name: 📥 Checkout Official Source
+              uses: actions/checkout@v4
+              with:
+                ref: ${{ needs.validate-execution.outputs.commit_sha }}
+                persist-credentials: false
+
+            - name: 🛡️ Verify Source Revision
+              shell: bash
+              run: |
+                set -euo pipefail
+                [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
+
+            - name: ⚙️ Setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                node-version: 22
+
+            - name: 📥 Download Verified Manifest
+              uses: actions/download-artifact@v4
+              with:
+                name: official-multi-suite-manifest-attempt-${{ github.run_attempt }}
+                path: official-reporting-results
+
+            - name: 📥 Download Current Attempt Suite Reports
+              uses: actions/download-artifact@v4
+              with:
+                pattern: official-suite-*-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/downloaded-suites
+                merge-multiple: false
+
+            - name: 📥 Download Release Archive Catalog
+              uses: actions/download-artifact@v4
+              with:
+                name: official-release-archives-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/release-archives
+
+            - name: 🛡️ Validate and Prepare Official Reports
+              run: node .github/scripts/reporting/prepare-official-report-site.js
+
+            - name: ⚙️ Configure GitHub Pages
+              uses: actions/configure-pages@v5
+
+            - name: 📦 Upload GitHub Pages Artifact
+              uses: actions/upload-pages-artifact@v3
+              with:
+                path: official-reporting-results/pages
+
+            - name: 🛡️ Reject Superseded Official Execution
+              shell: bash
+              env:
+                GH_TOKEN: ${{ github.token }}
+              run: |
+                set -euo pipefail
+
+                # Fail closed if a later official workflow started, even
+                # if the later execution has not yet passed its policy gate.
+                LATEST="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/official-reporting.yml/runs?per_page=1" \
+                    --jq '.workflow_runs[0] | [.id, .run_attempt] | @tsv')"
+                EXPECTED="$(printf '%s\t%s' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT")"
+
+                if [[ "$LATEST" != "$EXPECTED" ]]; then
+                    echo "::error::Superseded official workflow run or attempt; leaving Pages unchanged."
+                    exit 1
+                fi
+
+            - name: 🚀 Deploy GitHub Pages
+              id: deployment
+              uses: actions/deploy-pages@v4
+
+            - name: 📝 Published Report Links
+              env:
+                PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+              shell: bash
+              run: |
+                BASE="${PAGE_URL%/}"
+                {
+                    echo "## Official multi-suite detailed reports"
+                    echo ""
+                    echo "- [QA Reporting Portal]($BASE/#allure)"
+                    echo "- [End-to-End Allure]($BASE/reports/end-to-end/index.html)"
+                    echo "- [Reporting Integration HTML]($BASE/reports/reporting-integration/index.html)"
+                    echo "- [Reporting Portal Allure]($BASE/reports/reporting-portal/index.html)"
+                } >> "$GITHUB_STEP_SUMMARY"

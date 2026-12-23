@@ -52,6 +52,8 @@ const GENERATED_DIRECTORIES = [
     'test-results',
     'allure-results',
     'allure-report',
+    'dashboard-allure-results',
+    'dashboard-allure-report',
     'local-validation-results',
     'official-reporting-results',
     'official-reporting-results',

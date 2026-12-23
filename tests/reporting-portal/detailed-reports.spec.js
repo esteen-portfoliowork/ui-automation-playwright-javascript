@@ -1,0 +1,53 @@
+const { test, expect } = require('@playwright/test');
+const { identifyDataSource, DATA_SOURCES } = require('./helpers/data-source');
+
+const catalog = {
+    schemaVersion: '1.0.0', available: true,
+    publicationId: 'qa-framework-123-1', repository: 'example/qa-framework',
+    runId: '123', runAttempt: '1', commitSha: 'a'.repeat(40),
+    executionType: 'RELEASE_TAG', releaseTag: 'v0.8.0',
+    generatedAt: '2026-12-18T00:00:02Z', status: 'PASSED',
+    reports: ['end-to-end', 'reporting-integration', 'reporting-portal'].map(suiteId => ({
+        suiteId, format: suiteId === 'reporting-integration' ? 'NODE_HTML' : 'ALLURE',
+        status: 'PASSED', completedAt: '2026-12-18T00:00:01Z',
+        total: 10, failed: 0, url: 'reports/' + suiteId + '/index.html'
+    }))
+};
+
+test.beforeEach(async ({}, testInfo) => {
+    identifyDataSource(testInfo, DATA_SOURCES.FIXTURE);
+});
+
+test('DRP-001: three distinct report links show release execution identity', async ({ page }) => {
+    await page.route('**/data/detailed-reports.json', route => route.fulfill({ json: catalog }));
+    await page.goto('/');
+    const section = page.locator('#detailed-report-content');
+    await expect(section).toContainText('Release v0.8.0');
+    await expect(section).toContainText('Run 123, attempt 1');
+    const links = section.getByRole('link');
+    await expect(links).toHaveCount(3);
+    await expect(links.nth(0)).toHaveAttribute('href', 'reports/end-to-end/index.html');
+    await expect(links.nth(1)).toHaveAttribute('href', 'reports/reporting-integration/index.html');
+    await expect(links.nth(2)).toHaveAttribute('href', 'reports/reporting-portal/index.html');
+    await expect(links.nth(0)).toHaveAttribute('rel', 'noopener noreferrer');
+});
+
+test('DRP-002: missing catalog does not render report links', async ({ page }) => {
+    await page.route('**/data/detailed-reports.json', route => route.fulfill({ status: 404 }));
+    await page.goto('/');
+    const section = page.locator('#detailed-report-content');
+    await expect(section).toContainText('Official detailed reports are unavailable.');
+    await expect(section.getByRole('link')).toHaveCount(0);
+});
+
+test('DRP-003: invalid URL is rejected instead of rendering unsafe links', async ({ page }) => {
+    const invalid = { ...catalog, reports: [
+        { ...catalog.reports[0], url: 'javascript:alert(1)' },
+        ...catalog.reports.slice(1)
+    ] };
+    await page.route('**/data/detailed-reports.json', route => route.fulfill({ json: invalid }));
+    await page.goto('/');
+    const section = page.locator('#detailed-report-content');
+    await expect(section).toContainText('Official detailed reports are unavailable.');
+    await expect(section.getByRole('link')).toHaveCount(0);
+});

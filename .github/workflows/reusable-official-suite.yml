@@ -86,7 +86,7 @@ jobs:
             # ---------- Allure Preparation ----------
 
             - name: ☕ Setup Java for Allure
-              if: ${{ inputs.suite-id == 'end-to-end' }}
+              if: ${{ inputs.suite-id != 'reporting-integration' }}
               uses: actions/setup-java@v4
               with:
                 distribution: temurin
@@ -148,14 +148,13 @@ jobs:
 
                 node .github/scripts/analytics/generate-analytics.js
 
-            # ---------- End-to-End Allure Report ----------
+            # ---------- Suite-Specific Detailed HTML Report ----------
 
-            - name: 📑 Generate Official End-to-End Allure Report
-              id: e2e_allure_report
+            - name: 📑 Generate Official Suite Detailed Report
+              id: detailed_report
               if: >-
                 ${{
                   !cancelled() &&
-                  inputs.suite-id == 'end-to-end' &&
                   (
                     steps.suite_execution.outcome == 'success' ||
                     steps.suite_execution.outcome == 'failure'
@@ -166,38 +165,23 @@ jobs:
               run: |
                 set -euo pipefail
 
-                SUITE_DIRECTORY="official-reporting-results/suites/end-to-end"
+                SUITE_DIRECTORY="official-reporting-results/suites/$SUITE_ID"
 
-                ALLURE_RESULTS="$SUITE_DIRECTORY/allure-results"
-                ALLURE_REPORT="$SUITE_DIRECTORY/allure-report"
+                if [[ "$SUITE_ID" == "reporting-integration" ]]; then
+                    node .github/scripts/reporting/detailed-suite-reports.js "$SUITE_ID"
+                else
+                    ALLURE_RESULTS="$SUITE_DIRECTORY/allure-results"
+                    ALLURE_REPORT="$SUITE_DIRECTORY/allure-report"
 
-                if [[ ! -d "$ALLURE_RESULTS" ]]; then
+                    if [[ ! -d "$ALLURE_RESULTS" ]] ||
+                       [[ -z "$(find "$ALLURE_RESULTS" -type f -name '*-result.json' -print -quit)" ]]; then
+                        echo "::error::Allure test results are unavailable for $SUITE_ID."
+                        exit 1
+                    fi
 
-                  echo "::error::Allure results directory is unavailable."
-                  exit 1
-
+                    npx --no-install allure generate "$ALLURE_RESULTS" --clean -o "$ALLURE_REPORT"
+                    node .github/scripts/reporting/detailed-suite-reports.js "$SUITE_ID"
                 fi
-
-                if [[ -z "$(find "$ALLURE_RESULTS" -type f -name '*-result.json' -print -quit)" ]]; then
-
-                  echo "::error::Allure test results are unavailable."
-                  exit 1
-
-                fi
-
-                npx --no-install allure generate \
-                  "$ALLURE_RESULTS" \
-                  --clean \
-                  -o "$ALLURE_REPORT"
-
-                if [[ ! -s "$ALLURE_REPORT/index.html" ]]; then
-
-                  echo "::error::Allure HTML report was not generated."
-                  exit 1
-
-                fi
-
-                echo "Official Allure report generated successfully."
 
             # ---------- Standardized End-to-End Dataset ----------
 
@@ -223,7 +207,7 @@ jobs:
               env:
                 EXECUTION_OUTCOME: ${{ steps.suite_execution.outcome }}
                 ANALYTICS_OUTCOME: ${{ steps.e2e_analytics.outcome }}
-                ALLURE_OUTCOME: ${{ steps.e2e_allure_report.outcome }}
+                ALLURE_OUTCOME: ${{ steps.detailed_report.outcome }}
                 REPORT_OUTCOME: ${{ steps.standardized_e2e_report.outcome }}
               run: |
                 echo "========================================"
@@ -347,7 +331,7 @@ jobs:
                 TEST_OUTCOME: ${{ steps.suite_execution.outcome }}
                 UPLOAD_OUTCOME: ${{ steps.upload_suite_results.outcome }}
                 ANALYTICS_OUTCOME: ${{ steps.e2e_analytics.outcome }}
-                ALLURE_OUTCOME: ${{ steps.e2e_allure_report.outcome }}
+                ALLURE_OUTCOME: ${{ steps.detailed_report.outcome }}
                 E2E_REPORT_OUTCOME: ${{ steps.standardized_e2e_report.outcome }}
                 SUITE_ARTIFACT_URL: ${{ steps.upload_suite_results.outputs.artifact-url }}
                 INTEGRATION_REPORT_OUTCOME: ${{ steps.standardized_integration_report.outcome }}
@@ -376,6 +360,7 @@ jobs:
                         echo "| Reporting Component | Result |"
                         echo "|---|---|"
                         echo "| Structured Integration Dataset | ${INTEGRATION_REPORT_OUTCOME:-skipped} |"
+                        echo "| Node HTML Report | ${ALLURE_OUTCOME:-skipped} |"
                         echo ""
 
                     fi
@@ -389,6 +374,7 @@ jobs:
                         echo "| Reporting Component | Result |"
                         echo "|---|---|"
                         echo "| Standardized Portal Dataset | ${PORTAL_REPORT_OUTCOME:-skipped} |"
+                        echo "| Allure HTML Report | ${ALLURE_OUTCOME:-skipped} |"
                         echo ""
 
                         echo "### 🔗 Reporting Portal Reports"
@@ -402,6 +388,12 @@ jobs:
                                 echo "  - Playwright HTML: \`playwright-report/index.html\`"
                             else
                                 echo "  - Playwright HTML: Unavailable"
+                            fi
+
+                            if [[ -s "official-reporting-results/suites/reporting-portal/allure-report/index.html" ]]; then
+                                echo "  - Allure HTML: `allure-report/index.html`"
+                            else
+                                echo "  - Allure HTML: Unavailable"
                             fi
 
                             if [[ -s "official-reporting-results/suites/reporting-portal/results.json" ]]; then
@@ -494,7 +486,7 @@ jobs:
               shell: bash
               env:
                 ANALYTICS_OUTCOME: ${{ steps.e2e_analytics.outcome }}
-                ALLURE_OUTCOME: ${{ steps.e2e_allure_report.outcome }}
+                ALLURE_OUTCOME: ${{ steps.detailed_report.outcome }}
                 REPORT_OUTCOME: ${{ steps.standardized_e2e_report.outcome }}
               run: |
                 set -euo pipefail
@@ -552,8 +544,9 @@ jobs:
               shell: bash
               env:
                 REPORT_OUTCOME: ${{ steps.standardized_integration_report.outcome }}
+                DETAILED_REPORT_OUTCOME: ${{ steps.detailed_report.outcome }}
               run: |
-                if [[ "$REPORT_OUTCOME" != "success" ]]; then
+                if [[ "$REPORT_OUTCOME" != "success" || "$DETAILED_REPORT_OUTCOME" != "success" ]]; then
 
                   echo "::error::Standardized Reporting Integration data is incomplete."
 
@@ -575,8 +568,9 @@ jobs:
               shell: bash
               env:
                 REPORT_OUTCOME: ${{ steps.standardized_portal_report.outcome }}
+                DETAILED_REPORT_OUTCOME: ${{ steps.detailed_report.outcome }}
               run: |
-                if [[ "$REPORT_OUTCOME" != "success" ]]; then
+                if [[ "$REPORT_OUTCOME" != "success" || "$DETAILED_REPORT_OUTCOME" != "success" ]]; then
 
                   echo "::error::Standardized Reporting Portal data is incomplete."
 

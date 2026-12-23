@@ -47,6 +47,8 @@ const EXCLUDED_DIRECTORIES = [
     'test-results',
     'allure-results',
     'allure-report',
+    'dashboard-allure-results',
+    'dashboard-allure-report',
     'dashboard-test-report',
     'dashboard-test-results',
     'reporting-integration-results',
