@@ -12,6 +12,7 @@ on:
       - main
     paths:
       - '.github/scripts/**'
+      - '.github/config/**'
       - '.github/workflows/playwright-test.yml'
       - '.github/workflows/reporting-integration.yml'
       - 'tests/reporting-integration/**'
@@ -25,6 +26,7 @@ on:
       - main
     paths:
       - '.github/scripts/**'
+      - '.github/config/**'
       - '.github/workflows/playwright-test.yml'
       - '.github/workflows/reporting-integration.yml'
       - 'tests/reporting-integration/**'
@@ -68,6 +70,8 @@ on:
           - notifications
 
           - stale-artifacts
+
+          - allure-retention
 
       concurrency:
 
@@ -200,6 +204,10 @@ jobs:
             stale-artifacts)
               FILES=("$BASE/stale-artifacts.test.js")
               ;;
+
+            allure-retention)
+                FILES=("$BASE/allure-retention.test.js")
+                ;;
 
             *)
               echo "::error::Unsupported integration scope: $TEST_SCOPE"
