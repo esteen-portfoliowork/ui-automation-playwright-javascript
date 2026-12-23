@@ -21,7 +21,7 @@ permissions:
     contents: read
 
 concurrency:
-    group: official-reporting-${{ github.run_id }}
+    group: official-reporting
     cancel-in-progress: false
 
 jobs:
@@ -921,10 +921,10 @@ jobs:
             }}
 
         runs-on: ubuntu-latest
-        timeout-minutes: 15
+        timeout-minutes: 30
 
         permissions:
-            contents: read
+            contents: write
             actions: read
             pages: write
             id-token: write
@@ -980,6 +980,19 @@ jobs:
             - name: 🛡️ Validate and Prepare Official Reports
               run: node .github/scripts/reporting/prepare-official-report-site.js
 
+            # ---------- Historical Report Storage ----------
+
+            - name: 📥 Checkout Persistent Allure History
+              uses: actions/checkout@v4
+              with:
+                ref: qa-allure-history
+                path: allure-history-store
+                fetch-depth: 1
+                persist-credentials: true
+
+            - name: 📚 Prepare Historical Detailed Reports
+              run: node .github/scripts/reporting/retain-allure-reports.js
+
             - name: ⚙️ Configure GitHub Pages
               uses: actions/configure-pages@v5
 
@@ -1010,6 +1023,35 @@ jobs:
               id: deployment
               uses: actions/deploy-pages@v4
 
+            # ---------- Persist Published Historical Reports ----------
+
+            - name: 💾 Persist Historical Allure Reports
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                STORE="allure-history-store"
+
+                git -C "$STORE" config user.name "github-actions[bot]"
+
+                git -C "$STORE" config user.email \
+                "41898282+github-actions[bot]@users.noreply.github.com"
+
+                git -C "$STORE" add -A
+
+                if git -C "$STORE" diff --cached --quiet; then
+
+                    echo "No historical report changes to persist."
+                    exit 0
+
+                fi
+
+                git -C "$STORE" commit \
+                -m "Retain official reports for run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
+
+                git -C "$STORE" push \
+                origin HEAD:refs/heads/qa-allure-history
+
             - name: 📝 Published Report Links
               env:
                 PAGE_URL: ${{ steps.deployment.outputs.page_url }}
@@ -1023,4 +1065,5 @@ jobs:
                     echo "- [End-to-End Allure]($BASE/reports/end-to-end/index.html)"
                     echo "- [Reporting Integration HTML]($BASE/reports/reporting-integration/index.html)"
                     echo "- [Reporting Portal Allure]($BASE/reports/reporting-portal/index.html)"
+                    echo "- [Historical QA Reports]($BASE/reports/history/index.html)"
                 } >> "$GITHUB_STEP_SUMMARY"

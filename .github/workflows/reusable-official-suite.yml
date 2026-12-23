@@ -70,6 +70,17 @@ jobs:
                 name: official-execution-context-attempt-${{ github.run_attempt }}
                 path: official-reporting-results
 
+            # ---------- Persistent Allure History ----------
+
+            - name: 📥 Checkout Persistent Allure History
+              if: ${{ inputs.suite-id != 'reporting-integration' }}
+              uses: actions/checkout@v4
+              with:
+                ref: qa-allure-history
+                path: allure-history-store
+                persist-credentials: false
+                fetch-depth: 1
+
             # ---------- Browser Preparation ----------
 
             - name: 🌍 Install Application Browser
@@ -168,21 +179,69 @@ jobs:
                 SUITE_DIRECTORY="official-reporting-results/suites/$SUITE_ID"
 
                 if [[ "$SUITE_ID" == "reporting-integration" ]]; then
+
                     node .github/scripts/reporting/detailed-suite-reports.js "$SUITE_ID"
+
                 else
+
                     ALLURE_RESULTS="$SUITE_DIRECTORY/allure-results"
                     ALLURE_REPORT="$SUITE_DIRECTORY/allure-report"
 
                     if [[ ! -d "$ALLURE_RESULTS" ]] ||
-                       [[ -z "$(find "$ALLURE_RESULTS" -type f -name '*-result.json' -print -quit)" ]]; then
+                      [[ -z "$(find "$ALLURE_RESULTS" -type f -name '*-result.json' -print -quit)" ]]; then
+
                         echo "::error::Allure test results are unavailable for $SUITE_ID."
                         exit 1
+
                     fi
 
-                    npx --no-install allure generate "$ALLURE_RESULTS" --clean -o "$ALLURE_REPORT"
-                    node .github/scripts/reporting/detailed-suite-reports.js "$SUITE_ID"
-                fi
+                    # Restore previous compatible Allure history.
 
+                    node .github/scripts/reporting/allure-history.js "$SUITE_ID"
+
+                    # Associate the generated report with this execution.
+
+                    node -e '
+                      const fs = require("node:fs");
+                      const path = require("node:path");
+
+                      const context = JSON.parse(
+                        fs.readFileSync(
+                          "official-reporting-results/execution-context.json",
+                          "utf8"
+                        )
+                      );
+
+                      const executor = {
+                        name: "GitHub Actions",
+                        type: "github",
+                        buildOrder: Number(process.env.GITHUB_RUN_NUMBER),
+                        buildName: context.executionType +
+                          " #" + context.runId +
+                          " attempt " + context.runAttempt,
+                        buildUrl: process.env.GITHUB_SERVER_URL +
+                          "/" + process.env.GITHUB_REPOSITORY +
+                          "/actions/runs/" + context.runId
+                      };
+
+                      fs.writeFileSync(
+                        path.join(process.argv[1], "executor.json"),
+                        JSON.stringify(executor, null, 2)
+                      );
+                    ' "$ALLURE_RESULTS"
+
+                    # Generate the new Allure report.
+
+                    npx --no-install allure generate \
+                        "$ALLURE_RESULTS" \
+                        --clean \
+                        -o "$ALLURE_REPORT"
+
+                    # Validate the generated detailed report.
+
+                    node .github/scripts/reporting/detailed-suite-reports.js "$SUITE_ID"
+
+                fi
             # ---------- Standardized End-to-End Dataset ----------
 
             - name: 📊 Generate Standardized End-to-End Report

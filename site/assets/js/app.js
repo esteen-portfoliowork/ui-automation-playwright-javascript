@@ -1,4 +1,4 @@
-import { initializeDetailedReports } from './dashboard/detailed-reports.js';
+// import { initializeDetailedReports } from './dashboard/detailed-reports.js';
 
 'use strict';
 
@@ -84,6 +84,13 @@ import {
     initializeReleaseArchives
 
 } from './dashboard/release-archives.js';
+
+import {
+
+	initializeDetailedReports,
+    initializeHistoricalReports
+
+} from './dashboard/detailed-reports.js';
 
 // ==================================================
 // 5. Dashboard Configuration
@@ -1199,4 +1206,5 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initializeDetailedReports, { once: true });
 } else {
     initializeDetailedReports();
+	initializeHistoricalReports();
 }

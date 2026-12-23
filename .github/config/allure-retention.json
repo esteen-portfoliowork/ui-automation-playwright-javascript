@@ -1,0 +1,14 @@
+{
+    "schemaVersion": "1.0.0",
+    "compatibilityVersion": 1,
+    "enabled": true,
+    "scheduled": {
+        "maxReports": 7
+    },
+    "release": {
+        "maxReports": 10
+    },
+    "history": {
+        "maxEntries": 20
+    }
+}

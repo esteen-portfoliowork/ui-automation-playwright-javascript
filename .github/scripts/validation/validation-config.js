@@ -53,6 +53,7 @@ const EXCLUDED_DIRECTORIES = [
     'dashboard-test-results',
     'reporting-integration-results',
     'local-validation-results',
+    'allure-history-store',
     'coverage',
     'dist',
     'build',

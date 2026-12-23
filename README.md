@@ -924,6 +924,18 @@ Release archives provide:
 
 For implementation details, see the [Release QA Reporting Archives documentation](docs/reporting/release-archives.md).
 
+### Historical Allure Reporting
+
+- Suite-specific Allure history restoration.
+- Persistent historical trend continuity.
+- Configurable scheduled report retention.
+- Release-specific detailed report archives.
+- Stable latest report navigation.
+- Historical report access through the QA Reporting Portal.
+- Official execution publication governance.
+
+See [Historical Allure Report Retention](docs/reporting/historical-allure-retention.md).
+
 ## Features
 
 ### 🧪 Automation

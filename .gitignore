@@ -64,3 +64,6 @@ reporting-integration-report/
 
 # Official Reporting Execution Artifacts
 /official-reporting-results/
+
+# Persistent Allure History
+/allure-history-store/

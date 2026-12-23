@@ -61,7 +61,8 @@ const UNIT_TEST_SUITES = [
             '.github/scripts/tests/official-history.test.js',
             '.github/scripts/tests/persistent-history.test.js',
             '.github/scripts/tests/suite-history.test.js',
-            '.github/scripts/tests/stability-history.test.js'
+            '.github/scripts/tests/stability-history.test.js',
+            '.github/scripts/tests/allure-history.test.js'
         ]
     },
 

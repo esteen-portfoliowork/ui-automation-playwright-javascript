@@ -138,3 +138,22 @@ complete HTML evidence. It stages both Allure report trees and the dedicated
 Node HTML report with fixed project-relative paths and a curated report catalog.
 The frontend renders report links independently of legacy dashboard analytics.
 See [Multi-Suite Detailed Report Publishing](multi-suite-allure-publishing.md).
+
+## Historical Detailed Reporting Architecture
+
+Historical detailed reports are maintained separately
+from structured historical analytics.
+
+The qa-reporting-history branch stores structured
+historical execution metrics.
+
+The qa-allure-history branch stores retained detailed
+HTML reports and suite-specific Allure history.
+
+The official reporting pipeline restores compatible
+Allure history before generation and publishes the
+latest reports together with retained historical
+snapshots.
+
+Historical report availability is independent of
+the availability of legacy dashboard metrics.

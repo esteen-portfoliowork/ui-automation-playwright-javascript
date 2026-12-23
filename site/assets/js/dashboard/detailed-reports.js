@@ -87,3 +87,60 @@ export async function initializeDetailedReports() {
         renderDetailedReports(container, null);
     }
 }
+
+// ---------- Historical Report Availability ----------
+
+export async function initializeHistoricalReports() {
+
+    const link = document.getElementById(
+        'historical-reports-link'
+    );
+
+    const unavailable = document.getElementById(
+        'historical-reports-unavailable'
+    );
+
+    if (!link || !unavailable) {
+
+        return;
+    }
+
+    link.hidden = true;
+    unavailable.hidden = false;
+
+    try {
+
+        const response = await fetch(
+
+            'reports/history/archive-catalog.json',
+
+            {
+                cache: 'no-store'
+            }
+        );
+
+        if (!response.ok) {
+
+            return;
+        }
+
+        const catalog = await response.json();
+
+        if (
+            catalog.schemaVersion !== '1.0.0' ||
+            !Array.isArray(catalog.entries) ||
+            catalog.entries.length === 0
+        ) {
+
+            return;
+        }
+
+        link.hidden = false;
+        unavailable.hidden = true;
+
+    } catch {
+
+        // Historical reports are optional.
+        // Do not prevent the latest reports from loading.
+    }
+}
