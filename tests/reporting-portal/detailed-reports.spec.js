@@ -178,3 +178,179 @@ test(
         ).toBeVisible();
     }
 );
+
+// ---------- Empty Historical Catalog ----------
+
+test(
+
+    'DRP-007: handles empty historical report catalogs',
+
+    async ({ page }) => {
+
+        await page.route(
+
+            '**/reports/history/archive-catalog.json',
+
+            route => route.fulfill({
+
+                json: {
+
+                    schemaVersion: '1.0.0',
+
+                    entries: []
+                }
+            })
+        );
+
+        await page.goto('/');
+
+        await expect(
+
+            page.locator(
+                '#historical-reports-link'
+            )
+
+        ).toBeHidden();
+
+        await expect(
+
+            page.locator(
+                '#historical-reports-unavailable'
+            )
+
+        ).toBeVisible();
+    }
+);
+
+// ---------- Historical Catalog Schema Validation ----------
+
+test(
+
+    'DRP-008: rejects unsupported historical catalog versions',
+
+    async ({ page }) => {
+
+        await page.route(
+
+            '**/reports/history/archive-catalog.json',
+
+            route => route.fulfill({
+
+                json: {
+
+                    schemaVersion: '99.0.0',
+
+                    entries: [
+
+                        {
+                            runId: '100',
+                            runAttempt: '1'
+                        }
+                    ]
+                }
+            })
+        );
+
+        await page.goto('/');
+
+        await expect(
+
+            page.locator(
+                '#historical-reports-link'
+            )
+
+        ).toBeHidden();
+
+        await expect(
+
+            page.locator(
+                '#historical-reports-unavailable'
+            )
+
+        ).toBeVisible();
+    }
+);
+
+// ---------- Independent Detailed Report Availability ----------
+
+test(
+
+    'DRP-009: latest reports remain available when historical reports are unavailable',
+
+    async ({ page }) => {
+
+        await page.route(
+
+            '**/data/detailed-reports.json',
+
+            route => route.fulfill({
+
+                json: catalog
+            })
+        );
+
+        await page.route(
+
+            '**/reports/history/archive-catalog.json',
+
+            route => route.fulfill({
+
+                status: 404,
+
+                body: 'Not Found'
+            })
+        );
+
+        await page.goto('/');
+
+        const section = page.locator(
+
+            '#detailed-report-content'
+        );
+
+        const links = section.getByRole('link');
+
+        // Latest detailed reports remain available.
+
+        await expect(links).toHaveCount(3);
+
+        await expect(links.nth(0)).toHaveAttribute(
+
+            'href',
+
+            'reports/end-to-end/index.html'
+        );
+
+        await expect(links.nth(1)).toHaveAttribute(
+
+            'href',
+
+            'reports/reporting-integration/index.html'
+        );
+
+        await expect(links.nth(2)).toHaveAttribute(
+
+            'href',
+
+            'reports/reporting-portal/index.html'
+        );
+
+        // Historical reports remain unavailable.
+
+        await expect(
+
+            page.locator(
+                '#historical-reports-link'
+            )
+
+        ).toBeHidden();
+
+        await expect(
+
+            page.locator(
+                '#historical-reports-unavailable'
+            )
+
+        ).toBeVisible();
+    }
+);
