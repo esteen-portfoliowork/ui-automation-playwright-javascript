@@ -18,6 +18,7 @@
     "generate:suite-historical-trends": "node .github/scripts/analytics/generate-suite-historical-trends.js",
     "report:dashboard": "playwright show-report dashboard-test-report",
     "serve:dashboard": "http-server site -a 127.0.0.1 -p 8080 -c-1",
+    "test:allure-history": "node --test .github/scripts/tests/allure-history.test.js",
     "test:dashboard": "playwright test --config=playwright.dashboard.config.js",
     "test:dashboard:ui": "playwright test --config=playwright.dashboard.config.js --ui",
     "test:dashboard:headed": "playwright test --config=playwright.dashboard.config.js --headed",
