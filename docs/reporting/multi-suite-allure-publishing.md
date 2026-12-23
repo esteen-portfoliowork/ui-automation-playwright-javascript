@@ -161,3 +161,20 @@ For troubleshooting, check the original detailed generation step and artifact
 first, then the manifest, prepare-site errors, stale-run check, and Pages
 environment protection. If any required evidence is missing, leave the previous
 publication untouched and correct the failing job before a full rerun.
+
+## Historical Allure Report Retention
+
+Compatible Allure history is restored before report
+generation for the End-to-End and Reporting Portal
+suites.
+
+Each suite maintains independent Allure history.
+
+Previously published detailed reports are preserved
+in the qa-allure-history branch according to the
+configured scheduled and release retention limits.
+
+Reporting Integration retains its dedicated Node.js
+HTML reports without introducing an Allure adapter.
+
+See [Historical Allure Report Retention](historical-allure-retention.md).

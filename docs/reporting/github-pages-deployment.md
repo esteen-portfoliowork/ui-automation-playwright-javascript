@@ -47,3 +47,27 @@ release archives are separate from detailed HTML historical retention.
 
 For troubleshooting, inspect the report generator, suite artifact, manifest,
 history/catalog and publication job in that order.
+
+## Historical Detailed Report Publication
+
+The official GitHub Pages publication includes:
+
+- Latest End-to-End Allure report.
+- Latest Reporting Integration HTML report.
+- Latest Reporting Portal Allure report.
+- Retained historical detailed reports.
+- Historical report navigation page.
+
+Historical reports are available at:
+
+reports/history/index.html
+
+The official publication job restores the persistent
+historical archive, applies retention limits, and
+includes the retained reports in the Pages artifact.
+
+Persistent historical storage is updated after
+successful deployment.
+
+The qa-allure-history branch must exist and permit
+authorized GitHub Actions updates.
