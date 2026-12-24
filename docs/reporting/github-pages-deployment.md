@@ -71,3 +71,36 @@ successful deployment.
 
 The qa-allure-history branch must exist and permit
 authorized GitHub Actions updates.
+
+## Unified Publication Summary
+
+The Official Reporting Execution workflow generates a unified publication summary for each eligible publication job that reaches the summary step.
+
+The summary includes:
+
+- Official execution identity and source revision.
+- Scheduled or release-tag execution classification.
+- Publication eligibility and policy status.
+- Website and historical report preparation results.
+- Frontend contract and publication validation results.
+- GitHub Pages deployment status.
+- Published dashboard and detailed report links.
+- Historical Allure report persistence status.
+- Historical publication recovery artifact availability.
+
+### Publication Status
+
+| Status | Description |
+|---|---|
+| SUCCESS | Website deployment and historical persistence completed successfully. |
+| PARTIAL SUCCESS | Website deployment succeeded, but historical persistence did not complete. |
+| BLOCKED BY SUPERSESSION CHECK | The superseded execution check prevented deployment. |
+| NOT COMPLETED | The current execution did not successfully complete publication. |
+
+Publication success is independent of automated test execution status, quality gate decisions, and release governance authorization.
+
+Published report links are displayed only after successful GitHub Pages deployment.
+
+Historical publication recovery artifacts are retained for 14 days when successfully uploaded and support manual recovery if post-deployment historical persistence fails.
+
+Executions that are ineligible for publication retain their eligibility summary without running the publication job.
