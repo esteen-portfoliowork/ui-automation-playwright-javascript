@@ -19,7 +19,8 @@ on:
       - 'playwright*.config.js'
       - 'package.json'
       - 'package-lock.json'
-      - '.github/workflows/local-unit-validation.yml'
+      # - '.github/workflows/local-unit-validation.yml'
+      - '.github/workflows/**'
 
   workflow_dispatch:
 
