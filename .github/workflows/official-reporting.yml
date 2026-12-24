@@ -978,6 +978,7 @@ jobs:
                 path: official-reporting-results/release-archives
 
             - name: 🛡️ Validate and Prepare Official Reports
+              id: prepare_official_reports
               run: node .github/scripts/reporting/prepare-official-report-site.js
 
             # ---------- Historical Report Storage ----------
@@ -991,6 +992,7 @@ jobs:
                 persist-credentials: true
 
             - name: 📚 Prepare Historical Detailed Reports
+              id: prepare_historical_reports
               run: node .github/scripts/reporting/retain-allure-reports.js
 
             # ---------- Unified Website Validation ----------
@@ -1043,6 +1045,7 @@ jobs:
             # ---------- GitHub Pages Preparation ----------
 
             - name: ⚙️ Configure GitHub Pages
+              id: configure_pages
               uses: actions/configure-pages@v5
 
             - name: 📦 Upload GitHub Pages Artifact
@@ -1052,6 +1055,7 @@ jobs:
                 path: official-reporting-results/pages
 
             - name: 🛡️ Reject Superseded Official Execution
+              id: superseded_execution_check
               shell: bash
               env:
                 GH_TOKEN: ${{ github.token }}
@@ -1069,7 +1073,10 @@ jobs:
                     exit 1
                 fi
 
+            # ---------- Historical Publication Recovery ----------
+
             - name: 📦 Upload Historical Publication Recovery
+              id: upload_publication_recovery
               if: ${{ success() }}
               uses: actions/upload-artifact@v4
               with:
@@ -1121,13 +1128,40 @@ jobs:
               shell: bash
               env:
                 PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+
+                # ---------- Execution Context ----------
+
+                EXECUTION_TYPE: ${{ needs.validate-execution.outputs.execution_type }}
+                RELEASE_TAG: ${{ needs.validate-execution.outputs.release_tag }}
+                OFFICIAL_ELIGIBLE: ${{ needs.validate-execution.outputs.official_eligible }}
+                PUBLICATION_ELIGIBLE: ${{ needs.validate-execution.outputs.publication_eligible }}
+                HISTORY_ELIGIBLE: ${{ needs.validate-execution.outputs.historical_retention_eligible }}
+                POLICY_STATUS: ${{ needs.validate-execution.outputs.publication_policy_status }}
+
+                # ---------- Website Preparation ----------
+
+                PREPARATION_OUTCOME: ${{ steps.prepare_official_reports.outcome }}
+                HISTORY_PREPARATION_OUTCOME: ${{ steps.prepare_historical_reports.outcome }}
                 INSPECTION_OUTCOME: ${{ steps.inspect_pages_artifact.outcome }}
+
+                # ---------- Publication Validation ----------
+
                 FRONTEND_OUTCOME: ${{ steps.frontend_contract_validation.outcome }}
                 VALIDATION_OUTCOME: ${{ steps.unified_pages_validation.outcome }}
+
+                # ---------- Deployment ----------
+
+                CONFIGURATION_OUTCOME: ${{ steps.configure_pages.outcome }}
                 UPLOAD_OUTCOME: ${{ steps.upload_pages_artifact.outcome }}
                 RECOVERY_OUTCOME: ${{ steps.upload_publication_recovery.outcome }}
+                SUPERSEDED_OUTCOME: ${{ steps.superseded_execution_check.outcome }}
                 DEPLOYMENT_OUTCOME: ${{ steps.deployment.outcome }}
+
+                # ---------- Historical Persistence ----------
+
                 HISTORY_OUTCOME: ${{ steps.persist_allure_history.outcome }}
+                RECOVERY_ARTIFACT_URL: ${{ steps.upload_publication_recovery.outputs.artifact-url }}
+
               run: |
                 set -euo pipefail
 
@@ -1135,26 +1169,81 @@ jobs:
                     echo "## 🌐 Unified QA Reporting Publication"
                     echo ""
 
-                    echo "| Publication Component | Status |"
-                    echo "|---|---|"
-                    echo "| Artifact Inspection | ${INSPECTION_OUTCOME:-skipped} |"
-                    echo "| Frontend Contract Validation | ${FRONTEND_OUTCOME:-skipped} |"
-                    echo "| Unified Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
-                    echo "| Pages Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
-                    echo "| Historical Recovery Upload | ${RECOVERY_OUTCOME:-skipped} |"
-                    echo "| GitHub Pages Deployment | ${DEPLOYMENT_OUTCOME:-skipped} |"
-                    echo "| Historical Allure Persistence | ${HISTORY_OUTCOME:-skipped} |"
+                    # ---------- Overall Publication Status ----------
+
+                    if [[ "$DEPLOYMENT_OUTCOME" == "success" && "$HISTORY_OUTCOME" == "success" ]]; then
+
+                        echo "**Publication Status: SUCCESS**"
+
+                    elif [[ "$DEPLOYMENT_OUTCOME" == "success" ]]; then
+
+                        echo "**Publication Status: PARTIAL SUCCESS**"
+                        echo ""
+                        echo "Website deployed, but historical persistence did not complete."
+
+                    elif [[ "$SUPERSEDED_OUTCOME" == "failure" ]]; then
+
+                        echo "**Publication Status: BLOCKED BY SUPERSESSION CHECK**"
+
+                    else
+
+                        echo "**Publication Status: NOT COMPLETED**"
+
+                    fi
+
                     echo ""
 
-                    echo "### Execution Information"
+                    # ---------- Execution Information ----------
+
+                    echo "### 📋 Execution Information"
                     echo ""
 
                     echo "| Execution Information | Value |"
                     echo "|---|---|"
+                    echo "| Repository | $GITHUB_REPOSITORY |"
                     echo "| Workflow Run ID | $GITHUB_RUN_ID |"
+                    echo "| Workflow Run Number | $GITHUB_RUN_NUMBER |"
                     echo "| Run Attempt | $GITHUB_RUN_ATTEMPT |"
+                    echo "| Execution Type | ${EXECUTION_TYPE:-UNKNOWN} |"
+                    echo "| Release Tag | ${RELEASE_TAG:-N/A} |"
                     echo "| Source Revision | $SOURCE_SHA |"
+                    echo "| Summary Generated (UTC) | $(date -u +'%Y-%m-%dT%H:%M:%SZ') |"
                     echo ""
+
+                    # ---------- Publication Eligibility ----------
+
+                    echo "### 🛡️ Publication Eligibility"
+                    echo ""
+
+                    echo "| Policy Information | Value |"
+                    echo "|---|---|"
+                    echo "| Official Eligible | ${OFFICIAL_ELIGIBLE:-false} |"
+                    echo "| Publication Eligible | ${PUBLICATION_ELIGIBLE:-false} |"
+                    echo "| Historical Retention Eligible | ${HISTORY_ELIGIBLE:-false} |"
+                    echo "| Publication Policy Status | ${POLICY_STATUS:-UNKNOWN} |"
+                    echo ""
+
+                    # ---------- Publication Components ----------
+
+                    echo "### 📊 Publication Components"
+                    echo ""
+
+                    echo "| Publication Component | Status |"
+                    echo "|---|---|"
+                    echo "| Official Website Preparation | ${PREPARATION_OUTCOME:-skipped} |"
+                    echo "| Historical Report Preparation | ${HISTORY_PREPARATION_OUTCOME:-skipped} |"
+                    echo "| Artifact Inspection | ${INSPECTION_OUTCOME:-skipped} |"
+                    echo "| Frontend Contract Validation | ${FRONTEND_OUTCOME:-skipped} |"
+                    echo "| Unified Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
+                    echo "| GitHub Pages Configuration | ${CONFIGURATION_OUTCOME:-skipped} |"
+                    echo "| Pages Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
+                    echo "| Historical Recovery Upload | ${RECOVERY_OUTCOME:-skipped} |"
+                    echo "| Superseded Execution Check | ${SUPERSEDED_OUTCOME:-skipped} |"
+                    echo "| GitHub Pages Deployment | ${DEPLOYMENT_OUTCOME:-skipped} |"
+                    echo "| Historical Allure Persistence | ${HISTORY_OUTCOME:-skipped} |"
+                    echo ""
+
+                    # ---------- Published Report Links ----------
 
                     if [[ "$DEPLOYMENT_OUTCOME" == "success" && -n "$PAGE_URL" ]]; then
 
@@ -1163,29 +1252,79 @@ jobs:
                         echo "### 🔗 Published Report Links"
                         echo ""
 
-                        echo "- [QA Reporting Portal]($BASE/#allure)"
-                        echo "- [End-to-End Allure]($BASE/reports/end-to-end/index.html)"
-                        echo "- [Reporting Integration HTML]($BASE/reports/reporting-integration/index.html)"
-                        echo "- [Reporting Portal Allure]($BASE/reports/reporting-portal/index.html)"
-                        echo "- [Historical QA Reports]($BASE/reports/history/index.html)"
+                        echo "| Report | Format | Link |"
+                        echo "|---|---|---|"
+                        echo "| QA Reporting Portal | Dashboard | [Open Portal]($BASE/) |"
+                        echo "| Detailed Reports | Report Navigation | [Open Reports]($BASE/#allure) |"
+                        echo "| End-to-End | Allure | [Open Report]($BASE/reports/end-to-end/index.html) |"
+                        echo "| Reporting Integration | Node.js HTML | [Open Report]($BASE/reports/reporting-integration/index.html) |"
+                        echo "| Reporting Portal | Allure | [Open Report]($BASE/reports/reporting-portal/index.html) |"
+                        echo "| Historical QA Reports | Archive | [Open History]($BASE/reports/history/index.html) |"
                         echo ""
-
-                        if [[ "$HISTORY_OUTCOME" != "success" ]]; then
-
-                            echo "> ⚠️ Website deployment succeeded, but historical report persistence did not complete."
-                            echo "> Review the historical publication recovery artifact before the next official publication."
-                            echo ""
-
-                        fi
 
                     else
 
                         echo "### ⚠️ Publication Not Completed"
                         echo ""
-                        echo "The current execution did not successfully deploy GitHub Pages."
-                        echo "Review the validation and deployment logs."
+                        echo "The current execution did not successfully publish a new GitHub Pages website."
+                        echo ""
+                        echo "Review the publication component statuses and workflow logs."
                         echo ""
 
                     fi
+
+                    # ---------- Historical Persistence Status ----------
+
+                    echo "### 📚 Historical Report Retention"
+                    echo ""
+
+                    if [[ "$HISTORY_OUTCOME" == "success" ]]; then
+
+                        echo "Historical detailed report persistence completed successfully."
+
+                    elif [[ "$DEPLOYMENT_OUTCOME" == "success" ]]; then
+
+                        echo "> ⚠️ Website deployment succeeded, but historical report persistence did not complete."
+                        echo ""
+                        echo "Review the recovery artifact before the next official publication."
+
+                    else
+
+                        echo "Historical report persistence was not completed for this execution."
+
+                    fi
+
+                    echo ""
+
+                    # ---------- Recovery Artifact ----------
+
+                    echo "### 💾 Historical Publication Recovery"
+                    echo ""
+
+                    if [[ -n "$RECOVERY_ARTIFACT_URL" ]]; then
+
+                        echo "[Download Historical Publication Recovery Artifact]($RECOVERY_ARTIFACT_URL)"
+                        echo ""
+                        echo "Artifact retention: 14 days."
+
+                    else
+
+                        echo "Historical publication recovery artifact is unavailable."
+
+                    fi
+
+                    echo ""
+
+                    # ---------- Workflow Reference ----------
+
+                    echo "### 🔍 Workflow Reference"
+                    echo ""
+
+                    echo "[View Official Reporting Workflow Run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+                    echo ""
+
+                    echo "---"
+                    echo ""
+                    echo "_Generated by the Unified QA Reporting Publication Pipeline._"
 
                 } >> "$GITHUB_STEP_SUMMARY"
