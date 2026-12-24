@@ -993,6 +993,42 @@ jobs:
             - name: 📚 Prepare Historical Detailed Reports
               run: node .github/scripts/reporting/retain-allure-reports.js
 
+            # ---------- Unified Pages Artifact Inspection ----------
+
+            - name: 📂 Inspect Unified Pages Artifact
+              id: inspect_pages_artifact
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                PAGES_DIR="official-reporting-results/pages"
+
+                if [[ ! -d "$PAGES_DIR" ]]; then
+                    echo "::error::Unified Pages staging directory is missing."
+                    exit 1
+                fi
+
+                echo "========== Unified Pages Structure =========="
+
+                find "$PAGES_DIR" -maxdepth 3 -type f | sort
+
+                echo ""
+                echo "========== Publication Statistics =========="
+
+                echo "Total files:"
+                find "$PAGES_DIR" -type f | wc -l
+
+                echo "Total directories:"
+                find "$PAGES_DIR" -type d | wc -l
+
+                echo "Total publication size:"
+                du -sh "$PAGES_DIR"
+
+                echo ""
+                echo "Unified Pages artifact inspection completed."
+
+            # ---------- GitHub Pages Preparation ----------
+
             - name: ⚙️ Configure GitHub Pages
               uses: actions/configure-pages@v5
 
