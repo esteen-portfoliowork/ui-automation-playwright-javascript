@@ -993,6 +993,19 @@ jobs:
             - name: 📚 Prepare Historical Detailed Reports
               run: node .github/scripts/reporting/retain-allure-reports.js
 
+            # ---------- Unified Website Validation ----------
+
+            - name: 🛡️ Validate Published Frontend Contract
+              id: frontend_contract_validation
+              run: |
+                node .github/scripts/validation/validate-frontend-contract.mjs \
+                official-reporting-results/pages/data/dashboard.json
+
+            - name: 🛡️ Validate Unified Pages Publication
+              id: unified_pages_validation
+              run: |
+                node .github/scripts/reporting/validate-pages-publication.js
+
             # ---------- Unified Pages Artifact Inspection ----------
 
             - name: 📂 Inspect Unified Pages Artifact
@@ -1033,6 +1046,7 @@ jobs:
               uses: actions/configure-pages@v5
 
             - name: 📦 Upload GitHub Pages Artifact
+              id: upload_pages_artifact
               uses: actions/upload-pages-artifact@v3
               with:
                 path: official-reporting-results/pages
@@ -1055,6 +1069,17 @@ jobs:
                     exit 1
                 fi
 
+            - name: 📦 Upload Historical Publication Recovery
+              if: ${{ success() }}
+              uses: actions/upload-artifact@v4
+              with:
+                name: official-pages-recovery-attempt-${{ github.run_attempt }}
+                path: |
+                    allure-history-store/archive-catalog.json
+                    allure-history-store/archives/
+                if-no-files-found: warn
+                retention-days: 14
+
             - name: 🚀 Deploy GitHub Pages
               id: deployment
               uses: actions/deploy-pages@v4
@@ -1062,6 +1087,7 @@ jobs:
             # ---------- Persist Published Historical Reports ----------
 
             - name: 💾 Persist Historical Allure Reports
+              id: persist_allure_history
               shell: bash
               run: |
                 set -euo pipefail
@@ -1071,7 +1097,7 @@ jobs:
                 git -C "$STORE" config user.name "github-actions[bot]"
 
                 git -C "$STORE" config user.email \
-                "41898282+github-actions[bot]@users.noreply.github.com"
+                    "41898282+github-actions[bot]@users.noreply.github.com"
 
                 git -C "$STORE" add -A
 
@@ -1083,23 +1109,83 @@ jobs:
                 fi
 
                 git -C "$STORE" commit \
-                -m "Retain official reports for run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
+                    -m "Retain official reports for run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
 
                 git -C "$STORE" push \
-                origin HEAD:refs/heads/qa-allure-history
+                    origin HEAD:refs/heads/qa-allure-history
 
-            - name: 📝 Published Report Links
+            # ---------- Unified Publication Summary ----------
+
+            - name: 📝 Generate Unified Publication Summary
+              if: ${{ !cancelled() }}
+              shell: bash
               env:
                 PAGE_URL: ${{ steps.deployment.outputs.page_url }}
-              shell: bash
+                INSPECTION_OUTCOME: ${{ steps.inspect_pages_artifact.outcome }}
+                FRONTEND_OUTCOME: ${{ steps.frontend_contract_validation.outcome }}
+                VALIDATION_OUTCOME: ${{ steps.unified_pages_validation.outcome }}
+                UPLOAD_OUTCOME: ${{ steps.upload_pages_artifact.outcome }}
+                RECOVERY_OUTCOME: ${{ steps.upload_publication_recovery.outcome }}
+                DEPLOYMENT_OUTCOME: ${{ steps.deployment.outcome }}
+                HISTORY_OUTCOME: ${{ steps.persist_allure_history.outcome }}
               run: |
-                BASE="${PAGE_URL%/}"
+                set -euo pipefail
+
                 {
-                    echo "## Official multi-suite detailed reports"
+                    echo "## 🌐 Unified QA Reporting Publication"
                     echo ""
-                    echo "- [QA Reporting Portal]($BASE/#allure)"
-                    echo "- [End-to-End Allure]($BASE/reports/end-to-end/index.html)"
-                    echo "- [Reporting Integration HTML]($BASE/reports/reporting-integration/index.html)"
-                    echo "- [Reporting Portal Allure]($BASE/reports/reporting-portal/index.html)"
-                    echo "- [Historical QA Reports]($BASE/reports/history/index.html)"
+
+                    echo "| Publication Component | Status |"
+                    echo "|---|---|"
+                    echo "| Artifact Inspection | ${INSPECTION_OUTCOME:-skipped} |"
+                    echo "| Frontend Contract Validation | ${FRONTEND_OUTCOME:-skipped} |"
+                    echo "| Unified Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
+                    echo "| Pages Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
+                    echo "| Historical Recovery Upload | ${RECOVERY_OUTCOME:-skipped} |"
+                    echo "| GitHub Pages Deployment | ${DEPLOYMENT_OUTCOME:-skipped} |"
+                    echo "| Historical Allure Persistence | ${HISTORY_OUTCOME:-skipped} |"
+                    echo ""
+
+                    echo "### Execution Information"
+                    echo ""
+
+                    echo "| Execution Information | Value |"
+                    echo "|---|---|"
+                    echo "| Workflow Run ID | $GITHUB_RUN_ID |"
+                    echo "| Run Attempt | $GITHUB_RUN_ATTEMPT |"
+                    echo "| Source Revision | $SOURCE_SHA |"
+                    echo ""
+
+                    if [[ "$DEPLOYMENT_OUTCOME" == "success" && -n "$PAGE_URL" ]]; then
+
+                        BASE="${PAGE_URL%/}"
+
+                        echo "### 🔗 Published Report Links"
+                        echo ""
+
+                        echo "- [QA Reporting Portal]($BASE/#allure)"
+                        echo "- [End-to-End Allure]($BASE/reports/end-to-end/index.html)"
+                        echo "- [Reporting Integration HTML]($BASE/reports/reporting-integration/index.html)"
+                        echo "- [Reporting Portal Allure]($BASE/reports/reporting-portal/index.html)"
+                        echo "- [Historical QA Reports]($BASE/reports/history/index.html)"
+                        echo ""
+
+                        if [[ "$HISTORY_OUTCOME" != "success" ]]; then
+
+                            echo "> ⚠️ Website deployment succeeded, but historical report persistence did not complete."
+                            echo "> Review the historical publication recovery artifact before the next official publication."
+                            echo ""
+
+                        fi
+
+                    else
+
+                        echo "### ⚠️ Publication Not Completed"
+                        echo ""
+                        echo "The current execution did not successfully deploy GitHub Pages."
+                        echo "Review the validation and deployment logs."
+                        echo ""
+
+                    fi
+
                 } >> "$GITHUB_STEP_SUMMARY"
