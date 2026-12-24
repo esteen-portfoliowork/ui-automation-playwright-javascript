@@ -106,7 +106,9 @@ const UNIT_TEST_SUITES = [
         files: [
             '.github/scripts/tests/reporting-publication-policy.test.js',
 
-            '.github/scripts/tests/validate-pages-publication.test.js'
+            '.github/scripts/tests/validate-pages-publication.test.js',
+            
+            '.github/scripts/tests/pages-deployment-ownership.test.js'
         ]
     },
 
