@@ -1,0 +1,927 @@
+// Unified Pages Publication Unit Tests
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const {
+
+    createPublicationIdentity
+
+} = require('../core/suite-execution');
+
+const {
+
+    REQUIRED_SUITES,
+    REQUIRED_WEBSITE_FILES,
+    validatePagesPublication,
+    validateDashboardIdentity
+
+} = require('../reporting/validate-pages-publication');
+
+// ---------- Fixture Utilities ----------
+
+function write(file, content) {
+
+    fs.mkdirSync(
+
+        path.dirname(file),
+
+        { recursive: true }
+    );
+
+    fs.writeFileSync(
+
+        file,
+
+        typeof content === 'string'
+            ? content
+            : JSON.stringify(content, null, 2)
+    );
+}
+
+function createFixture(
+    t,
+    { release = false } = {}
+) {
+
+    const root = fs.mkdtempSync(
+
+        path.join(
+            os.tmpdir(),
+            'pages-publication-'
+        )
+    );
+
+    t.after(() => {
+
+        fs.rmSync(root, {
+
+            recursive: true,
+            force: true
+        });
+    });
+
+    const stage = path.join(
+        root,
+        'pages'
+    );
+
+    const storeDir = path.join(
+        root,
+        'allure-history-store'
+    );
+
+    const context = {
+
+        repository:
+            'example/qa-framework',
+
+        runId: '123',
+
+        runAttempt: '1',
+
+        commitSha: 'a'.repeat(40),
+
+        executionType:
+            release
+                ? 'RELEASE_TAG'
+                : 'SCHEDULED',
+
+        releaseTag:
+            release
+                ? 'v0.8.0'
+                : null,
+
+        ref:
+            release
+                ? 'refs/tags/v0.8.0'
+                : 'refs/heads/main',
+
+        officialReportingEligible: true,
+
+        publicationEligible: true,
+
+        historicalRetentionEligible: true,
+
+        publicationPolicy: {
+            status: 'ELIGIBLE'
+        }
+    };
+
+    const identity =
+        createPublicationIdentity(context);
+
+    const retentionConfig = {
+
+        schemaVersion: '1.0.0',
+
+        compatibilityVersion: 1,
+
+        enabled: true,
+
+        scheduled: {
+            maxReports: 7
+        },
+
+        release: {
+            maxReports: 10
+        },
+
+        history: {
+            maxEntries: 20
+        }
+    };
+
+    for (const relativePath of REQUIRED_WEBSITE_FILES) {
+
+        write(
+
+            path.join(
+                stage,
+                relativePath
+            ),
+
+            'Fixture content'
+        );
+    }
+
+    write(
+
+        path.join(
+            stage,
+            'assets/js/package.json'
+        ),
+
+        {
+            type: 'module'
+        }
+    );
+
+    write(
+
+        path.join(
+            stage,
+            'data/dashboard.json'
+        ),
+
+        {
+            availability: {
+                dashboard: false
+            },
+
+            releaseGovernance: {
+                deploymentAuthorization: false,
+                automaticDeployment: false
+            }
+        }
+    );
+
+    write(
+
+        path.join(
+            stage,
+            'data/release-archives.json'
+        ),
+
+        {
+            schemaVersion: '1.0.0',
+
+            available: true,
+
+            repository:
+                identity.repository,
+
+            totalReleases: 0,
+
+            releases: []
+        }
+    );
+
+    const reports = REQUIRED_SUITES.map(suiteId => ({
+
+        suiteId,
+
+        status: 'PASSED',
+
+        url:
+            `reports/${suiteId}/index.html`
+    }));
+
+    write(
+
+        path.join(
+            stage,
+            'data/detailed-reports.json'
+        ),
+
+        {
+            schemaVersion: '1.0.0',
+
+            available: true,
+
+            ...identity,
+
+            status: 'PASSED',
+
+            generatedAt:
+                '2026-12-23T00:00:00Z',
+
+            reports
+        }
+    );
+
+    const archiveId =
+        'run-123-attempt-1';
+
+    const publicArchive = path.join(
+
+        stage,
+
+        'reports',
+        'history',
+        archiveId
+    );
+
+    const storedArchive = path.join(
+
+        storeDir,
+
+        'archives',
+        archiveId
+    );
+
+    for (const suiteId of REQUIRED_SUITES) {
+
+        const latest = path.join(
+
+            stage,
+            'reports',
+            suiteId
+        );
+
+        write(
+
+            path.join(
+                latest,
+                'index.html'
+            ),
+
+            `<html>${suiteId}</html>`
+        );
+
+        if (suiteId !== 'reporting-integration') {
+
+            write(
+
+                path.join(
+                    latest,
+                    'widgets/summary.json'
+                ),
+
+                {
+                    statistic: {
+                        total: 1
+                    }
+                }
+            );
+
+            write(
+
+                path.join(
+                    latest,
+                    'app.js'
+                ),
+
+                '/* Allure fixture */'
+            );
+        }
+
+        fs.cpSync(
+
+            latest,
+
+            path.join(
+                publicArchive,
+                suiteId
+            ),
+
+            { recursive: true }
+        );
+
+        fs.cpSync(
+
+            latest,
+
+            path.join(
+                storedArchive,
+                suiteId
+            ),
+
+            { recursive: true }
+        );
+    }
+
+    const archiveCatalog = {
+
+        schemaVersion: '1.0.0',
+
+        entries: [
+
+            {
+                ...identity,
+
+                generatedAt:
+                    '2026-12-23T00:00:00Z',
+
+                status: 'PASSED'
+            }
+        ]
+    };
+
+    write(
+
+        path.join(
+            stage,
+            'reports/history/index.html'
+        ),
+
+        '<html>Historical Reports</html>'
+    );
+
+    write(
+
+        path.join(
+            stage,
+            'reports/history/archive-catalog.json'
+        ),
+
+        archiveCatalog
+    );
+
+    write(
+
+        path.join(
+            storeDir,
+            'archive-catalog.json'
+        ),
+
+        archiveCatalog
+    );
+
+    return {
+
+        stage,
+
+        storeDir,
+
+        context,
+
+        expectedIdentity: identity,
+
+        retentionConfig,
+
+        publicArchive,
+
+        storedArchive,
+
+        archiveCatalog
+    };
+}
+
+// ---------- Valid Publication ----------
+
+test(
+
+    'UPV-001: validates complete scheduled publication',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        const result =
+            validatePagesPublication(fixture);
+
+        assert.equal(
+            result.valid,
+            true
+        );
+
+        assert.equal(
+            result.detailedReports,
+            3
+        );
+
+        assert.equal(
+            result.historicalReports,
+            1
+        );
+    }
+);
+
+test(
+
+    'UPV-002: validates eligible release-tag publication',
+
+    t => {
+
+        const fixture = createFixture(t, {
+
+            release: true
+        });
+
+        const result =
+            validatePagesPublication(fixture);
+
+        assert.equal(
+            result.valid,
+            true
+        );
+
+        assert.equal(
+            result.executionType,
+            'RELEASE_TAG'
+        );
+    }
+);
+
+// ---------- Required Website Content ----------
+
+test(
+
+    'UPV-003: rejects missing dashboard entry point',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        fs.rmSync(
+
+            path.join(
+                fixture.stage,
+                'index.html'
+            )
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Required publication file missing/
+        );
+    }
+);
+
+test(
+
+    'UPV-004: rejects missing Portal Allure report',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        fs.rmSync(
+
+            path.join(
+
+                fixture.stage,
+
+                'reports/reporting-portal/index.html'
+            )
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Required publication file missing/
+        );
+    }
+);
+
+test(
+
+    'UPV-005: rejects missing Integration HTML report',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        fs.rmSync(
+
+            path.join(
+
+                fixture.stage,
+
+                'reports/reporting-integration/index.html'
+            )
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Required publication file missing/
+        );
+    }
+);
+
+// ---------- Publication Eligibility ----------
+
+test(
+
+    'UPV-006: rejects ineligible official execution',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        fixture.context.publicationEligible = false;
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /not eligible/
+        );
+    }
+);
+
+test(
+
+    'UPV-007: rejects mismatched workflow attempt',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        fixture.expectedIdentity.runAttempt = '2';
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Current workflow identity mismatch/
+        );
+    }
+);
+
+// ---------- Report Link Safety ----------
+
+test(
+
+    'UPV-008: rejects unexpected report URLs',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        const file = path.join(
+
+            fixture.stage,
+
+            'data/detailed-reports.json'
+        );
+
+        const catalog = JSON.parse(
+
+            fs.readFileSync(file, 'utf8')
+        );
+
+        catalog.reports[0].url =
+            '../unexpected/index.html';
+
+        write(file, catalog);
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Invalid report URL/
+        );
+    }
+);
+
+// ---------- Dashboard Identity ----------
+
+test(
+
+    'UPV-009: rejects stale available dashboard data',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        write(
+
+            path.join(
+
+                fixture.stage,
+
+                'data/dashboard.json'
+            ),
+
+            {
+                availability: {
+                    dashboard: true
+                },
+
+                execution: {
+                    runId: '999',
+                    runAttempt: '1',
+                    commitSha: 'a'.repeat(40)
+                },
+
+                releaseGovernance: {
+                    deploymentAuthorization: false,
+                    automaticDeployment: false
+                }
+            }
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Dashboard publication identity mismatch/
+        );
+    }
+);
+
+test(
+
+    'UPV-010: rejects unauthorized governance flags',
+
+    () => {
+
+        assert.throws(
+
+            () => validateDashboardIdentity(
+
+                {
+                    availability: {
+                        dashboard: false
+                    },
+
+                    releaseGovernance: {
+                        deploymentAuthorization: true,
+                        automaticDeployment: false
+                    }
+                },
+
+                {}
+            ),
+
+            /Invalid dashboard governance/
+        );
+    }
+);
+
+// ---------- Historical Archive Integrity ----------
+
+test(
+
+    'UPV-011: rejects modified historical report content',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        write(
+
+            path.join(
+
+                fixture.publicArchive,
+
+                'end-to-end/app.js'
+            ),
+
+            'Modified archive content'
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Archived report content mismatch/
+        );
+    }
+);
+
+test(
+
+    'UPV-012: rejects missing historical report',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        fs.rmSync(
+
+            path.join(
+
+                fixture.publicArchive,
+
+                'reporting-portal/index.html'
+            )
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Required publication file missing/
+        );
+    }
+);
+
+test(
+
+    'UPV-013: rejects historical catalog mismatch',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        write(
+
+            path.join(
+
+                fixture.stage,
+
+                'reports/history/archive-catalog.json'
+            ),
+
+            {
+                schemaVersion: '1.0.0',
+                entries: []
+            }
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Published historical catalog differs/
+        );
+    }
+);
+
+test(
+
+    'UPV-014: rejects unexpected archived report directories',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        write(
+
+            path.join(
+
+                fixture.stage,
+
+                'reports/history/run-999-attempt-1/index.html'
+            ),
+
+            '<html>Unexpected archive</html>'
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Unexpected historical publication entry/
+        );
+    }
+);
+
+test(
+
+    'UPV-015: rejects mismatch between latest and archived reports',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        write(
+
+            path.join(
+
+                fixture.stage,
+
+                'reports/end-to-end/app.js'
+            ),
+
+            'Modified latest report'
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Latest report and current archive differ/
+        );
+    }
+);
+
+// ---------- Publication Safety ----------
+
+test(
+
+    'UPV-016: rejects environment files in Pages artifact',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        write(
+
+            path.join(
+                fixture.stage,
+                '.env'
+            ),
+
+            'FIXTURE_VALUE=example'
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Unsafe publication entry/
+        );
+    }
+);
+
+// ---------- Disabled Retention ----------
+
+test(
+
+    'UPV-017: permits publication with historical retention disabled',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        fixture.retentionConfig.enabled = false;
+
+        const history = path.join(
+
+            fixture.stage,
+
+            'reports/history'
+        );
+
+        fs.rmSync(history, {
+
+            recursive: true,
+            force: true
+        });
+
+        write(
+
+            path.join(
+                history,
+                'index.html'
+            ),
+
+            '<html>No historical reports available</html>'
+        );
+
+        const result =
+            validatePagesPublication(fixture);
+
+        assert.equal(
+            result.valid,
+            true
+        );
+
+        assert.equal(
+            result.historicalReports,
+            0
+        );
+    }
+);
+
+test(
+
+    'UPV-018: rejects stale historical content when retention is disabled',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        fixture.retentionConfig.enabled = false;
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Unexpected historical content/
+        );
+    }
+);
