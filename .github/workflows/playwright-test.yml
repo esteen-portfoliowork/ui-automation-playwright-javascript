@@ -110,12 +110,6 @@ on:
           - "4"
           - "8"
 
-      publish_report:
-        description: "📢 Publish Report"
-        required: true
-        default: false
-        type: boolean
-
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -134,7 +128,6 @@ jobs:
           echo "🖥️ Execution Mode     : ${{ inputs.execution_mode }}"
           echo "🔄 Retries            : ${{ inputs.retries }}"
           echo "⚡ Workers            : ${{ inputs.workers }}"
-          echo "📢 Publish Report     : ${{ inputs.publish_report }}"
 
       - name: 🎛️ Generate Variables
         if: always()
