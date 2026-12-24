@@ -34,6 +34,7 @@
     "test:official:integration": "node .github/scripts/testing/run-official-suite.js reporting-integration",
     "test:official:portal": "node .github/scripts/testing/run-official-suite.js reporting-portal",
     "test:official-history": "node --test .github/scripts/tests/official-history.test.js",
+    "test:pages-publication": "node --test .github/scripts/tests/validate-pages-publication.test.js",
     "test:persistent-history": "node --test .github/scripts/tests/persistent-history.test.js",
     "test:portal-reporting": "node --test .github/scripts/tests/reporting-portal-results.test.js .github/scripts/tests/generate-reporting-portal-report.test.js",
     "test:publication-policy": "node --test .github/scripts/tests/reporting-publication-policy.test.js",
