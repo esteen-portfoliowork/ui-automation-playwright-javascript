@@ -157,3 +157,22 @@ snapshots.
 
 Historical report availability is independent of
 the availability of legacy dashboard metrics.
+
+## Unified GitHub Pages Deployment Architecture
+
+The Official Reporting Execution workflow is the
+single authoritative website deployment mechanism.
+
+Dashboard assets, validated reporting datasets,
+detailed suite reports, and historical report
+archives are packaged together.
+
+The complete publication artifact is validated
+before GitHub Pages deployment.
+
+Regular validation workflows remain independent
+from official website publication.
+
+Persistent reporting storage branches provide
+historical data and report archives but do not
+serve as independent deployment sources.

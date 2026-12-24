@@ -147,3 +147,24 @@ Run the Reporting Portal regression suite using the existing dashboard Playwrigh
 - Dashboard Architecture
 - Unified Suite Reporting Contract
 - Persistent Historical Reporting
+
+## Consolidated Historical Report Publication
+
+The qa-allure-history branch is used exclusively
+for persistent historical report storage.
+
+Retained historical reports are included in the
+complete official GitHub Pages publication artifact.
+
+Before deployment, the unified publication validator
+compares archived report files with the prepared
+persistent storage snapshot.
+
+Missing, modified, unexpected, or expired archive
+content prevents publication.
+
+The current execution archive must match its
+corresponding stable latest report.
+
+Historical reports are not deployed through an
+independent workflow.
