@@ -13,7 +13,10 @@ const {
     generateNodeHtml, validateDetailedEvidence
 } = require('../reporting/detailed-suite-reports');
 const { buildMultiSuiteManifest } = require('../reporting/generate-multi-suite-manifest');
-const { prepareOfficialReportSite } = require('../reporting/prepare-official-report-site');
+const {
+    prepareOfficialReportSite,
+    copyTree
+} = require('../reporting/prepare-official-report-site');
 const CONFIG = require('../../config/reporting-suites.json');
 
 function write(file, content) {
@@ -195,3 +198,508 @@ test('DSR-011: mismatched suite identity and stale staging are rejected', t => {
     prepareOfficialReportSite(f);
     assert.throws(() => prepareOfficialReportSite(f), /reuse existing Pages/);
 });
+
+// ---------- Unified Website Publication ----------
+
+test(
+    'DSR-012: packages the complete unified reporting website',
+    t => {
+
+        const f = fixture(t);
+
+        // Add representative website assets.
+
+        write(
+            path.join(
+                f.rootDir,
+                'site/assets/css/styles.css'
+            ),
+            '/* Website stylesheet */'
+        );
+
+        write(
+            path.join(
+                f.rootDir,
+                'site/assets/js/app.js'
+            ),
+            '/* Website application */'
+        );
+
+        const { stage, catalog } =
+            prepareOfficialReportSite(f);
+
+        const requiredFiles = [
+
+            // Website frontend
+
+            'index.html',
+            'assets/css/styles.css',
+            'assets/js/app.js',
+
+            // Reporting datasets
+
+            'data/dashboard.json',
+            'data/release-archives.json',
+            'data/detailed-reports.json',
+
+            // Detailed suite reports
+
+            'reports/end-to-end/index.html',
+            'reports/reporting-integration/index.html',
+            'reports/reporting-portal/index.html'
+        ];
+
+        for (const file of requiredFiles) {
+
+            assert.ok(
+                fs.existsSync(
+                    path.join(stage, file)
+                ),
+                'Missing publication file: ' + file
+            );
+        }
+
+        assert.equal(catalog.available, true);
+        assert.equal(catalog.reports.length, 3);
+
+        const publishedCatalog = JSON.parse(
+            fs.readFileSync(
+                path.join(
+                    stage,
+                    'data/detailed-reports.json'
+                ),
+                'utf8'
+            )
+        );
+
+        assert.deepStrictEqual(
+            publishedCatalog,
+            catalog
+        );
+
+        const publishedArchives = JSON.parse(
+            fs.readFileSync(
+                path.join(
+                    stage,
+                    'data/release-archives.json'
+                ),
+                'utf8'
+            )
+        );
+
+        const sourceArchives = JSON.parse(
+            fs.readFileSync(
+                path.join(
+                    f.root,
+                    'release-archives',
+                    'release-archives.json'
+                ),
+                'utf8'
+            )
+        );
+
+        assert.deepStrictEqual(
+            publishedArchives,
+            sourceArchives
+        );
+    }
+);
+
+
+// ---------- Checked-in Report Protection ----------
+
+test(
+    'DSR-013: rejects checked-in reports before creating Pages staging',
+    t => {
+
+        const f = fixture(t);
+
+        write(
+            path.join(
+                f.rootDir,
+                'site/reports/old-report/index.html'
+            ),
+            '<html>Stale report</html>'
+        );
+
+        assert.throws(
+            () => prepareOfficialReportSite(f),
+            /Unexpected checked-in reports directory/
+        );
+
+        assert.equal(
+            fs.existsSync(
+                path.join(f.root, 'pages')
+            ),
+            false,
+            'Pages staging must not be created'
+        );
+    }
+);
+
+
+// ---------- Allure Asset Preservation ----------
+
+test(
+    'DSR-014: preserves complete Allure assets and binary attachments',
+    t => {
+
+        const f = fixture(t);
+
+        const suiteIds = [
+            'end-to-end',
+            'reporting-portal'
+        ];
+
+        const attachment = Buffer.from([
+            0x00,
+            0x01,
+            0x7F,
+            0x80,
+            0xFF
+        ]);
+
+        for (const suiteId of suiteIds) {
+
+            const reportDirectory = path.join(
+                f.directories[suiteId],
+                'allure-report'
+            );
+
+            const attachmentDirectory = path.join(
+                reportDirectory,
+                'data',
+                'attachments'
+            );
+
+            fs.mkdirSync(
+                attachmentDirectory,
+                { recursive: true }
+            );
+
+            fs.writeFileSync(
+                path.join(
+                    attachmentDirectory,
+                    'sample-attachment.bin'
+                ),
+                attachment
+            );
+
+            write(
+                path.join(
+                    reportDirectory,
+                    'history',
+                    'history-trend.json'
+                ),
+                []
+            );
+        }
+
+        const { stage } =
+            prepareOfficialReportSite(f);
+
+        for (const suiteId of suiteIds) {
+
+            const publishedReport = path.join(
+                stage,
+                'reports',
+                suiteId
+            );
+
+            const requiredFiles = [
+                'index.html',
+                'app.js',
+                'styles.css',
+                'widgets/summary.json',
+                'data/test-cases/case.json',
+                'data/attachments/sample-attachment.bin',
+                'history/history-trend.json'
+            ];
+
+            for (const file of requiredFiles) {
+
+                assert.ok(
+                    fs.existsSync(
+                        path.join(
+                            publishedReport,
+                            file
+                        )
+                    ),
+                    `Missing ${suiteId} asset: ${file}`
+                );
+            }
+
+            const publishedAttachment =
+                fs.readFileSync(
+                    path.join(
+                        publishedReport,
+                        'data/attachments/sample-attachment.bin'
+                    )
+                );
+
+            assert.deepStrictEqual(
+                publishedAttachment,
+                attachment,
+                'Binary attachment must remain unchanged'
+            );
+
+            assert.equal(
+                fs.existsSync(
+                    path.join(
+                        publishedReport,
+                        'allure-results'
+                    )
+                ),
+                false,
+                'Raw Allure results must not be published'
+            );
+        }
+    }
+);
+
+
+// ---------- Publication File Safety ----------
+
+test(
+    'DSR-015: rejects forbidden publication files',
+    t => {
+
+        const root = fs.mkdtempSync(
+            path.join(
+                os.tmpdir(),
+                'qa-pages-safety-'
+            )
+        );
+
+        t.after(() => {
+
+            fs.rmSync(root, {
+                recursive: true,
+                force: true
+            });
+        });
+
+        const forbiddenFiles = [
+            '.env',
+            '.env.local',
+            '.env.production',
+            '.npmrc',
+            '.git-credentials',
+            'credentials.json'
+        ];
+
+        for (const [index, file] of
+            forbiddenFiles.entries()) {
+
+            const source = path.join(
+                root,
+                'source-' + index
+            );
+
+            const destination = path.join(
+                root,
+                'destination-' + index
+            );
+
+            write(
+                path.join(source, file),
+                'Example forbidden content'
+            );
+
+            assert.throws(
+                () => copyTree(
+                    source,
+                    destination
+                ),
+                /Forbidden publication file or directory/,
+                'Expected rejection of: ' + file
+            );
+        }
+    }
+);
+
+
+// ---------- Publication Directory Safety ----------
+
+test(
+    'DSR-016: rejects forbidden publication directories',
+    t => {
+
+        const root = fs.mkdtempSync(
+            path.join(
+                os.tmpdir(),
+                'qa-pages-safety-'
+            )
+        );
+
+        t.after(() => {
+
+            fs.rmSync(root, {
+                recursive: true,
+                force: true
+            });
+        });
+
+        const forbiddenDirectories = [
+            '.git',
+            '.github',
+            'node_modules'
+        ];
+
+        for (const [index, directory] of
+            forbiddenDirectories.entries()) {
+
+            const source = path.join(
+                root,
+                'source-' + index
+            );
+
+            const destination = path.join(
+                root,
+                'destination-' + index
+            );
+
+            write(
+                path.join(
+                    source,
+                    directory,
+                    'sample.txt'
+                ),
+                'Example forbidden content'
+            );
+
+            assert.throws(
+                () => copyTree(
+                    source,
+                    destination
+                ),
+                /Forbidden publication file or directory/,
+                'Expected rejection of: ' + directory
+            );
+        }
+    }
+);
+
+
+// ---------- Symbolic Link Protection ----------
+
+test(
+    'DSR-017: rejects symbolic links during publication',
+    t => {
+
+        const root = fs.mkdtempSync(
+            path.join(
+                os.tmpdir(),
+                'qa-pages-safety-'
+            )
+        );
+
+        t.after(() => {
+
+            fs.rmSync(root, {
+                recursive: true,
+                force: true
+            });
+        });
+
+        const source = path.join(
+            root,
+            'site'
+        );
+
+        const destination = path.join(
+            root,
+            'pages'
+        );
+
+        const externalDirectory = path.join(
+            root,
+            'external'
+        );
+
+        fs.mkdirSync(source, {
+            recursive: true
+        });
+
+        write(
+            path.join(
+                externalDirectory,
+                'sample.txt'
+            ),
+            'External file'
+        );
+
+        try {
+
+            fs.symlinkSync(
+                externalDirectory,
+                path.join(
+                    source,
+                    'linked-directory'
+                ),
+                process.platform === 'win32'
+                    ? 'junction'
+                    : 'dir'
+            );
+
+        } catch (error) {
+
+            if (
+                [
+                    'EPERM',
+                    'EACCES',
+                    'ENOSYS'
+                ].includes(error.code)
+            ) {
+
+                t.skip(
+                    'Symbolic link creation is unavailable.'
+                );
+
+                return;
+            }
+
+            throw error;
+        }
+
+        assert.throws(
+            () => copyTree(
+                source,
+                destination
+            ),
+            /Symbolic links are not allowed/
+        );
+    }
+);
+
+
+// ---------- Website Entry Point Validation ----------
+
+test(
+    'DSR-018: rejects a missing website entry point',
+    t => {
+
+        const f = fixture(t);
+
+        fs.rmSync(
+            path.join(
+                f.rootDir,
+                'site',
+                'index.html'
+            )
+        );
+
+        assert.throws(
+            () => prepareOfficialReportSite(f),
+            /Website entry point is missing or invalid/
+        );
+
+        assert.equal(
+            fs.existsSync(
+                path.join(f.root, 'pages')
+            ),
+            false,
+            'Pages staging must not be created'
+        );
+    }
+);
