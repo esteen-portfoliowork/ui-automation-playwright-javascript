@@ -897,12 +897,12 @@ jobs:
                 } >> "$GITHUB_STEP_SUMMARY"
 
     # ==========================================
-    # OFFICIAL DETAILED REPORTS AND PAGES
+    # UNIFIED QA REPORTING PORTAL DEPLOYMENT
     # ==========================================
 
     publish-official-reports:
 
-        name: 🌐 Publish Official Multi-Suite Reports
+        name: 🌐 Deploy Unified QA Reporting Portal
 
         needs:
             - validate-execution
