@@ -1,97 +1,195 @@
-name: 🎭 Playwright Validation and 📊 Allure Reporting
+name: 🎭 Manual Allure Report Validation
 
-run-name: >
-  ${{
-    github.event_name == 'workflow_dispatch'
-    && format('📊 Manual Allure Publish #{0}', github.run_number)
-    || format('✅ Main Validation #{0}', github.run_number)
-  }}
+# run-name: >
+#   ${{
+#     github.event_name == 'workflow_dispatch'
+#     && format('📊 Manual Allure Publish #{0}', github.run_number)
+#     || format('✅ Main Validation #{0}', github.run_number)
+#   }}
+
+run-name: >-
+  🎭 Manual Allure Validation |
+  #${{ github.run_number }}
+
+# on:
+#   push:
+#     branches:
+#       - main
+
+#   workflow_dispatch:
 
 on:
-  push:
-    branches:
-      - main
-
   workflow_dispatch:
 
+# permissions:
+#   contents: write
+#   pages: write
+#   id-token: write
+
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
+
+# jobs:
+#   test:
+#     runs-on: ubuntu-latest
+
+#     steps:
+#       - name: Checkout Repository
+#         uses: actions/checkout@v4
+
+#       - name: Setup Node.js
+#         uses: actions/setup-node@v4
+#         with:
+#           node-version: 22
+
+#       - name: Install Dependencies
+#         run: npm ci
+
+#       - name: Install Playwright Browsers
+#         run: npx playwright install --with-deps
+
+#       - name: Run Playwright Tests
+#         run: npx playwright test
+#         continue-on-error: true
+
+#       - name: Upload Playwright Report
+#         if: always()
+#         uses: actions/upload-artifact@v4
+#         with:
+#           name: playwright-report
+#           path: playwright-report/
+
+#       - name: Upload Allure Results
+#         if: always()
+#         uses: actions/upload-artifact@v4
+#         with:
+#           name: allure-results
+#           path: allure-results
+
+#   allure:
+#     needs: test
+#     if: always()
+#     runs-on: ubuntu-latest
+
+#     steps:
+#       - name: Checkout Repository
+#         uses: actions/checkout@v4
+
+#       - name: Setup Node
+#         uses: actions/setup-node@v4
+#         with:
+#             node-version: 22
+
+#       - name: Download Allure Results
+#         uses: actions/download-artifact@v4
+#         with:
+#             name: allure-results
+#             path: allure-results
+
+#       - name: Install Allure CLI
+#         run: npm install -g allure-commandline
+
+#       - name: Generate Allure Report
+#         run: allure generate allure-results --clean -o allure-report
+
+#       - name: Upload Allure Report
+#         if: always()
+#         uses: actions/upload-artifact@v4
+#         with:
+#           name: allure-report
+#           path: allure-report
+
+#       - name: Deploy Report
+#         if: github.event_name == 'workflow_dispatch'
+#         uses: peaceiris/actions-gh-pages@v4
+#         with:
+#             github_token: ${{ secrets.GITHUB_TOKEN }}
+#             publish_dir: allure-report
 
 jobs:
-  test:
+  allure-validation:
+    name: Generate Allure Validation Artifact
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
-      - name: Checkout Repository
+      # ---------- Repository Preparation ----------
+
+      - name: 📥 Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: 🟢 Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
-      - name: Install Dependencies
+      - name: 📦 Install Dependencies
         run: npm ci
 
-      - name: Install Playwright Browsers
+      - name: 🌐 Install Playwright Browsers
         run: npx playwright install --with-deps
 
-      - name: Run Playwright Tests
-        run: npx playwright test
-        continue-on-error: true
+      # ---------- Test Execution ----------
 
-      - name: Upload Playwright Report
-        if: always()
+      - name: 🧪 Run Playwright Tests
+        run: npx playwright test
+
+      # ---------- Allure Report Generation ----------
+
+      - name: ☕ Setup Java
+        if: ${{ !cancelled() }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 📊 Generate Allure Report
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -d allure-results ]] &&
+             [[ -n "$(find allure-results -name '*-result.json' -print -quit)" ]]; then
+
+              npx --no-install allure generate \
+                  allure-results \
+                  --clean \
+                  -o allure-report
+
+          else
+
+              echo "No Allure results available."
+              exit 1
+
+          fi
+
+      # ---------- Validation Artifacts ----------
+
+      - name: 📦 Upload Playwright Report
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
           path: playwright-report/
+          if-no-files-found: warn
+          retention-days: 7
 
-      - name: Upload Allure Results
-        if: always()
+      - name: 📦 Upload Allure Results
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: allure-results
-          path: allure-results
+          path: allure-results/
+          if-no-files-found: warn
+          retention-days: 7
 
-  allure:
-    needs: test
-    if: always()
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-            node-version: 22
-
-      - name: Download Allure Results
-        uses: actions/download-artifact@v4
-        with:
-            name: allure-results
-            path: allure-results
-
-      - name: Install Allure CLI
-        run: npm install -g allure-commandline
-
-      - name: Generate Allure Report
-        run: allure generate allure-results --clean -o allure-report
-
-      - name: Upload Allure Report
-        if: always()
+      - name: 📦 Upload Allure Report
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: allure-report
-          path: allure-report
-
-      - name: Deploy Report
-        if: github.event_name == 'workflow_dispatch'
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-            github_token: ${{ secrets.GITHUB_TOKEN }}
-            publish_dir: allure-report
+          path: allure-report/
+          if-no-files-found: warn
+          retention-days: 7

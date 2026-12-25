@@ -71,3 +71,139 @@ successful deployment.
 
 The qa-allure-history branch must exist and permit
 authorized GitHub Actions updates.
+
+## Unified Publication Summary
+
+The Official Reporting Execution workflow generates a unified publication summary for each eligible publication job that reaches the summary step.
+
+The summary includes:
+
+- Official execution identity and source revision.
+- Scheduled or release-tag execution classification.
+- Publication eligibility and policy status.
+- Website and historical report preparation results.
+- Frontend contract and publication validation results.
+- GitHub Pages deployment status.
+- Published dashboard and detailed report links.
+- Historical Allure report persistence status.
+- Historical publication recovery artifact availability.
+
+### Publication Status
+
+| Status | Description |
+|---|---|
+| SUCCESS | Website deployment and historical persistence completed successfully. |
+| PARTIAL SUCCESS | Website deployment succeeded, but historical persistence did not complete. |
+| BLOCKED BY SUPERSESSION CHECK | The superseded execution check prevented deployment. |
+| NOT COMPLETED | The current execution did not successfully complete publication. |
+
+Publication success is independent of automated test execution status, quality gate decisions, and release governance authorization.
+
+Published report links are displayed only after successful GitHub Pages deployment.
+
+Historical publication recovery artifacts are retained for 14 days when successfully uploaded and support manual recovery if post-deployment historical persistence fails.
+
+Executions that are ineligible for publication retain their eligibility summary without running the publication job.
+
+## Authoritative GitHub Pages Deployment
+
+The Official Reporting Execution workflow (`.github/workflows/official-reporting.yml`) is the sole authoritative GitHub Pages deployment workflow.
+
+The `publish-official-reports` job is responsible for preparing, validating, and deploying the complete QA Reporting Portal.
+
+Independent dashboard and Allure deployment mechanisms are no longer supported.
+
+## Publication Eligibility
+
+GitHub Pages publication is restricted to eligible official executions:
+
+- Scheduled reporting executions.
+- Stable release-tag reporting executions.
+
+Pull request, regular push, and manual validation executions may generate reporting artifacts but cannot deploy the official QA Reporting Portal.
+
+Completed executions containing failed tests may be published when all required reporting evidence is complete and valid.
+
+## Unified Publication Artifact
+
+The complete website is assembled under:
+
+`official-reporting-results/pages/`
+
+The publication artifact contains:
+
+- QA Reporting Portal frontend.
+- Validated dashboard dataset or explicit unavailable-state dataset.
+- Release archive catalog.
+- Latest End-to-End Allure report.
+- Latest Reporting Integration HTML report.
+- Latest Reporting Portal Allure report.
+- Retained historical detailed reports.
+- Historical report navigation.
+
+Only the complete unified website artifact is deployed.
+
+## Publication Validation
+
+Before deployment, the official publication workflow validates:
+
+- Official execution eligibility.
+- Publication identity and workflow attempt.
+- Required website files.
+- Frontend dashboard contract.
+- Detailed report availability.
+- Stable report URLs.
+- Historical archive catalog.
+- Historical archive content integrity.
+- Retention limits.
+- Superseded execution protection.
+
+Incomplete or invalid publication artifacts are rejected.
+
+## Deployment Concurrency
+
+The Pages deployment job uses the shared `qa-reporting-pages` concurrency group with cancellation of active deployments disabled.
+
+Official reporting executions are independently controlled through the official reporting concurrency group.
+
+GitHub Actions concurrency does not guarantee FIFO processing of pending executions.
+
+## Persistent Reporting Storage
+
+Structured historical metrics are stored in the `qa-reporting-history` branch.
+
+Historical detailed reports are stored in the `qa-allure-history` branch.
+
+These branches are persistent reporting storage mechanisms and are not independent GitHub Pages deployment sources.
+
+## GitHub Pages Configuration
+
+The repository Pages source must be configured as GitHub Actions.
+
+The `github-pages` deployment environment must permit authorized official scheduled and release-tag executions.
+
+Publication is controlled by the `QA_PUBLISH_DETAILED_REPORTS` repository variable.
+
+## Legacy Deployment Retirement
+
+The independent `deploy-pages.yml` workflow has been retired.
+
+Legacy Allure deployment actions and direct deployment branch publishing must not be reintroduced.
+
+Existing legacy reports must be reviewed and preserved before deleting an obsolete deployment branch.
+
+## Failure and Recovery
+
+A failed publication validation prevents deployment of an incomplete website.
+
+A failed historical storage update after successful Pages deployment is treated as a reporting infrastructure failure.
+
+Historical publication recovery artifacts may be used to reconcile missing persistent archive evidence before subsequent publication.
+
+## Local Validation
+
+Run the unified publication and deployment ownership tests:
+
+`npm run test:pages-publication`
+
+Run the existing framework unit tests, frontend contract validation, and Reporting Portal regression tests before merging deployment-related changes.

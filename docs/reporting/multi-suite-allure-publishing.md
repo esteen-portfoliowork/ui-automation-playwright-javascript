@@ -178,3 +178,21 @@ Reporting Integration retains its dedicated Node.js
 HTML reports without introducing an Allure adapter.
 
 See [Historical Allure Report Retention](historical-allure-retention.md).
+
+## Consolidated Deployment Ownership
+
+Allure reports are generated independently for each
+supported Playwright suite but are not deployed
+independently.
+
+The official reporting publication job packages
+End-to-End Allure, Reporting Portal Allure,
+Reporting Integration HTML, dashboard assets,
+and retained historical reports into a single
+GitHub Pages artifact.
+
+Regular validation workflows generate downloadable
+reporting artifacts without modifying the official
+QA Reporting Portal.
+
+See [GitHub Pages Deployment](github-pages-deployment.md).

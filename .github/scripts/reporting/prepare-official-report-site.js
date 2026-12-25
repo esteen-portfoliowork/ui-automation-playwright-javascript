@@ -13,18 +13,73 @@ const DETAILS = {
     'reporting-portal': { title: 'Reporting Portal', format: 'ALLURE' }
 };
 
-function copyTree(source, destination) {
-    const stat = fs.lstatSync(source);
-    if (stat.isDirectory()) {
-        fs.mkdirSync(destination, { recursive: true });
-        for (const name of fs.readdirSync(source)) {
-            copyTree(path.join(source, name), path.join(destination, name));
-        }
-    } else if (stat.isFile()) {
-        fs.copyFileSync(source, destination);
-    } else {
-        throw new Error('Unsafe publication file: ' + source);
+// ---------- Publication File Safety ----------
+
+const FORBIDDEN_PUBLICATION_NAMES = new Set([
+    '.git',
+    '.github',
+    'node_modules',
+    '.env',
+    '.npmrc',
+    '.git-credentials',
+    'credentials.json'
+]);
+
+function validatePublicationFileName(source) {
+
+    const name = path.basename(source).toLowerCase();
+
+    if (
+        FORBIDDEN_PUBLICATION_NAMES.has(name) ||
+        name.startsWith('.env.')
+    ) {
+        throw new Error(
+            'Forbidden publication file or directory: ' + source
+        );
     }
+}
+
+// ---------- Safe Directory Copy ----------
+
+function copyTree(source, destination) {
+
+    validatePublicationFileName(source);
+
+    const stat = fs.lstatSync(source);
+
+    if (stat.isSymbolicLink()) {
+        throw new Error(
+            'Symbolic links are not allowed in publication: ' +
+            source
+        );
+    }
+
+    if (stat.isDirectory()) {
+        fs.mkdirSync(destination, {
+            recursive: true
+        });
+
+        for (const name of fs.readdirSync(source)) {
+            copyTree(
+                path.join(source, name),
+                path.join(destination, name)
+            );
+        }
+
+        return;
+    }
+
+    if (stat.isFile()) {
+        fs.copyFileSync(
+            source,
+            destination
+        );
+        return;
+    }
+
+    throw new Error(
+        'Unsafe publication file: ' + source
+    );
 }
 
 function prepareOfficialReportSite({ rootDir, expectedIdentity }) {
@@ -90,15 +145,77 @@ function prepareOfficialReportSite({ rootDir, expectedIdentity }) {
         throw new Error('Manifest overall status is inconsistent.');
     }
 
-    const stage = path.join(root, 'pages');
-    if (fs.existsSync(stage)) throw new Error('Refusing to reuse existing Pages staging directory.');
-    copyTree(path.join(rootDir, 'site'), stage);
-    // Never publish a committed/local report directory by accident.
-    const publicReports = path.join(stage, 'reports');
-    if (fs.existsSync(publicReports)) throw new Error('Unexpected checked-in reports directory.');
-    for (const { suiteId, report } of sources) {
-        copyTree(report, path.join(publicReports, suiteId));
-    }
+    // ---------- Website Source Validation ----------
+
+const websiteSource = path.join(rootDir, 'site');
+
+if (
+    !fs.existsSync(websiteSource) ||
+    !fs.lstatSync(websiteSource).isDirectory()
+) {
+    throw new Error(
+        'Website source directory is missing or invalid.'
+    );
+}
+
+const websiteEntryPoint = path.join(
+    websiteSource,
+    'index.html'
+);
+
+if (
+    !fs.existsSync(websiteEntryPoint) ||
+    !fs.lstatSync(websiteEntryPoint).isFile()
+) {
+    throw new Error(
+        'Website entry point is missing or invalid.'
+    );
+}
+
+// Reject committed or locally generated detailed reports.
+
+const checkedInReports = path.join(
+    websiteSource,
+    'reports'
+);
+
+if (fs.existsSync(checkedInReports)) {
+    throw new Error(
+        'Unexpected checked-in reports directory.'
+    );
+}
+
+// ---------- Prepare Fresh Pages Staging Directory ----------
+
+const stage = path.join(root, 'pages');
+
+if (fs.existsSync(stage)) {
+    throw new Error(
+        'Refusing to reuse existing Pages staging directory.'
+    );
+}
+
+// Copy the dashboard website.
+
+copyTree(
+    websiteSource,
+    stage
+);
+
+// ---------- Package Official Detailed Reports ----------
+
+const publicReports = path.join(
+    stage,
+    'reports'
+);
+
+for (const { suiteId, report } of sources) {
+
+    copyTree(
+        report,
+        path.join(publicReports, suiteId)
+    );
+}
 
     const catalog = {
         schemaVersion: '1.0.0', available: true,

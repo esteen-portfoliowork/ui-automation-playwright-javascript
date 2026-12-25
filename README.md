@@ -936,6 +936,19 @@ For implementation details, see the [Release QA Reporting Archives documentation
 
 See [Historical Allure Report Retention](docs/reporting/historical-allure-retention.md).
 
+### Unified QA Reporting Portal Deployment
+
+- Single authoritative GitHub Pages deployment.
+- Consolidated dashboard and Allure publication.
+- Independent suite-specific report generation.
+- Official execution publication eligibility.
+- Shared Pages deployment concurrency.
+- Historical archive integrity validation.
+- Stable latest report navigation.
+- Deployment ownership regression testing.
+
+See [GitHub Pages Deployment](docs/reporting/github-pages-deployment.md).
+
 ## Features
 
 ### 🧪 Automation
