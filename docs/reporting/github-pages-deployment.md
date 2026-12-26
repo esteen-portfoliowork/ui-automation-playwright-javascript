@@ -207,3 +207,29 @@ Run the unified publication and deployment ownership tests:
 `npm run test:pages-publication`
 
 Run the existing framework unit tests, frontend contract validation, and Reporting Portal regression tests before merging deployment-related changes.
+
+## Unified Publication Validation
+
+Before a GitHub Pages deployment is permitted,
+the official publication pipeline validates:
+
+- Official execution eligibility
+- Source workflow identity
+- Required suite results
+- Standardized reporting datasets
+- Allure and HTML report integrity
+- Historical reporting records
+- Release archive metadata
+- Complete Pages staging content
+
+A completed execution containing failed tests
+may still be published when all reporting
+evidence is valid.
+
+Invalid publication evidence prevents deployment
+and preserves the previously published website.
+
+For the complete validation and failure handling
+contract, see:
+
+[Unified Publication Validation](publication-validation.md)

@@ -59,3 +59,12 @@ Define the reporting integration scenarios required to validate reporting accura
 Integration execution evidence should record the workflow run, commit SHA, test results, identified failures and outstanding corrective actions.
 
 The initial test inventory represents planned implementation and must not be treated as a confirmed passing result until the tests have been executed.
+
+## Unified Publication Validation Coverage
+
+| Test IDs | Coverage | Test file |
+| --- | --- | --- |
+| PVE-001 to PVE-024 | Unified publication evidence validation | validate-publication-evidence.test.js |
+| PDO-009 | Publication validation ordering | pages-deployment-ownership.test.js |
+| DRP-004 | Failed suite visibility | detailed-reports.spec.js |
+| DRP-005 | Missing metric availability handling | detailed-reports.spec.js |

@@ -68,3 +68,27 @@ two Playwright suites use Allure 2; the Node suite uses a standalone HTML
 generator. Public links use fixed paths beneath reports/ and always refer to the
 last successful official publication. See
 [Multi-Suite Detailed Report Publishing](multi-suite-allure-publishing.md).
+
+## Publication Evidence Reconciliation
+
+Before official publication, native suite results,
+standardized suite reports, common summaries,
+unified manifests, and published report catalogs
+must belong to the same official execution.
+
+The following identifiers must remain consistent:
+
+- Publication ID
+- Repository
+- Run ID
+- Run attempt
+- Commit SHA
+- Execution type
+- Release tag
+
+Missing or unavailable metrics must remain null.
+Unavailable data must not be represented as
+zero executed tests.
+
+Test outcome and publication evidence validity
+are independent reporting decisions.

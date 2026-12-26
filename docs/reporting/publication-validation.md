@@ -138,3 +138,205 @@ Test file:
 Test identifiers: PDO-001 through PDO-016.
 
 These static workflow regression tests complement the publication evidence validation unit tests and unified Pages publication validation tests. Actual workflow execution is required to verify runtime publication behavior.
+
+## Regression Validation
+
+Unified publication validation is supported by multiple
+regression test suites that verify publication evidence,
+deployment ownership, website integrity, and Reporting
+Portal behavior.
+
+These tests protect the reporting platform against invalid
+publication, inconsistent execution data, missing reports,
+and accidental deployment of incomplete reporting evidence.
+
+### Deployment Ownership Regression Validation
+
+Test file:
+
+`.github/scripts/tests/pages-deployment-ownership.test.js`
+
+The deployment ownership regression suite verifies that
+the official reporting workflow remains the authoritative
+owner of GitHub Pages publication.
+
+| Test ID | Validation Coverage |
+|---|---|
+| PDO-001 | Exclusive GitHub Pages deployment ownership |
+| PDO-002 | Exclusive Pages artifact upload ownership |
+| PDO-003 | Legacy branch deployment actions are absent |
+| PDO-004 | Legacy dashboard deployment workflow is removed |
+| PDO-005 | Shared publication concurrency group |
+| PDO-006 | Official publication eligibility guards |
+| PDO-007 | Unified website staging directory |
+| PDO-008 | Final publication validation order |
+| PDO-009 | Unified publication evidence validation order |
+| PDO-010 | Pages artifact upload evidence validation guard |
+| PDO-011 | Pages deployment evidence validation guard |
+| PDO-012 | Prevention of validation failure bypass |
+| PDO-013 | Diagnostic upload following validation failure |
+| PDO-014 | Non-blocking diagnostic artifact upload |
+| PDO-015 | Diagnostic artifact configuration and retention |
+| PDO-016 | Publication summary failure handling |
+
+The publication evidence validator is mandatory.
+
+Both Pages artifact upload and GitHub Pages deployment
+require successful publication evidence validation.
+
+Diagnostic artifact upload is non-blocking and does not
+override the publication validation result.
+
+### Reporting Portal Regression Validation
+
+Test file:
+
+`tests/reporting-portal/detailed-reports.spec.js`
+
+The Reporting Portal regression suite verifies that
+published detailed reports are displayed accurately
+and safely.
+
+| Test ID | Validation Coverage |
+|---|---|
+| DRP-001 | Three distinct report links and release execution identity |
+| DRP-002 | Missing detailed report catalog |
+| DRP-003 | Rejection of unsafe report URLs |
+| DRP-004 | Historical report navigation |
+| DRP-005 | Unavailable historical reports |
+| DRP-006 | Malformed historical report catalogs |
+| DRP-007 | Empty historical report catalogs |
+| DRP-008 | Unsupported historical catalog schema versions |
+| DRP-009 | Independent availability of latest and historical reports |
+| DRP-010 | Valid failed test evidence remains visible |
+| DRP-011 | Missing test counts are not displayed as zero |
+
+The Reporting Portal must distinguish between failed
+test execution and unavailable reporting evidence.
+
+A failed test execution does not automatically make
+a report invalid.
+
+Valid reports containing failed tests remain accessible
+when all publication validation requirements are satisfied.
+
+Missing or invalid test counts must not be converted
+into zero-test results.
+
+Unavailable or malformed report catalogs must be handled
+gracefully without exposing invalid report links.
+
+Historical report availability must not prevent valid
+latest detailed reports from being displayed.
+
+### Publication Failure Handling
+
+Publication validation failures must prevent deployment
+of invalid reporting evidence.
+
+The last successfully deployed website remains unchanged
+when publication is blocked before deployment.
+
+| Scenario | Expected Publication Behavior |
+|---|---|
+| Valid passing test evidence | Publication permitted |
+| Valid failed test evidence | Publication permitted |
+| Missing required suite results | Publication blocked |
+| Malformed reporting evidence | Publication blocked |
+| Execution identity mismatch | Publication blocked |
+| Stale reporting evidence | Publication blocked |
+| Invalid historical evidence | Publication blocked |
+| Invalid frontend data contract | Publication blocked |
+| Superseded official execution | Publication blocked |
+| Diagnostic artifact upload failure | Does not independently block publication |
+
+Publication permission remains subject to all official
+execution eligibility and publication policy requirements.
+
+### Publication Validation Diagnostics
+
+The official reporting workflow attempts to upload
+publication validation diagnostics after evidence
+validation completes.
+
+Diagnostic file:
+
+`official-reporting-results/publication-validation.json`
+
+Artifact naming convention:
+
+`publication-validation-attempt-<run-attempt>`
+
+Artifact retention:
+
+14 days.
+
+The diagnostic artifact is intended to provide
+troubleshooting information for publication validation
+failures.
+
+The unified publication summary reports:
+
+- Publication evidence validation status.
+- Frontend contract validation status.
+- Unified Pages validation status.
+- Diagnostic artifact availability.
+- QA test execution status.
+- GitHub Pages deployment status.
+- Historical report persistence status.
+
+QA test execution status and publication status are
+reported independently.
+
+### Local Regression Validation
+
+Run the publication evidence validation unit tests:
+
+```bash
+node --test .github/scripts/tests/validate-publication-evidence.test.js
+```
+
+Run the unified Pages publication validation tests:
+
+```bash
+node --test .github/scripts/tests/validate-pages-publication.test.js
+```
+
+Run the deployment ownership regression tests:
+
+```bash
+node --test .github/scripts/tests/pages-deployment-ownership.test.js
+```
+
+Run the detailed report portal regression tests:
+
+```bash
+npx playwright test --config=playwright.dashboard.config.js tests/reporting-portal/detailed-reports.spec.js
+```
+
+Run the approved framework unit tests:
+
+```bash
+npm run test:unit
+```
+
+Run repository syntax validation:
+
+```bash
+npm run validate:syntax
+```
+
+### Validation Limitations
+
+Static workflow regression tests verify workflow
+configuration and deployment protection requirements.
+
+Fixture-based Reporting Portal tests verify expected
+frontend behavior using controlled reporting datasets.
+
+Successful local regression validation does not replace
+end-to-end verification of the official reporting
+workflow and GitHub Pages publication.
+
+Scheduled and release-tag workflow executions are
+required to verify actual publication behavior.
