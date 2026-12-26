@@ -103,6 +103,35 @@ function getPublicationJob() {
         : remaining.slice(0, nextJob);
 }
 
+function getPublicationStep(stepId) {
+
+    const job = getPublicationJob();
+
+    const steps = job.split(
+        /(?=^ {12}- name:)/m
+    );
+
+    const step = steps.find(content =>
+
+        content.split(/\r?\n/).some(line =>
+
+            line.trim() === `id: ${stepId}`
+
+        )
+
+    );
+
+    assert.ok(
+
+        step,
+
+        `Publication step is missing: ${stepId}`
+
+    );
+
+    return step;
+}
+
 // ---------- Deployment Ownership ----------
 
 test(
@@ -341,6 +370,438 @@ test(
 
         assert.ok(
             deployment > upload
+        );
+    }
+);
+
+// ---------- Unified Publication Evidence Validation ----------
+
+test(
+
+    'PDO-009: publication evidence validation precedes upload and deployment',
+
+    () => {
+
+        const job = getPublicationJob();
+
+        const evidenceValidation = job.indexOf(
+
+            'validate-publication-evidence.js'
+
+        );
+
+        const finalValidation = job.indexOf(
+
+            'validate-pages-publication.js'
+
+        );
+
+        const upload = job.indexOf(
+
+            'actions/upload-pages-artifact@'
+
+        );
+
+        const deployment = job.indexOf(
+
+            'actions/deploy-pages@'
+
+        );
+
+        assert.ok(
+
+            evidenceValidation >= 0,
+
+            'Unified publication evidence validator is missing.'
+
+        );
+
+        assert.ok(
+
+            finalValidation > evidenceValidation,
+
+            'Evidence validation must precede final Pages validation.'
+
+        );
+
+        assert.ok(
+
+            upload > finalValidation,
+
+            'Pages artifact upload must follow publication validation.'
+
+        );
+
+        assert.ok(
+
+            deployment > upload,
+
+            'Pages deployment must follow artifact upload.'
+
+        );
+    }
+);
+
+// ---------- Publication Evidence Enforcement ----------
+
+test(
+
+    'PDO-010: Pages artifact upload requires successful evidence validation',
+
+    () => {
+
+        const step = getPublicationStep(
+
+            'upload_pages_artifact'
+
+        );
+
+        assert.match(
+
+            step,
+
+            /^\s*uses:\s*actions\/upload-pages-artifact@/m,
+
+            'Pages artifact upload action is missing.'
+
+        );
+
+        assert.match(
+
+            step,
+
+            /^\s*if:\s*\$\{\{\s*success\(\)\s*&&\s*steps\.publication_evidence_validation\.outcome\s*==\s*'success'\s*\}\}\s*$/m,
+
+            'Pages artifact upload must require successful publication evidence validation.'
+
+        );
+    }
+);
+
+// ---------- Protect GitHub Pages deployment ----------
+
+test(
+
+    'PDO-011: Pages deployment requires successful evidence validation',
+
+    () => {
+
+        const step = getPublicationStep(
+
+            'deployment'
+
+        );
+
+        assert.match(
+
+            step,
+
+            /^\s*uses:\s*actions\/deploy-pages@/m,
+
+            'GitHub Pages deployment action is missing.'
+
+        );
+
+        assert.match(
+
+            step,
+
+            /^\s*if:\s*\$\{\{\s*success\(\)\s*&&\s*steps\.publication_evidence_validation\.outcome\s*==\s*'success'\s*\}\}\s*$/m,
+
+            'GitHub Pages deployment must require successful publication evidence validation.'
+
+        );
+    }
+);
+
+// ---------- Prevent validation failure bypass ----------
+
+test(
+
+    'PDO-012: publication evidence validation cannot ignore failures',
+
+    () => {
+
+        const step = getPublicationStep(
+
+            'publication_evidence_validation'
+
+        );
+
+        assert.match(
+
+            step,
+
+            /node\s+\.github\/scripts\/reporting\/validate-publication-evidence\.js/,
+
+            'Publication evidence validation command is missing.'
+
+        );
+
+        assert.doesNotMatch(
+
+            step,
+
+            /^\s*continue-on-error:\s*(?!false\s*$).+/m,
+
+            'Publication evidence validation must not ignore failures.'
+
+        );
+
+        assert.doesNotMatch(
+
+            step,
+
+            /^\s*if:\s*/m,
+
+            'Publication evidence validation must not be conditionally skipped.'
+
+        );
+
+        assert.doesNotMatch(
+
+            step,
+
+            /\|\|\s*(?:true|exit\s+0)\b/,
+
+            'Publication evidence validation must not suppress command failures.'
+
+        );
+    }
+);
+
+// ---------- Publication Validation Diagnostics ----------
+
+test(
+
+    'PDO-013: diagnostic artifact upload runs after validation failure',
+
+    () => {
+
+        const job = getPublicationJob();
+
+        const step = getPublicationStep(
+
+            'upload_publication_validation'
+
+        );
+
+        const validation = job.indexOf(
+
+            'id: publication_evidence_validation'
+
+        );
+
+        const diagnostics = job.indexOf(
+
+            'id: upload_publication_validation'
+
+        );
+
+        assert.ok(
+
+            validation >= 0,
+
+            'Publication evidence validation step is missing.'
+
+        );
+
+        assert.ok(
+
+            diagnostics > validation,
+
+            'Diagnostic upload must follow publication evidence validation.'
+
+        );
+
+        assert.match(
+
+            step,
+
+            /^\s*if:\s*\$\{\{\s*!cancelled\(\)\s*\}\}\s*$/m,
+
+            'Diagnostic upload must execute even when validation fails.'
+
+        );
+    }
+);
+
+// ---------- Diagnostic upload must not block valid publication ----------
+
+test(
+
+    'PDO-014: diagnostic upload failure does not block valid publication',
+
+    () => {
+
+        const step = getPublicationStep(
+
+            'upload_publication_validation'
+
+        );
+
+        assert.match(
+
+            step,
+
+            /^\s*continue-on-error:\s*true\s*$/m,
+
+            'Diagnostic artifact upload must be non-blocking.'
+
+        );
+
+        assert.match(
+
+            step,
+
+            /^\s*if-no-files-found:\s*warn\s*$/m,
+
+            'Missing diagnostic files must produce a warning.'
+
+        );
+    }
+);
+
+// ---------- Verify diagnostic artifact configuration ----------
+
+test(
+
+    'PDO-015: diagnostic artifact uses the correct path and retention',
+
+    () => {
+
+        const step = getPublicationStep(
+
+            'upload_publication_validation'
+
+        );
+
+        assert.match(
+
+            step,
+
+            /^\s*uses:\s*actions\/upload-artifact@/m,
+
+            'Diagnostic artifact upload action is missing.'
+
+        );
+
+        assert.match(
+
+            step,
+
+            /^\s*name:\s*publication-validation-attempt-\$\{\{\s*github\.run_attempt\s*\}\}\s*$/m,
+
+            'Diagnostic artifact must identify the workflow run attempt.'
+
+        );
+
+        assert.match(
+
+            step,
+
+            /^\s*path:\s*official-reporting-results\/publication-validation\.json\s*$/m,
+
+            'Diagnostic artifact path is incorrect.'
+
+        );
+
+        assert.match(
+
+            step,
+
+            /^\s*retention-days:\s*14\s*$/m,
+
+            'Diagnostic artifact retention must be 14 days.'
+
+        );
+    }
+);
+
+// ---------- Publication Summary Failure Handling ----------
+
+test(
+
+    'PDO-016: publication summary executes even after validation failure',
+
+    () => {
+
+        const job = getPublicationJob();
+
+        const summaryStart = job.indexOf(
+
+            '- name: 📝 Generate Unified Publication Summary'
+
+        );
+
+        const deployment = job.indexOf(
+
+            'id: deployment'
+
+        );
+
+        assert.ok(
+
+            summaryStart >= 0,
+
+            'Unified publication summary is missing.'
+
+        );
+
+        assert.ok(
+
+            deployment >= 0 && summaryStart > deployment,
+
+            'Unified publication summary must follow deployment.'
+
+        );
+
+        const summary = job.slice(summaryStart);
+
+        assert.match(
+
+            summary,
+
+            /^\s*if:\s*\$\{\{\s*!cancelled\(\)\s*\}\}\s*$/m,
+
+            'Publication summary must execute even after failure.'
+
+        );
+
+        assert.ok(
+
+            summary.includes(
+
+                'BLOCKED BY EVIDENCE VALIDATION'
+
+            ),
+
+            'Publication summary must identify evidence validation failures.'
+
+        );
+
+        assert.ok(
+
+            summary.includes(
+
+                'steps.upload_publication_validation.outputs.artifact-url'
+
+            ),
+
+            'Publication summary must expose the diagnostic artifact URL.'
+
+        );
+
+        assert.ok(
+
+            summary.includes(
+
+                'Test Execution and Publication Status'
+
+            ),
+
+            'Publication summary must distinguish test and publication outcomes.'
+
         );
     }
 );
