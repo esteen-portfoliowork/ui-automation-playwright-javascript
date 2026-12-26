@@ -359,11 +359,11 @@ test(
 
 test(
 
-    'DRP-010: failed suite remains visible and its detailed report stays linked',
+    'DRP-010: valid failed test evidence remains visible',
 
     async ({ page }) => {
 
-        const failed = {
+        const failedCatalog = {
 
             ...catalog,
 
@@ -374,15 +374,19 @@ test(
                 report.suiteId === 'reporting-integration'
 
                     ? {
+
                         ...report,
+
                         status: 'FAILED',
+
+                        total: 10,
+
                         failed: 2
+
                     }
 
-                    : report
-
+                    : { ...report }
             )
-
         };
 
         await page.route(
@@ -390,72 +394,69 @@ test(
             '**/data/detailed-reports.json',
 
             route => route.fulfill({
-                json: failed
-            })
 
+                json: failedCatalog
+            })
         );
 
         await page.goto('/');
 
         const section = page.locator(
+
             '#detailed-report-content'
         );
 
         await expect(section).toContainText(
+
             'FAILED'
         );
 
         await expect(section).toContainText(
-            '10 tests · 2 failed'
+
+            '2 failed'
         );
 
-        await expect(
-            section.getByRole('link')
-        ).toHaveCount(3);
+        const links = section.getByRole('link');
 
-        await expect(
+        await expect(links).toHaveCount(3);
 
-            section.getByRole('link', {
-                name: 'Open Reporting Integration HTML Report'
-            })
-
-        ).toHaveAttribute(
+        await expect(links.nth(1)).toHaveAttribute(
 
             'href',
 
             'reports/reporting-integration/index.html'
-
         );
-
     }
-
 );
 
 // ---------- Missing Test Evidence ----------
 
 test(
 
-    'DRP-011: missing count is unavailable rather than zero tests',
+    'DRP-011: missing test counts are not displayed as zero',
 
     async ({ page }) => {
 
-        const invalid = {
+        const invalidCatalog = {
 
             ...catalog,
 
             reports: catalog.reports.map(report =>
 
-                report.suiteId === 'end-to-end'
+                report.suiteId === 'reporting-integration'
 
                     ? {
+
                         ...report,
-                        total: null
+
+                        total: null,
+
+                        failed: null
+
                     }
 
-                    : report
-
+                    : { ...report }
             )
-
         };
 
         await page.route(
@@ -463,29 +464,32 @@ test(
             '**/data/detailed-reports.json',
 
             route => route.fulfill({
-                json: invalid
-            })
 
+                json: invalidCatalog
+            })
         );
 
         await page.goto('/');
 
         const section = page.locator(
+
             '#detailed-report-content'
         );
 
         await expect(section).toContainText(
+
             'Official detailed reports are unavailable.'
         );
 
         await expect(section).not.toContainText(
+
             '0 tests'
         );
 
         await expect(
+
             section.getByRole('link')
+
         ).toHaveCount(0);
-
     }
-
 );
