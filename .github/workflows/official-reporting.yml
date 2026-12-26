@@ -1080,34 +1080,6 @@ jobs:
                 if-no-files-found: warn
                 retention-days: 14
 
-            # ---------- Publication Validation Summary ----------
-
-            - name: 📝 Publication Validation Summary
-              if: ${{ !cancelled() }}
-              env:
-                VALIDATION_OUTCOME: ${{ steps.publication_evidence_validation.outcome }}
-                DEPLOYMENT_OUTCOME: ${{ steps.deployment.outcome }}
-              shell: bash
-              run: |
-                {
-                    echo "## Unified Publication Validation"
-                    echo ""
-
-                    echo "| Component | Status |"
-                    echo "|---|---|"
-                    echo "| Evidence Validation | ${VALIDATION_OUTCOME:-not-run} |"
-                    echo "| Pages Deployment | ${DEPLOYMENT_OUTCOME:-not-run} |"
-
-                    if [[ -f official-reporting-results/publication-validation.json ]]; then
-
-                        TEST_STATUS=$(node -p "require('./official-reporting-results/publication-validation.json').testStatus ?? 'Unavailable'")
-
-                        echo "| QA Test Outcome | $TEST_STATUS |"
-
-                    fi
-
-                } >> "$GITHUB_STEP_SUMMARY"
-
             # ---------- Frontend and Pages Validation ----------
 
             - name: 🛡️ Validate Published Frontend Contract
@@ -1290,7 +1262,7 @@ jobs:
                     echo "## 🌐 Unified QA Reporting Publication"
                     echo ""
 
-                                        # ---------- Overall Publication Status ----------
+                    # ---------- Overall Publication Status ----------
 
                     if [[ "$DEPLOYMENT_OUTCOME" == "success" && "$HISTORY_OUTCOME" == "success" ]]; then
 
@@ -1363,7 +1335,7 @@ jobs:
                     echo "| Publication Policy Status | ${POLICY_STATUS:-UNKNOWN} |"
                     echo ""
 
-                                        # ---------- Publication Components ----------
+                    # ---------- Publication Components ----------
 
                     echo "### 📊 Publication Components"
                     echo ""
