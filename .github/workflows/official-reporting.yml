@@ -869,6 +869,36 @@ jobs:
                 if-no-files-found: error
                 retention-days: 14
 
+            # ---------- Publication History Evidence ----------
+
+            - name: 📦 Prepare Publication History Snapshot
+              id: prepare_publication_history_snapshot
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                DEST=official-reporting-results/publication-history-snapshot
+
+                mkdir -p "$DEST"
+
+                cp official-history-store/history/official-history-store.json \
+                    "$DEST/official-history-store.json"
+
+                if [[ -d official-history-store/release-archives ]]; then
+
+                    cp -a official-history-store/release-archives "$DEST/"
+
+                fi
+
+            - name: 📦 Upload Publication History Snapshot
+              id: upload_publication_history_snapshot
+              uses: actions/upload-artifact@v4
+              with:
+                name: official-publication-history-snapshot-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/publication-history-snapshot/
+                if-no-files-found: error
+                retention-days: 14
+
             # ---------- Historical Trend Summary ----------
 
             - name: 📝 Generate Historical Trend Summary
@@ -878,6 +908,13 @@ jobs:
                 TREND_OUTCOME: ${{ steps.suite_historical_trends.outcome }}
                 UPLOAD_OUTCOME: ${{ steps.upload_suite_historical_trends.outcome }}
                 TREND_ARTIFACT_URL: ${{ steps.upload_suite_historical_trends.outputs.artifact-url }}
+
+                # ---------- Publication History Snapshot ----------
+
+                SNAPSHOT_OUTCOME: ${{ steps.prepare_publication_history_snapshot.outcome }}
+                SNAPSHOT_UPLOAD_OUTCOME: ${{ steps.upload_publication_history_snapshot.outcome }}
+                SNAPSHOT_ARTIFACT_URL: ${{ steps.upload_publication_history_snapshot.outputs.artifact-url }}
+
               run: |
                 {
                     echo "## 📈 Multi-Suite Historical Trends"
@@ -886,11 +923,20 @@ jobs:
                     echo "|---|---|"
                     echo "| Trend Generation | ${TREND_OUTCOME:-skipped} |"
                     echo "| Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
+                    echo "| Publication History Snapshot | ${SNAPSHOT_OUTCOME:-skipped} |"
+                    echo "| Publication History Snapshot Upload | ${SNAPSHOT_UPLOAD_OUTCOME:-skipped} |"
                     echo ""
 
                     if [[ -n "$TREND_ARTIFACT_URL" ]]; then
 
                         echo "[Download Historical Trend Dataset]($TREND_ARTIFACT_URL)"
+
+                    fi
+
+                    if [[ -n "$SNAPSHOT_ARTIFACT_URL" ]]; then
+
+                        echo ""
+                        echo "[Download Publication History Snapshot]($SNAPSHOT_ARTIFACT_URL)"
 
                     fi
 
@@ -958,6 +1004,8 @@ jobs:
               with:
                 node-version: 22
 
+            # ---------- Official Publication Artifacts ----------
+
             - name: 📥 Download Verified Manifest
               uses: actions/download-artifact@v4
               with:
@@ -976,6 +1024,24 @@ jobs:
               with:
                 name: official-release-archives-attempt-${{ github.run_attempt }}
                 path: official-reporting-results/release-archives
+
+            # ---------- Historical Publication Evidence ----------
+
+            - name: 📥 Download Publication History Snapshot
+              id: download_publication_history_snapshot
+              uses: actions/download-artifact@v4
+              with:
+                name: official-publication-history-snapshot-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/publication-history-snapshot
+
+            - name: 📥 Download Official Multi-Suite Historical Trends
+              id: download_suite_historical_trends
+              uses: actions/download-artifact@v4
+              with:
+                name: official-suite-historical-trends-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/historical-trends
+
+            # ---------- Official Website Preparation ----------
 
             - name: 🛡️ Validate and Prepare Official Reports
               id: prepare_official_reports
@@ -996,6 +1062,10 @@ jobs:
               run: node .github/scripts/reporting/retain-allure-reports.js
 
             # ---------- Unified Website Validation ----------
+
+            - name: 🛡️ Validate Unified Publication Evidence
+              id: publication_evidence_validation
+              run: node .github/scripts/reporting/validate-publication-evidence.js
 
             - name: 🛡️ Validate Published Frontend Contract
               id: frontend_contract_validation
@@ -1050,6 +1120,7 @@ jobs:
 
             - name: 📦 Upload GitHub Pages Artifact
               id: upload_pages_artifact
+              if: ${{ success() && steps.publication_evidence_validation.outcome == 'success' }}
               uses: actions/upload-pages-artifact@v3
               with:
                 path: official-reporting-results/pages
@@ -1089,6 +1160,7 @@ jobs:
 
             - name: 🚀 Deploy GitHub Pages
               id: deployment
+              if: ${{ success() && steps.publication_evidence_validation.outcome == 'success' }}
               uses: actions/deploy-pages@v4
 
             # ---------- Persist Published Historical Reports ----------
