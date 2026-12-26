@@ -300,11 +300,22 @@ function validateDashboardIdentity(
         );
     }
 
-    if (
-        dashboard.releaseGovernance?.deploymentAuthorization !== false ||
-        dashboard.releaseGovernance?.automaticDeployment !== false
-    ) {
+    if (dashboard.releaseGovernance == null) {
 
+        if (
+            dashboard.availability?.releaseGovernance !== false
+        ) {
+            throw new Error(
+                'Missing available governance evidence.'
+            );
+        }
+
+    } else if (
+
+        dashboard.releaseGovernance.deploymentAuthorization !== false ||
+        dashboard.releaseGovernance.automaticDeployment !== false
+
+    ) {
         throw new Error(
             'Invalid dashboard governance configuration.'
         );

@@ -354,3 +354,142 @@ test(
         ).toBeVisible();
     }
 );
+
+// ---------- Failed Test Evidence ----------
+
+test(
+
+    'DRP-010: valid failed test evidence remains visible',
+
+    async ({ page }) => {
+
+        const failedCatalog = {
+
+            ...catalog,
+
+            status: 'FAILED',
+
+            reports: catalog.reports.map(report =>
+
+                report.suiteId === 'reporting-integration'
+
+                    ? {
+
+                        ...report,
+
+                        status: 'FAILED',
+
+                        total: 10,
+
+                        failed: 2
+
+                    }
+
+                    : { ...report }
+            )
+        };
+
+        await page.route(
+
+            '**/data/detailed-reports.json',
+
+            route => route.fulfill({
+
+                json: failedCatalog
+            })
+        );
+
+        await page.goto('/');
+
+        const section = page.locator(
+
+            '#detailed-report-content'
+        );
+
+        await expect(section).toContainText(
+
+            'FAILED'
+        );
+
+        await expect(section).toContainText(
+
+            '2 failed'
+        );
+
+        const links = section.getByRole('link');
+
+        await expect(links).toHaveCount(3);
+
+        await expect(links.nth(1)).toHaveAttribute(
+
+            'href',
+
+            'reports/reporting-integration/index.html'
+        );
+    }
+);
+
+// ---------- Missing Test Evidence ----------
+
+test(
+
+    'DRP-011: missing test counts are not displayed as zero',
+
+    async ({ page }) => {
+
+        const invalidCatalog = {
+
+            ...catalog,
+
+            reports: catalog.reports.map(report =>
+
+                report.suiteId === 'reporting-integration'
+
+                    ? {
+
+                        ...report,
+
+                        total: null,
+
+                        failed: null
+
+                    }
+
+                    : { ...report }
+            )
+        };
+
+        await page.route(
+
+            '**/data/detailed-reports.json',
+
+            route => route.fulfill({
+
+                json: invalidCatalog
+            })
+        );
+
+        await page.goto('/');
+
+        const section = page.locator(
+
+            '#detailed-report-content'
+        );
+
+        await expect(section).toContainText(
+
+            'Official detailed reports are unavailable.'
+        );
+
+        await expect(section).not.toContainText(
+
+            '0 tests'
+        );
+
+        await expect(
+
+            section.getByRole('link')
+
+        ).toHaveCount(0);
+    }
+);

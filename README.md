@@ -949,6 +949,24 @@ See [Historical Allure Report Retention](docs/reporting/historical-allure-retent
 
 See [GitHub Pages Deployment](docs/reporting/github-pages-deployment.md).
 
+### Unified Reporting Publication Validation
+
+The official reporting pipeline validates test
+execution evidence, publication eligibility,
+suite completeness, historical records, release
+archives, and report file integrity before
+deploying the QA Reporting Portal.
+
+Valid reporting evidence containing failed tests
+remains publishable.
+
+Invalid reporting evidence prevents deployment
+and preserves the last valid publication.
+
+Documentation:
+
+- [Publication Validation and Failure Handling](docs/reporting/publication-validation.md)
+
 ## Features
 
 ### 🧪 Automation

@@ -869,6 +869,36 @@ jobs:
                 if-no-files-found: error
                 retention-days: 14
 
+            # ---------- Publication History Evidence ----------
+
+            - name: 📦 Prepare Publication History Snapshot
+              id: prepare_publication_history_snapshot
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                DEST=official-reporting-results/publication-history-snapshot
+
+                mkdir -p "$DEST"
+
+                cp official-history-store/history/official-history-store.json \
+                    "$DEST/official-history-store.json"
+
+                if [[ -d official-history-store/release-archives ]]; then
+
+                    cp -a official-history-store/release-archives "$DEST/"
+
+                fi
+
+            - name: 📦 Upload Publication History Snapshot
+              id: upload_publication_history_snapshot
+              uses: actions/upload-artifact@v4
+              with:
+                name: official-publication-history-snapshot-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/publication-history-snapshot/
+                if-no-files-found: error
+                retention-days: 14
+
             # ---------- Historical Trend Summary ----------
 
             - name: 📝 Generate Historical Trend Summary
@@ -878,6 +908,13 @@ jobs:
                 TREND_OUTCOME: ${{ steps.suite_historical_trends.outcome }}
                 UPLOAD_OUTCOME: ${{ steps.upload_suite_historical_trends.outcome }}
                 TREND_ARTIFACT_URL: ${{ steps.upload_suite_historical_trends.outputs.artifact-url }}
+
+                # ---------- Publication History Snapshot ----------
+
+                SNAPSHOT_OUTCOME: ${{ steps.prepare_publication_history_snapshot.outcome }}
+                SNAPSHOT_UPLOAD_OUTCOME: ${{ steps.upload_publication_history_snapshot.outcome }}
+                SNAPSHOT_ARTIFACT_URL: ${{ steps.upload_publication_history_snapshot.outputs.artifact-url }}
+
               run: |
                 {
                     echo "## 📈 Multi-Suite Historical Trends"
@@ -886,11 +923,20 @@ jobs:
                     echo "|---|---|"
                     echo "| Trend Generation | ${TREND_OUTCOME:-skipped} |"
                     echo "| Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
+                    echo "| Publication History Snapshot | ${SNAPSHOT_OUTCOME:-skipped} |"
+                    echo "| Publication History Snapshot Upload | ${SNAPSHOT_UPLOAD_OUTCOME:-skipped} |"
                     echo ""
 
                     if [[ -n "$TREND_ARTIFACT_URL" ]]; then
 
                         echo "[Download Historical Trend Dataset]($TREND_ARTIFACT_URL)"
+
+                    fi
+
+                    if [[ -n "$SNAPSHOT_ARTIFACT_URL" ]]; then
+
+                        echo ""
+                        echo "[Download Publication History Snapshot]($SNAPSHOT_ARTIFACT_URL)"
 
                     fi
 
@@ -958,6 +1004,8 @@ jobs:
               with:
                 node-version: 22
 
+            # ---------- Official Publication Artifacts ----------
+
             - name: 📥 Download Verified Manifest
               uses: actions/download-artifact@v4
               with:
@@ -976,6 +1024,24 @@ jobs:
               with:
                 name: official-release-archives-attempt-${{ github.run_attempt }}
                 path: official-reporting-results/release-archives
+
+            # ---------- Historical Publication Evidence ----------
+
+            - name: 📥 Download Publication History Snapshot
+              id: download_publication_history_snapshot
+              uses: actions/download-artifact@v4
+              with:
+                name: official-publication-history-snapshot-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/publication-history-snapshot
+
+            - name: 📥 Download Official Multi-Suite Historical Trends
+              id: download_suite_historical_trends
+              uses: actions/download-artifact@v4
+              with:
+                name: official-suite-historical-trends-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/historical-trends
+
+            # ---------- Official Website Preparation ----------
 
             - name: 🛡️ Validate and Prepare Official Reports
               id: prepare_official_reports
@@ -996,6 +1062,25 @@ jobs:
               run: node .github/scripts/reporting/retain-allure-reports.js
 
             # ---------- Unified Website Validation ----------
+
+            - name: 🛡️ Validate Unified Publication Evidence
+              id: publication_evidence_validation
+              run: node .github/scripts/reporting/validate-publication-evidence.js
+
+            # ---------- Publication Validation Diagnostics ----------
+
+            - name: 📦 Upload Publication Validation Diagnostics
+              id: upload_publication_validation
+              if: ${{ !cancelled() }}
+              continue-on-error: true
+              uses: actions/upload-artifact@v4
+              with:
+                name: publication-validation-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/publication-validation.json
+                if-no-files-found: warn
+                retention-days: 14
+
+            # ---------- Frontend and Pages Validation ----------
 
             - name: 🛡️ Validate Published Frontend Contract
               id: frontend_contract_validation
@@ -1050,6 +1135,7 @@ jobs:
 
             - name: 📦 Upload GitHub Pages Artifact
               id: upload_pages_artifact
+              if: ${{ success() && steps.publication_evidence_validation.outcome == 'success' }}
               uses: actions/upload-pages-artifact@v3
               with:
                 path: official-reporting-results/pages
@@ -1089,6 +1175,7 @@ jobs:
 
             - name: 🚀 Deploy GitHub Pages
               id: deployment
+              if: ${{ success() && steps.publication_evidence_validation.outcome == 'success' }}
               uses: actions/deploy-pages@v4
 
             # ---------- Persist Published Historical Reports ----------
@@ -1146,8 +1233,14 @@ jobs:
 
                 # ---------- Publication Validation ----------
 
+                EVIDENCE_VALIDATION_OUTCOME: ${{ steps.publication_evidence_validation.outcome }}
                 FRONTEND_OUTCOME: ${{ steps.frontend_contract_validation.outcome }}
                 VALIDATION_OUTCOME: ${{ steps.unified_pages_validation.outcome }}
+
+                # ---------- Publication Validation Diagnostics ----------
+
+                DIAGNOSTICS_UPLOAD_OUTCOME: ${{ steps.upload_publication_validation.outcome }}
+                DIAGNOSTICS_ARTIFACT_URL: ${{ steps.upload_publication_validation.outputs.artifact-url }}
 
                 # ---------- Deployment ----------
 
@@ -1180,6 +1273,25 @@ jobs:
                         echo "**Publication Status: PARTIAL SUCCESS**"
                         echo ""
                         echo "Website deployed, but historical persistence did not complete."
+
+                    elif [[ "$EVIDENCE_VALIDATION_OUTCOME" == "failure" ]]; then
+
+                        echo "**Publication Status: BLOCKED BY EVIDENCE VALIDATION**"
+                        echo ""
+                        echo "Publication evidence failed validation."
+                        echo "The last successfully deployed website remains unchanged."
+
+                    elif [[ "$FRONTEND_OUTCOME" == "failure" ]]; then
+
+                        echo "**Publication Status: BLOCKED BY FRONTEND VALIDATION**"
+                        echo ""
+                        echo "The frontend data contract failed validation."
+
+                    elif [[ "$VALIDATION_OUTCOME" == "failure" ]]; then
+
+                        echo "**Publication Status: BLOCKED BY PAGES VALIDATION**"
+                        echo ""
+                        echo "The unified Pages publication failed validation."
 
                     elif [[ "$SUPERSEDED_OUTCOME" == "failure" ]]; then
 
@@ -1232,15 +1344,113 @@ jobs:
                     echo "|---|---|"
                     echo "| Official Website Preparation | ${PREPARATION_OUTCOME:-skipped} |"
                     echo "| Historical Report Preparation | ${HISTORY_PREPARATION_OUTCOME:-skipped} |"
-                    echo "| Artifact Inspection | ${INSPECTION_OUTCOME:-skipped} |"
+                    echo "| Unified Publication Evidence Validation | ${EVIDENCE_VALIDATION_OUTCOME:-skipped} |"
+                    echo "| Publication Diagnostics Upload | ${DIAGNOSTICS_UPLOAD_OUTCOME:-skipped} |"
                     echo "| Frontend Contract Validation | ${FRONTEND_OUTCOME:-skipped} |"
                     echo "| Unified Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
+                    echo "| Artifact Inspection | ${INSPECTION_OUTCOME:-skipped} |"
                     echo "| GitHub Pages Configuration | ${CONFIGURATION_OUTCOME:-skipped} |"
                     echo "| Pages Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
-                    echo "| Historical Recovery Upload | ${RECOVERY_OUTCOME:-skipped} |"
                     echo "| Superseded Execution Check | ${SUPERSEDED_OUTCOME:-skipped} |"
+                    echo "| Historical Recovery Upload | ${RECOVERY_OUTCOME:-skipped} |"
                     echo "| GitHub Pages Deployment | ${DEPLOYMENT_OUTCOME:-skipped} |"
                     echo "| Historical Allure Persistence | ${HISTORY_OUTCOME:-skipped} |"
+                    echo ""
+
+                    # ---------- Publication Validation Diagnostics ----------
+
+                    echo "### 🛪 Publication Validation Diagnostics"
+                    echo ""
+
+                    echo "| Validation Information | Value |"
+                    echo "|---|---|"
+                    echo "| Evidence Validation | ${EVIDENCE_VALIDATION_OUTCOME:-skipped} |"
+                    echo "| Frontend Validation | ${FRONTEND_OUTCOME:-skipped} |"
+                    echo "| Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
+                    echo "| Diagnostics Upload | ${DIAGNOSTICS_UPLOAD_OUTCOME:-skipped} |"
+                    echo ""
+
+                    if [[ -n "$DIAGNOSTICS_ARTIFACT_URL" ]]; then
+
+                        echo "[Download Publication Validation Diagnostics]($DIAGNOSTICS_ARTIFACT_URL)"
+                        echo ""
+                        echo "Artifact retention: 14 days."
+
+                    else
+
+                        echo "Publication validation diagnostic artifact is unavailable."
+
+                    fi
+
+                    echo ""
+
+                    if [[ "$EVIDENCE_VALIDATION_OUTCOME" == "failure" ]]; then
+
+                        echo "> ⚠️ Invalid publication evidence was detected."
+                        echo ""
+                        echo "GitHub Pages publication was blocked to preserve the last valid website."
+
+                    elif [[ "$EVIDENCE_VALIDATION_OUTCOME" == "success" ]]; then
+
+                        echo "Unified publication evidence passed validation."
+
+                    else
+
+                        echo "Unified publication evidence validation did not complete."
+
+                    fi
+
+                    echo ""
+
+                    # ---------- Test Execution and Publication Status ----------
+
+                    TEST_STATUS="$(node --input-type=commonjs -e '
+                        const fs = require("node:fs");
+
+                        try {
+                            const manifest = JSON.parse(
+                                fs.readFileSync(
+                                    "official-reporting-results/multi-suite-manifest.json",
+                                    "utf8"
+                                )
+                            );
+
+                            const status = manifest.status;
+
+                            console.log(
+                                ["PASSED", "FAILED"].includes(status)
+                                    ? status
+                                    : "UNKNOWN"
+                            );
+                        } catch {
+                            console.log("UNKNOWN");
+                        }
+                    ')"
+
+                    echo "### 🧪 Test Execution and Publication Status"
+                    echo ""
+
+                    echo "| Status Information | Value |"
+                    echo "|---|---|"
+                    echo "| Unified Test Execution | ${TEST_STATUS:-UNKNOWN} |"
+                    echo "| Publication Evidence Validation | ${EVIDENCE_VALIDATION_OUTCOME:-skipped} |"
+                    echo "| GitHub Pages Deployment | ${DEPLOYMENT_OUTCOME:-skipped} |"
+                    echo ""
+
+                    if [[ "$TEST_STATUS" == "FAILED" && "$DEPLOYMENT_OUTCOME" == "success" ]]; then
+
+                        echo "> ℹ️ Test failures were detected, but valid reporting evidence was successfully published."
+
+                    elif [[ "$TEST_STATUS" == "FAILED" && "$EVIDENCE_VALIDATION_OUTCOME" == "success" ]]; then
+
+                        echo "Test failures were detected, but publication evidence passed validation."
+
+                    elif [[ "$TEST_STATUS" == "UNKNOWN" ]]; then
+
+                        echo "Unified test execution status is unavailable."
+
+                    fi
+
                     echo ""
 
                     # ---------- Published Report Links ----------
