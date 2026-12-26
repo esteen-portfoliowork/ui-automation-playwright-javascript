@@ -104,11 +104,15 @@ const UNIT_TEST_SUITES = [
         name: 'Reporting Publication Governance',
 
         files: [
+
             '.github/scripts/tests/reporting-publication-policy.test.js',
 
+            '.github/scripts/tests/pages-deployment-ownership.test.js',
+
             '.github/scripts/tests/validate-pages-publication.test.js',
-            
-            '.github/scripts/tests/pages-deployment-ownership.test.js'
+
+            '.github/scripts/tests/validate-publication-evidence.test.js'
+
         ]
     },
 
