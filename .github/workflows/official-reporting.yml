@@ -1067,6 +1067,49 @@ jobs:
               id: publication_evidence_validation
               run: node .github/scripts/reporting/validate-publication-evidence.js
 
+            # ---------- Publication Validation Diagnostics ----------
+
+            - name: 📦 Upload Publication Validation Diagnostics
+              id: upload_publication_validation
+              if: ${{ !cancelled() }}
+              continue-on-error: true
+              uses: actions/upload-artifact@v4
+              with:
+                name: publication-validation-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/publication-validation.json
+                if-no-files-found: warn
+                retention-days: 14
+
+            # ---------- Publication Validation Summary ----------
+
+            - name: 📝 Publication Validation Summary
+              if: ${{ !cancelled() }}
+              env:
+                VALIDATION_OUTCOME: ${{ steps.publication_evidence_validation.outcome }}
+                DEPLOYMENT_OUTCOME: ${{ steps.deployment.outcome }}
+              shell: bash
+              run: |
+                {
+                    echo "## Unified Publication Validation"
+                    echo ""
+
+                    echo "| Component | Status |"
+                    echo "|---|---|"
+                    echo "| Evidence Validation | ${VALIDATION_OUTCOME:-not-run} |"
+                    echo "| Pages Deployment | ${DEPLOYMENT_OUTCOME:-not-run} |"
+
+                    if [[ -f official-reporting-results/publication-validation.json ]]; then
+
+                        TEST_STATUS=$(node -p "require('./official-reporting-results/publication-validation.json').testStatus ?? 'Unavailable'")
+
+                        echo "| QA Test Outcome | $TEST_STATUS |"
+
+                    fi
+
+                } >> "$GITHUB_STEP_SUMMARY"
+
+            # ---------- Frontend and Pages Validation ----------
+
             - name: 🛡️ Validate Published Frontend Contract
               id: frontend_contract_validation
               run: |
@@ -1218,8 +1261,14 @@ jobs:
 
                 # ---------- Publication Validation ----------
 
+                EVIDENCE_VALIDATION_OUTCOME: ${{ steps.publication_evidence_validation.outcome }}
                 FRONTEND_OUTCOME: ${{ steps.frontend_contract_validation.outcome }}
                 VALIDATION_OUTCOME: ${{ steps.unified_pages_validation.outcome }}
+
+                # ---------- Publication Validation Diagnostics ----------
+
+                DIAGNOSTICS_UPLOAD_OUTCOME: ${{ steps.upload_publication_validation.outcome }}
+                DIAGNOSTICS_ARTIFACT_URL: ${{ steps.upload_publication_validation.outputs.artifact-url }}
 
                 # ---------- Deployment ----------
 
@@ -1241,7 +1290,7 @@ jobs:
                     echo "## 🌐 Unified QA Reporting Publication"
                     echo ""
 
-                    # ---------- Overall Publication Status ----------
+                                        # ---------- Overall Publication Status ----------
 
                     if [[ "$DEPLOYMENT_OUTCOME" == "success" && "$HISTORY_OUTCOME" == "success" ]]; then
 
@@ -1252,6 +1301,25 @@ jobs:
                         echo "**Publication Status: PARTIAL SUCCESS**"
                         echo ""
                         echo "Website deployed, but historical persistence did not complete."
+
+                    elif [[ "$EVIDENCE_VALIDATION_OUTCOME" == "failure" ]]; then
+
+                        echo "**Publication Status: BLOCKED BY EVIDENCE VALIDATION**"
+                        echo ""
+                        echo "Publication evidence failed validation."
+                        echo "The last successfully deployed website remains unchanged."
+
+                    elif [[ "$FRONTEND_OUTCOME" == "failure" ]]; then
+
+                        echo "**Publication Status: BLOCKED BY FRONTEND VALIDATION**"
+                        echo ""
+                        echo "The frontend data contract failed validation."
+
+                    elif [[ "$VALIDATION_OUTCOME" == "failure" ]]; then
+
+                        echo "**Publication Status: BLOCKED BY PAGES VALIDATION**"
+                        echo ""
+                        echo "The unified Pages publication failed validation."
 
                     elif [[ "$SUPERSEDED_OUTCOME" == "failure" ]]; then
 
@@ -1295,7 +1363,7 @@ jobs:
                     echo "| Publication Policy Status | ${POLICY_STATUS:-UNKNOWN} |"
                     echo ""
 
-                    # ---------- Publication Components ----------
+                                        # ---------- Publication Components ----------
 
                     echo "### 📊 Publication Components"
                     echo ""
@@ -1304,15 +1372,113 @@ jobs:
                     echo "|---|---|"
                     echo "| Official Website Preparation | ${PREPARATION_OUTCOME:-skipped} |"
                     echo "| Historical Report Preparation | ${HISTORY_PREPARATION_OUTCOME:-skipped} |"
-                    echo "| Artifact Inspection | ${INSPECTION_OUTCOME:-skipped} |"
+                    echo "| Unified Publication Evidence Validation | ${EVIDENCE_VALIDATION_OUTCOME:-skipped} |"
+                    echo "| Publication Diagnostics Upload | ${DIAGNOSTICS_UPLOAD_OUTCOME:-skipped} |"
                     echo "| Frontend Contract Validation | ${FRONTEND_OUTCOME:-skipped} |"
                     echo "| Unified Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
+                    echo "| Artifact Inspection | ${INSPECTION_OUTCOME:-skipped} |"
                     echo "| GitHub Pages Configuration | ${CONFIGURATION_OUTCOME:-skipped} |"
                     echo "| Pages Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
-                    echo "| Historical Recovery Upload | ${RECOVERY_OUTCOME:-skipped} |"
                     echo "| Superseded Execution Check | ${SUPERSEDED_OUTCOME:-skipped} |"
+                    echo "| Historical Recovery Upload | ${RECOVERY_OUTCOME:-skipped} |"
                     echo "| GitHub Pages Deployment | ${DEPLOYMENT_OUTCOME:-skipped} |"
                     echo "| Historical Allure Persistence | ${HISTORY_OUTCOME:-skipped} |"
+                    echo ""
+
+                    # ---------- Publication Validation Diagnostics ----------
+
+                    echo "### 🛪 Publication Validation Diagnostics"
+                    echo ""
+
+                    echo "| Validation Information | Value |"
+                    echo "|---|---|"
+                    echo "| Evidence Validation | ${EVIDENCE_VALIDATION_OUTCOME:-skipped} |"
+                    echo "| Frontend Validation | ${FRONTEND_OUTCOME:-skipped} |"
+                    echo "| Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
+                    echo "| Diagnostics Upload | ${DIAGNOSTICS_UPLOAD_OUTCOME:-skipped} |"
+                    echo ""
+
+                    if [[ -n "$DIAGNOSTICS_ARTIFACT_URL" ]]; then
+
+                        echo "[Download Publication Validation Diagnostics]($DIAGNOSTICS_ARTIFACT_URL)"
+                        echo ""
+                        echo "Artifact retention: 14 days."
+
+                    else
+
+                        echo "Publication validation diagnostic artifact is unavailable."
+
+                    fi
+
+                    echo ""
+
+                    if [[ "$EVIDENCE_VALIDATION_OUTCOME" == "failure" ]]; then
+
+                        echo "> ⚠️ Invalid publication evidence was detected."
+                        echo ""
+                        echo "GitHub Pages publication was blocked to preserve the last valid website."
+
+                    elif [[ "$EVIDENCE_VALIDATION_OUTCOME" == "success" ]]; then
+
+                        echo "Unified publication evidence passed validation."
+
+                    else
+
+                        echo "Unified publication evidence validation did not complete."
+
+                    fi
+
+                    echo ""
+
+                    # ---------- Test Execution and Publication Status ----------
+
+                    TEST_STATUS="$(node --input-type=commonjs -e '
+                        const fs = require("node:fs");
+
+                        try {
+                            const manifest = JSON.parse(
+                                fs.readFileSync(
+                                    "official-reporting-results/multi-suite-manifest.json",
+                                    "utf8"
+                                )
+                            );
+
+                            const status = manifest.status;
+
+                            console.log(
+                                ["PASSED", "FAILED"].includes(status)
+                                    ? status
+                                    : "UNKNOWN"
+                            );
+                        } catch {
+                            console.log("UNKNOWN");
+                        }
+                    ')"
+
+                    echo "### 🧪 Test Execution and Publication Status"
+                    echo ""
+
+                    echo "| Status Information | Value |"
+                    echo "|---|---|"
+                    echo "| Unified Test Execution | ${TEST_STATUS:-UNKNOWN} |"
+                    echo "| Publication Evidence Validation | ${EVIDENCE_VALIDATION_OUTCOME:-skipped} |"
+                    echo "| GitHub Pages Deployment | ${DEPLOYMENT_OUTCOME:-skipped} |"
+                    echo ""
+
+                    if [[ "$TEST_STATUS" == "FAILED" && "$DEPLOYMENT_OUTCOME" == "success" ]]; then
+
+                        echo "> ℹ️ Test failures were detected, but valid reporting evidence was successfully published."
+
+                    elif [[ "$TEST_STATUS" == "FAILED" && "$EVIDENCE_VALIDATION_OUTCOME" == "success" ]]; then
+
+                        echo "Test failures were detected, but publication evidence passed validation."
+
+                    elif [[ "$TEST_STATUS" == "UNKNOWN" ]]; then
+
+                        echo "Unified test execution status is unavailable."
+
+                    fi
+
                     echo ""
 
                     # ---------- Published Report Links ----------
