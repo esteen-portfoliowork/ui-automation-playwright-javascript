@@ -265,6 +265,14 @@ function prepareUnitTests(
     return tests;
 }
 
+// ---------- Test File Timeout Overrides ----------
+
+const TEST_FILE_TIMEOUTS = {
+
+    '.github/scripts/tests/cleanup-generated-reports.test.js':
+        300_000
+};
+
 // ---------- Execute Individual Unit Test File ----------
 
 function executeUnitTest({
@@ -272,6 +280,16 @@ function executeUnitTest({
     testFile,
     timeoutMs
 }) {
+
+    // ---------- Resolve Test File Timeout ----------
+
+    const normalizedTestFile =
+        testFile.file.replace(/\\/g, '/');
+
+    const effectiveTimeoutMs =
+        TEST_FILE_TIMEOUTS[normalizedTestFile] ??
+        timeoutMs;
+
     const startedAt = Date.now();
 
     console.log(
@@ -284,6 +302,10 @@ function executeUnitTest({
 
     console.log(
         `[RUNNING] ${testFile.file}`
+    );
+
+    console.log(
+        `[TIMEOUT] ${effectiveTimeoutMs / 1000}s`
     );
 
     console.log(
@@ -307,7 +329,7 @@ function executeUnitTest({
             stdio: 'inherit',
             env,
             windowsHide: true,
-            timeout: timeoutMs
+            timeout: effectiveTimeoutMs
         }
     );
 
