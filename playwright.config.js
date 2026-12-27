@@ -13,6 +13,9 @@ import { defineConfig, devices } from '@playwright/test';
 const testOutputDir =
   process.env.QA_TEST_OUTPUT_DIR || 'test-results';
 
+const isPublicReporting =
+    process.env.QA_PUBLIC_REPORTING === 'true';
+
 /**
  * @see https://playwright.dev/docs/test-configuration
  */
@@ -33,7 +36,7 @@ export default defineConfig({
     ['list'],
     ['html', { outputFolder: process.env.QA_HTML_REPORT_DIR || 'playwright-report', open: 'never' }],
     ['json', { outputFile: process.env.QA_JSON_REPORT_FILE || 'playwright-report/results.json' }],
-    ['allure-playwright', { resultsDir: process.env.QA_ALLURE_RESULTS_DIR || 'allure-results' }]
+    ['allure-playwright', { resultsDir: process.env.QA_ALLURE_RESULTS_DIR || 'allure-results', detail: !isPublicReporting }]
   ],
   testIgnore: [
     '**/reporting-portal/**',
@@ -46,9 +49,15 @@ export default defineConfig({
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     headless: true,
-    trace: 'on-first-retry',
-    screenshot: 'only-on-failure',
-    video: 'retain-on-failure'
+    screenshot: isPublicReporting
+            ? 'off'
+            : 'only-on-failure',
+    video: isPublicReporting
+      ? 'off'
+      : 'retain-on-failure',
+    trace: isPublicReporting
+      ? 'off'
+      : 'on-first-retry'
   },
 
   /* Configure projects for major browsers */
