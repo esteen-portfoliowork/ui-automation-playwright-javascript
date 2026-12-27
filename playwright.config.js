@@ -50,8 +50,8 @@ export default defineConfig({
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     headless: true,
     screenshot: isPublicReporting
-            ? 'off'
-            : 'only-on-failure',
+      ? 'off'
+      : 'only-on-failure',
     video: isPublicReporting
       ? 'off'
       : 'retain-on-failure',
