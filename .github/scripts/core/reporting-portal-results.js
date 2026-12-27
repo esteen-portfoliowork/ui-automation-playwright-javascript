@@ -264,46 +264,64 @@ function normalizeAttachments({
 
     suiteDirectory,
 
-    repositoryRoot
+    repositoryRoot,
+
+    publicReporting =
+        process.env.QA_PUBLIC_REPORTING === 'true'
 
 }) {
+
+    // ---------- Public Reporting Attachment Protection ----------
+
+    if (publicReporting) {
+
+        return [];
+    }
+
+    // ---------- Attachment Validation ----------
 
     if (!Array.isArray(attachments)) {
 
         return [];
     }
 
-    return attachments.map(attachment => {
+    return attachments
 
-        const relativePath =
-            resolveEvidencePath({
+        .filter(attachment =>
+            isObject(attachment)
+        )
 
-                attachmentPath:
-                    attachment.path,
+        .map(attachment => {
 
-                suiteDirectory,
+            const relativePath =
+                resolveEvidencePath({
 
-                repositoryRoot
-            });
+                    attachmentPath:
+                        attachment.path,
 
-        return {
+                    suiteDirectory,
 
-            name:
-                attachment.name || 'Attachment',
+                    repositoryRoot
+                });
 
-            contentType:
-                attachment.contentType || null,
+            return {
 
-            available:
-                relativePath !== null,
+                name:
+                    attachment.name || 'Attachment',
 
-            relativePath,
+                contentType:
+                    attachment.contentType || null,
 
-            // Hosted URLs are assigned later.
+                available:
+                    relativePath !== null,
 
-            url: null
-        };
-    });
+                relativePath,
+
+                // Hosted URLs are assigned later.
+
+                url: null
+            };
+        });
 }
 
 // ---------- Normalize Test Attempt ----------
