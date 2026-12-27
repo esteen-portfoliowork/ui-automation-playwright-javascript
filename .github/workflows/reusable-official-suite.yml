@@ -26,6 +26,7 @@ jobs:
             SOURCE_SHA: ${{ inputs.commit-sha }}
             BROWSER: ${{ inputs.browser }}
             CI: true
+            QA_PUBLIC_REPORTING: 'true'
         steps:
             # ---------- Repository Preparation ----------
 

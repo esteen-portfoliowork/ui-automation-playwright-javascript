@@ -361,8 +361,8 @@ jobs:
 
         env:
 
-            SOURCE_SHA:
-                ${{ needs.validate-execution.outputs.commit_sha }}
+            SOURCE_SHA: ${{ needs.validate-execution.outputs.commit_sha }}
+            QA_PUBLIC_REPORTING: 'true'
 
         steps:
 
@@ -985,6 +985,7 @@ jobs:
 
         env:
             SOURCE_SHA: ${{ needs.validate-execution.outputs.commit_sha }}
+            QA_PUBLIC_REPORTING: 'true'
 
         steps:
             - name: 📥 Checkout Official Source
