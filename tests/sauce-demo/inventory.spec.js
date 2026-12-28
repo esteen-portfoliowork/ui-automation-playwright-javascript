@@ -102,6 +102,8 @@ test.describe('SauceDemo - Inventory', () => {
         );
     });
 
+    // ---------- Test Execution Diagnostics ----------
+
     test.afterEach(async ({ page }, testInfo) => {
 
         console.log(
@@ -112,18 +114,27 @@ test.describe('SauceDemo - Inventory', () => {
             `Status: ${testInfo.status}`
         );
 
+        // ---------- Public Reporting Attachment Protection ----------
+
         if (
-            testInfo.status !==
-            testInfo.expectedStatus
+            process.env.QA_PUBLIC_REPORTING !== 'true' &&
+            testInfo.status !== testInfo.expectedStatus &&
+            !page.isClosed()
         ) {
 
             await page.screenshot({
+
                 path:
-                    `test-results/screenshots/${testInfo.title}.png`,
+                    testInfo.outputPath(
+                        'failure-screenshot.png'
+                    ),
+
                 fullPage: true
+
             });
 
         }
+
     });
 
     test.afterAll(async () => {

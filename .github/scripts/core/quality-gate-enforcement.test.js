@@ -1,5 +1,9 @@
 const assert = require('node:assert/strict');
 
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
 const {
     evaluateQualityGateEnforcement
 } = require('./quality-gate-enforcement');
@@ -8,14 +12,80 @@ console.log('\n🚦 Quality Gate Enforcement Tests\n');
 
 let passed = 0;
 
+// ---------- Temporary Test Workspaces ----------
+
+const temporaryWorkspaces = new Set();
+
+function createBootstrapResultsFile() {
+
+    const directory = fs.mkdtempSync(
+        path.join(
+            os.tmpdir(),
+            'qa-history-bootstrap-'
+        )
+    );
+
+    temporaryWorkspaces.add(directory);
+
+    const resultsFile = path.join(
+        directory,
+        'results.json'
+    );
+
+    fs.writeFileSync(
+        resultsFile,
+        JSON.stringify({
+            config: {
+                workers: 2,
+                projects: [
+                    {
+                        name: 'chromium',
+                        retries: 1
+                    }
+                ]
+            },
+            stats: {
+                startTime: '2026-12-17T10:00:00Z'
+            }
+        }, null, 2),
+        'utf8'
+    );
+
+    return resultsFile;
+}
+
+function cleanupTemporaryWorkspaces() {
+
+    for (const directory of temporaryWorkspaces) {
+
+        fs.rmSync(directory, {
+            recursive: true,
+            force: true
+        });
+    }
+
+    temporaryWorkspaces.clear();
+}
+
 function test(name, callback) {
+
     try {
+
         callback();
+
         passed++;
+
         console.log(`✅ ${name}`);
+
     } catch (error) {
+
         console.error(`❌ ${name}`);
+
         throw error;
+
+    } finally {
+
+        cleanupTemporaryWorkspaces();
     }
 }
 
@@ -245,6 +315,7 @@ function createBootstrapFixture() {
     const config = structuredClone(require('../../config/quality-gates.json'));
     const governanceConfig = require('../../config/release-governance.json');
     const history = {runs: []};
+    const resultsFile = createBootstrapResultsFile();
     const risk = {
         testStabilityIndex: calculateTestStabilityIndex(history.runs),
         releaseReadiness: {
@@ -278,11 +349,50 @@ function createBootstrapFixture() {
         exceptionAccepted: false, acceptedExceptionDetails: null, evidence
     };
     return {
-        config, gates, risk, governance, governanceConfig, history,
-        env: { GITHUB_ACTIONS: 'true', GITHUB_WORKFLOW: '🎭 Playwright Validation',
-            QA_HISTORY_SNAPSHOT_VALIDATED: 'true', GITHUB_REPOSITORY: 'owner/repo',
-            GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/pull/1/merge' },
-        strict: evaluateQualityGateEnforcement({config,gates})
+
+        config,
+
+        gates,
+
+        risk,
+
+        governance,
+
+        governanceConfig,
+
+        history,
+
+        resultsFile,
+
+        env: {
+
+            GITHUB_ACTIONS: 'true',
+
+            GITHUB_WORKFLOW:
+                '🎭 Playwright Validation',
+
+            QA_HISTORY_SNAPSHOT_VALIDATED:
+                'true',
+
+            GITHUB_REPOSITORY: 'owner/repo',
+
+            GITHUB_RUN_ID: '100',
+
+            GITHUB_EVENT_NAME: 'pull_request',
+
+            GITHUB_REF: 'refs/pull/1/merge',
+
+            BROWSER: 'chromium',
+
+            TEST_ENV: 'qa',
+
+            EXECUTION_MODE: 'headless'
+        },
+
+        strict: evaluateQualityGateEnforcement({
+            config,
+            gates
+        })
     };
 }
 
@@ -334,26 +444,31 @@ for (const [name, modify] of [
 // ---------- Configuration-Aware Bootstrap Regression ----------
 
 test(
-    'HB-001: empty historical records resolve without filesystem access',
+    'HB-001: empty historical records require valid execution metadata',
     () => {
+
+        const resultsFile =
+            createBootstrapResultsFile();
 
         const result =
             resolveStabilityHistoryFromRecords({
 
                 records: [],
 
-                resultsFile:
-                    'nonexistent-playwright-results.json',
+                resultsFile,
 
-                env: {}
+                env: {
+                    GITHUB_REPOSITORY: 'owner/repo',
+                    GITHUB_RUN_ID: '100',
+                    BROWSER: 'chromium',
+                    TEST_ENV: 'qa',
+                    EXECUTION_MODE: 'headless'
+                }
             });
 
         assert.deepEqual(result, {
-
             available: true,
-
             runs: [],
-
             reason: null
         });
     }
@@ -389,32 +504,27 @@ test(
 );
 
 test(
-    'HB-003: bootstrap does not require a physical report for verified empty history',
+    'HB-003: missing execution results block history bootstrap',
     () => {
 
         const f = createBootstrapFixture();
 
-        f.resultsFile =
-            'nonexistent-playwright-results.json';
+        f.resultsFile = path.join(
+            path.dirname(f.resultsFile),
+            'missing-results.json'
+        );
 
         const result =
             evaluateHistoryBootstrap(f);
 
         assert.equal(
             result.status,
-            'WARNING'
+            'FAILED'
         );
 
         assert.equal(
             result.exitCode,
-            0
-        );
-
-        assert.match(
-
-            result.reason,
-
-            /0 run\(s\)/
+            1
         );
     }
 );
@@ -518,6 +628,73 @@ test(
         );
 
         assert.ok(result.reason);
+    }
+);
+
+test(
+    'HB-007: empty history with missing execution results is unavailable',
+    () => {
+
+        const resultsFile =
+            createBootstrapResultsFile();
+
+        const result =
+            resolveStabilityHistoryFromRecords({
+
+                records: [],
+
+                resultsFile: path.join(
+                    path.dirname(resultsFile),
+                    'missing-results.json'
+                ),
+
+                env: {
+                    GITHUB_REPOSITORY: 'owner/repo',
+                    GITHUB_RUN_ID: '100',
+                    BROWSER: 'chromium',
+                    TEST_ENV: 'qa',
+                    EXECUTION_MODE: 'headless'
+                }
+            });
+
+        assert.equal(result.available, false);
+
+        assert.deepEqual(result.runs, []);
+
+        assert.match(result.reason, /ENOENT/i);
+    }
+);
+
+test(
+    'HB-008: empty history with invalid execution metadata is unavailable',
+    () => {
+
+        const resultsFile =
+            createBootstrapResultsFile();
+
+        const result =
+            resolveStabilityHistoryFromRecords({
+
+                records: [],
+
+                resultsFile,
+
+                env: {
+                    GITHUB_REPOSITORY: 'owner/repo',
+                    GITHUB_RUN_ID: '100',
+                    BROWSER: 'chromium',
+                    EXECUTION_MODE: 'headless'
+                }
+            });
+
+        assert.equal(result.available, false);
+
+        assert.deepEqual(result.runs, []);
+
+        assert.match(
+            result.reason,
+            /Current execution configuration is incomplete/i
+        );
     }
 );
 

@@ -168,3 +168,97 @@ corresponding stable latest report.
 
 Historical reports are not deployed through an
 independent workflow.
+
+## Historical Archive Security
+
+Historical archive integrity is verified using
+SHA-256 file inventories.
+
+Existing retained archives must not be
+modified or partially deleted.
+
+Archive removal is permitted only through
+the authorized retention policy.
+
+All retained archives are subject to the same
+public reporting security requirements as
+the latest execution.
+
+## Historical Stability Compatibility
+
+The Test Stability Index uses compatible official
+End-to-End executions collected during scheduled
+and release-tag workflows.
+
+Historical compatibility requires matching:
+
+- Repository
+- Suite identity
+- Test runner
+- Browser
+- Environment
+- Playwright project
+- Execution mode
+- Worker count
+- Retry count
+- Other suite-specific configuration metadata
+
+### Legacy Project Compatibility
+
+Legacy official End-to-End historical records may
+contain a null Playwright project.
+
+For approved browser-named End-to-End projects,
+the browser identity may be used to resolve the
+legacy project during compatibility comparison.
+
+Explicitly different project identities remain
+incompatible.
+
+This normalization does not modify the authoritative
+historical storage and does not apply to Reporting
+Portal or Reporting Integration records.
+
+### Stability Requirements
+
+- Minimum compatible historical executions: 3
+- Maximum compatible historical executions: 30
+- Minimum required Test Stability Index: 75
+
+Invalid or unavailable historical evidence must
+not be represented as a successful stability score.
+
+### Historical Compatibility Diagnostics
+
+The Playwright validation workflow generates:
+
+historical-compatibility-diagnostics.json
+
+The diagnostic report contains:
+
+- Current execution configuration
+- Historical storage validation status
+- Historical suite configurations
+- Configuration compatibility results
+- Compatible execution count
+- Test Stability Index
+- Initial branch bootstrap eligibility
+
+Quality Gate diagnostics are uploaded as GitHub
+Actions artifacts even when Quality Gate
+enforcement fails.
+
+Diagnostic artifacts are not included in the
+official GitHub Pages publication.
+
+### Automated Regression Tests
+
+Historical compatibility and stability resolution
+are validated by:
+
+- suite-history.test.js
+- stability-history.test.js
+
+Run the dedicated test suites using:
+
+npm run test:stability-history

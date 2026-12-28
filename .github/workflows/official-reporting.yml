@@ -36,11 +36,23 @@ jobs:
 
         if: >-
             ${{
-                github.event_name == 'schedule' ||
+                github.repository == 'esteen-portfoliowork/ui-automation-playwright-javascript' &&
+                github.workflow_ref == format(
+                    '{0}/.github/workflows/official-reporting.yml@{1}',
+                    github.repository,
+                    github.ref
+                ) &&
                 (
-                    github.event_name == 'push' &&
-                    github.ref_type == 'tag' &&
-                    github.event.deleted != true
+                    (
+                        github.event_name == 'schedule' &&
+                        github.ref == 'refs/heads/main'
+                    ) ||
+                    (
+                        github.event_name == 'push' &&
+                        github.ref_type == 'tag' &&
+                        startsWith(github.ref, 'refs/tags/v') &&
+                        github.event.deleted != true
+                    )
                 )
             }}
 
@@ -48,7 +60,22 @@ jobs:
 
         timeout-minutes: 20
 
+        permissions:
+            contents: read
+
         outputs:
+
+            trusted_execution:
+                ${{ steps.trusted_execution.outputs.authorized }}
+
+            trusted_release_source:
+                ${{ steps.release_source_validation.outputs.authorized }}
+
+            release_ancestry_status:
+                ${{ steps.release_source_validation.outputs.ancestry_status }}
+
+            trusted_main_sha:
+                ${{ steps.release_source_validation.outputs.trusted_main_sha }}
 
             execution_type:
                 ${{ steps.execution_context.outputs.execution_type }}
@@ -100,13 +127,244 @@ jobs:
 
         steps:
 
+            # ---------- Trusted Execution Authorization ----------
+
+            - name: 🛡️ Verify Trusted Execution Source
+              id: trusted_execution
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                EXPECTED_REPOSITORY="esteen-portfoliowork/ui-automation-playwright-javascript"
+
+                EXPECTED_WORKFLOW="${EXPECTED_REPOSITORY}/.github/workflows/official-reporting.yml@${GITHUB_REF}"
+
+                if [[ "$GITHUB_REPOSITORY" != "$EXPECTED_REPOSITORY" ]]; then
+
+                    echo "::error::Untrusted repository."
+                    exit 1
+
+                fi
+
+                if [[ "$GITHUB_WORKFLOW_REF" != "$EXPECTED_WORKFLOW" ]]; then
+
+                    echo "::error::Untrusted reporting workflow."
+                    exit 1
+
+                fi
+
+                case "$GITHUB_EVENT_NAME" in
+
+                    schedule)
+
+                        if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+
+                            echo "::error::Scheduled execution must use the trusted main branch."
+                            exit 1
+
+                        fi
+
+                        ;;
+
+                    push)
+
+                        if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
+
+                            echo "::error::Official push execution must use a release tag."
+                            exit 1
+
+                        fi
+
+                        if [[ ! "$GITHUB_REF" =~ ^refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+
+                            echo "::error::Untrusted or invalid release tag."
+                            exit 1
+
+                        fi
+
+                        if [[ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH")" != "false" ]]; then
+
+                            echo "::error::Deleted release tags are not authorized."
+                            exit 1
+
+                        fi
+
+                        ;;
+
+                    *)
+
+                        echo "::error::Unauthorized reporting execution event."
+                        exit 1
+
+                        ;;
+
+                esac
+
+                echo "authorized=true" >> "$GITHUB_OUTPUT"
+
+                echo "Trusted execution source verified."
+
             # ---------- Repository Preparation ----------
 
             - name: 📥 Checkout Execution Source
               uses: actions/checkout@v4
               with:
                 ref: ${{ github.sha }}
+                fetch-depth: 0
                 persist-credentials: false
+
+                        # ---------- Trusted Release Source Validation ----------
+
+            - name: 🔒 Verify Trusted Release Source
+              id: release_source_validation
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                CONFIG_FILE=".github/config/publication-security.json"
+
+                # ---------- Validate Security Policy ----------
+
+                if [[ ! -f "$CONFIG_FILE" ]]; then
+
+                    echo "::error::Publication security configuration is missing."
+                    exit 1
+
+                fi
+
+                if ! jq -e '
+                    .enabled == true and
+                    .trustedBranch == "main" and
+                    .releaseSource.requireTrustedBranchAncestry == true and
+                    .releaseSource.allowUnmergedCommits == false
+                ' "$CONFIG_FILE" > /dev/null; then
+
+                    echo "::error::Trusted release source policy is invalid."
+                    exit 1
+
+                fi
+
+                TRUSTED_BRANCH="main"
+
+                # ---------- Verify Checked-Out Revision ----------
+
+                EXPECTED_SHA="$(git rev-parse "${GITHUB_SHA}^{commit}")"
+
+                CHECKED_OUT_SHA="$(git rev-parse HEAD)"
+
+                if [[ "$CHECKED_OUT_SHA" != "$EXPECTED_SHA" ]]; then
+
+                    echo "::error::Checked-out source revision mismatch."
+                    exit 1
+
+                fi
+
+                # ---------- Verify Complete Git History ----------
+
+                if [[ "$(git rev-parse --is-shallow-repository)" != "false" ]]; then
+
+                    echo "::error::Complete Git history is required."
+                    exit 1
+
+                fi
+
+                # ---------- Scheduled Execution ----------
+
+                if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
+
+                    if [[ "$GITHUB_REF" != "refs/heads/${TRUSTED_BRANCH}" ]]; then
+
+                        echo "::error::Scheduled execution is outside the trusted branch."
+                        exit 1
+
+                    fi
+
+                    echo "Scheduled execution originates from trusted main."
+
+                    echo "authorized=true" >> "$GITHUB_OUTPUT"
+
+                    echo "ancestry_status=NOT_APPLICABLE" >> "$GITHUB_OUTPUT"
+
+                    exit 0
+
+                fi
+
+                # ---------- Release Event Validation ----------
+
+                if [[ "$GITHUB_EVENT_NAME" != "push" ||
+                      "$GITHUB_REF_TYPE" != "tag" ]]; then
+
+                    echo "::error::Unauthorized release execution event."
+                    exit 1
+
+                fi
+
+                if [[ ! "$GITHUB_REF" =~ ^refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+
+                    echo "::error::Invalid stable release tag."
+                    exit 1
+
+                fi
+
+                # ---------- Resolve Release Commit ----------
+
+                RELEASE_SHA="$(git rev-parse --verify "${GITHUB_REF}^{commit}")"
+
+                if [[ "$RELEASE_SHA" != "$EXPECTED_SHA" ]]; then
+
+                    echo "::error::Release tag does not match the triggering commit."
+                    exit 1
+
+                fi
+
+                # ---------- Resolve Trusted Main ----------
+
+                TRUSTED_MAIN_REF="refs/remotes/origin/${TRUSTED_BRANCH}"
+
+                if ! git show-ref --verify --quiet "$TRUSTED_MAIN_REF"; then
+
+                    echo "::error::Trusted main history is unavailable."
+                    exit 1
+
+                fi
+
+                TRUSTED_MAIN_SHA="$(git rev-parse --verify "${TRUSTED_MAIN_REF}^{commit}")"
+
+                # ---------- Verify Release Commit Ancestry ----------
+
+                if git merge-base --is-ancestor "$RELEASE_SHA" "$TRUSTED_MAIN_SHA"; then
+
+                    echo "Release commit ancestry verified."
+
+                else
+
+                    ANCESTRY_EXIT_CODE=$?
+
+                    if [[ "$ANCESTRY_EXIT_CODE" -eq 1 ]]; then
+
+                        echo "::error::Release commit is not part of trusted main history."
+
+                    else
+
+                        echo "::error::Release commit ancestry could not be verified."
+
+                    fi
+
+                    exit 1
+
+                fi
+
+                # ---------- Publish Authorization Outputs ----------
+
+                echo "authorized=true" >> "$GITHUB_OUTPUT"
+
+                echo "ancestry_status=VERIFIED" >> "$GITHUB_OUTPUT"
+
+                echo "release_sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
+
+                echo "trusted_main_sha=$TRUSTED_MAIN_SHA" >> "$GITHUB_OUTPUT"
+
+                echo "Trusted release source validation passed."
 
             - name: ⚙️ Setup Node.js
               uses: actions/setup-node@v4
@@ -196,6 +454,10 @@ jobs:
               if: ${{ !cancelled() }}
               shell: bash
               env:
+                TRUSTED_EXECUTION: ${{ steps.trusted_execution.outputs.authorized }}
+                TRUSTED_RELEASE_SOURCE: ${{ steps.release_source_validation.outputs.authorized }}
+                RELEASE_ANCESTRY_STATUS: ${{ steps.release_source_validation.outputs.ancestry_status }}
+                TRUSTED_MAIN_SHA: ${{ steps.release_source_validation.outputs.trusted_main_sha }}
                 EXECUTION_TYPE: ${{ steps.execution_context.outputs.execution_type }}
                 OFFICIAL_ELIGIBLE: ${{ steps.execution_context.outputs.official_eligible }}
                 PUBLICATION_ELIGIBLE: ${{ steps.execution_context.outputs.publication_eligible }}
@@ -216,6 +478,10 @@ jobs:
                     echo "| Workflow Run ID | $GITHUB_RUN_ID |"
                     echo "| Run Attempt | $GITHUB_RUN_ATTEMPT |"
                     echo "| Execution Type | ${EXECUTION_TYPE:-UNKNOWN} |"
+                    echo "| Trusted Execution | ${TRUSTED_EXECUTION:-false} |"
+                    echo "| Trusted Release Source | ${TRUSTED_RELEASE_SOURCE:-false} |"
+                    echo "| Release Ancestry Status | ${RELEASE_ANCESTRY_STATUS:-UNKNOWN} |"
+                    echo "| Trusted Main SHA | ${TRUSTED_MAIN_SHA:-N/A} |"
                     echo "| Official Eligible | ${OFFICIAL_ELIGIBLE:-false} |"
                     echo "| Publication Eligible | ${PUBLICATION_ELIGIBLE:-false} |"
                     echo "| Historical Retention Eligible | ${HISTORY_ELIGIBLE:-false} |"
@@ -232,7 +498,7 @@ jobs:
                 } >> "$GITHUB_STEP_SUMMARY"
 
 
-    # ==========================================
+        # ==========================================
     # OFFICIAL END-TO-END EXECUTION
     # ==========================================
 
@@ -246,10 +512,15 @@ jobs:
         if: >-
             ${{
                 needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.trusted_execution == 'true' &&
+                needs.validate-execution.outputs.trusted_release_source == 'true' &&
                 needs.validate-execution.outputs.official_eligible == 'true' &&
                 needs.validate-execution.outputs.publication_eligible == 'true' &&
                 needs.validate-execution.outputs.historical_retention_eligible == 'true'
             }}
+
+        permissions:
+            contents: read
 
         uses: ./.github/workflows/reusable-official-suite.yml
 
@@ -264,7 +535,7 @@ jobs:
                 ${{ needs.validate-execution.outputs.browser }}
 
 
-    # ==========================================
+        # ==========================================
     # OFFICIAL REPORTING INTEGRATION EXECUTION
     # ==========================================
 
@@ -278,10 +549,15 @@ jobs:
         if: >-
             ${{
                 needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.trusted_execution == 'true' &&
+                needs.validate-execution.outputs.trusted_release_source == 'true' &&
                 needs.validate-execution.outputs.official_eligible == 'true' &&
                 needs.validate-execution.outputs.publication_eligible == 'true' &&
                 needs.validate-execution.outputs.historical_retention_eligible == 'true'
             }}
+
+        permissions:
+            contents: read
 
         uses: ./.github/workflows/reusable-official-suite.yml
 
@@ -296,7 +572,7 @@ jobs:
                 ${{ needs.validate-execution.outputs.browser }}
 
 
-    # ==========================================
+        # ==========================================
     # OFFICIAL REPORTING PORTAL EXECUTION
     # ==========================================
 
@@ -310,10 +586,15 @@ jobs:
         if: >-
             ${{
                 needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.trusted_execution == 'true' &&
+                needs.validate-execution.outputs.trusted_release_source == 'true' &&
                 needs.validate-execution.outputs.official_eligible == 'true' &&
                 needs.validate-execution.outputs.publication_eligible == 'true' &&
                 needs.validate-execution.outputs.historical_retention_eligible == 'true'
             }}
+
+        permissions:
+            contents: read
 
         uses: ./.github/workflows/reusable-official-suite.yml
 
@@ -350,6 +631,8 @@ jobs:
             ${{
                 !cancelled() &&
                 needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.trusted_execution == 'true' &&
+                needs.validate-execution.outputs.trusted_release_source == 'true' &&
                 needs.validate-execution.outputs.official_eligible == 'true' &&
                 needs.validate-execution.outputs.publication_eligible == 'true' &&
                 needs.validate-execution.outputs.historical_retention_eligible == 'true'
@@ -359,10 +642,13 @@ jobs:
 
         timeout-minutes: 15
 
+        permissions:
+            contents: read
+
         env:
 
-            SOURCE_SHA:
-                ${{ needs.validate-execution.outputs.commit_sha }}
+            SOURCE_SHA: ${{ needs.validate-execution.outputs.commit_sha }}
+            QA_PUBLIC_REPORTING: 'true'
 
         steps:
 
@@ -390,7 +676,11 @@ jobs:
             # ---------- Execution Identity Validation ----------
 
             - name: 🛡️ Verify Official Execution Identity
+              id: aggregation_identity_validation
               shell: bash
+              env:
+                EXPECTED_EXECUTION_TYPE: ${{ needs.validate-execution.outputs.execution_type }}
+                EXPECTED_RELEASE_TAG: ${{ needs.validate-execution.outputs.release_tag }}
               run: |
                 node --input-type=commonjs <<'NODE'
 
@@ -402,6 +692,16 @@ jobs:
                         'utf8'
                     )
                 );
+
+                if (
+                    !context ||
+                    typeof context !== 'object' ||
+                    Array.isArray(context)
+                ) {
+                    throw new Error(
+                        'Invalid official execution context.'
+                    );
+                }
 
                 const expected = {
 
@@ -415,8 +715,10 @@ jobs:
                         process.env.GITHUB_RUN_ATTEMPT,
 
                     commitSha:
-                        process.env.SOURCE_SHA
+                        process.env.SOURCE_SHA,
 
+                    executionType:
+                        process.env.EXPECTED_EXECUTION_TYPE
                 };
 
                 for (
@@ -431,6 +733,53 @@ jobs:
 
                         throw new Error(
                             `Official execution identity mismatch: ${field}`
+                        );
+                    }
+                }
+
+                const authorizedExecutionTypes = [
+
+                    'SCHEDULED',
+
+                    'RELEASE_TAG'
+                ];
+
+                if (
+                    !authorizedExecutionTypes.includes(
+                        context.executionType
+                    )
+                ) {
+
+                    throw new Error(
+                        'Unauthorized execution type.'
+                    );
+                }
+
+                if (
+                    context.executionType === 'SCHEDULED' &&
+                    process.env.GITHUB_EVENT_NAME !== 'schedule'
+                ) {
+
+                    throw new Error(
+                        'Scheduled execution event mismatch.'
+                    );
+                }
+
+                if (
+                    context.executionType === 'RELEASE_TAG'
+                ) {
+
+                    if (
+                        process.env.GITHUB_EVENT_NAME !== 'push' ||
+                        !process.env.EXPECTED_RELEASE_TAG ||
+                        context.releaseTag !==
+                            process.env.EXPECTED_RELEASE_TAG ||
+                        process.env.GITHUB_REF !==
+                            `refs/tags/${context.releaseTag}`
+                    ) {
+
+                        throw new Error(
+                            'Release execution identity mismatch.'
                         );
                     }
                 }
@@ -475,6 +824,7 @@ jobs:
               if: >-
                 ${{
                     !cancelled() &&
+                    steps.aggregation_identity_validation.outcome == 'success' &&
                     hashFiles('official-reporting-results/multi-suite-manifest.json') != ''
                 }}
               uses: actions/upload-artifact@v4
@@ -686,6 +1036,10 @@ jobs:
             ${{
                 !cancelled() &&
                 needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.trusted_execution == 'true' &&
+                needs.validate-execution.outputs.trusted_release_source == 'true' &&
+                needs.validate-execution.outputs.official_eligible == 'true' &&
+                needs.validate-execution.outputs.publication_eligible == 'true' &&
                 needs.validate-execution.outputs.historical_retention_eligible == 'true' &&
                 contains(fromJSON('["success","failure"]'), needs.aggregate-official-results.result) &&
                 contains(fromJSON('["success","failure"]'), needs.official-end-to-end.result) &&
@@ -960,8 +1314,11 @@ jobs:
                 !cancelled() &&
                 vars.QA_PUBLISH_DETAILED_REPORTS == 'true' &&
                 needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.trusted_execution == 'true' &&
+                needs.validate-execution.outputs.trusted_release_source == 'true' &&
                 needs.validate-execution.outputs.official_eligible == 'true' &&
                 needs.validate-execution.outputs.publication_eligible == 'true' &&
+                needs.validate-execution.outputs.historical_retention_eligible == 'true' &&
                 needs.retain-official-history.result == 'success' &&
                 contains(fromJSON('["success","failure"]'), needs.aggregate-official-results.result)
             }}
@@ -985,6 +1342,7 @@ jobs:
 
         env:
             SOURCE_SHA: ${{ needs.validate-execution.outputs.commit_sha }}
+            QA_PUBLIC_REPORTING: 'true'
 
         steps:
             - name: 📥 Checkout Official Source
@@ -1061,6 +1419,101 @@ jobs:
               id: prepare_historical_reports
               run: node .github/scripts/reporting/retain-allure-reports.js
 
+            # ---------- Historical Archive Integrity Validation ----------
+
+            - name: 🔒 Verify Historical Archive Integrity
+              id: archive_integrity_validation
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                node --input-type=commonjs <<'NODE'
+                const path = require('node:path');
+
+                const {
+                    createFileInventory
+                } = require(
+                    './.github/scripts/reporting/publication-security'
+                );
+
+                const {
+                    loadRetentionConfig,
+                    loadArchiveCatalog,
+                    archiveId
+                } = require(
+                    './.github/scripts/reporting/allure-history'
+                );
+
+                const {
+                    validateArchiveCatalogConsistency,
+                    assertIdenticalArchiveInventories
+                } = require(
+                    './.github/scripts/reporting/retain-allure-reports'
+                );
+
+                const root = process.cwd();
+
+                const config = loadRetentionConfig(root);
+
+                if (!config.enabled) {
+
+                    console.log(
+                        'Historical report retention is disabled.'
+                    );
+
+                    process.exit(0);
+                }
+
+                const store = path.join(
+                    root,
+                    'allure-history-store'
+                );
+
+                const archiveRoot = path.join(
+                    store,
+                    'archives'
+                );
+
+                const publicHistory = path.join(
+                    root,
+                    'official-reporting-results',
+                    'pages',
+                    'reports',
+                    'history'
+                );
+
+                const entries =
+                    loadArchiveCatalog(store);
+
+                validateArchiveCatalogConsistency(
+                    archiveRoot,
+                    entries
+                );
+
+                for (const entry of entries) {
+
+                    const id = archiveId(entry);
+
+                    const stored = createFileInventory(
+                        path.join(archiveRoot, id)
+                    );
+
+                    const published = createFileInventory(
+                        path.join(publicHistory, id)
+                    );
+
+                    assertIdenticalArchiveInventories(
+                        stored,
+                        published
+                    );
+                }
+
+                console.log(
+                    'Historical archive integrity validation passed.'
+                );
+
+                NODE
+
             # ---------- Unified Website Validation ----------
 
             - name: 🛡️ Validate Unified Publication Evidence
@@ -1090,8 +1543,38 @@ jobs:
 
             - name: 🛡️ Validate Unified Pages Publication
               id: unified_pages_validation
+              shell: bash
               run: |
+                set -euo pipefail
+
                 node .github/scripts/reporting/validate-pages-publication.js
+
+            # ---------- Publication Security Validation ----------
+
+            - name: 🔐 Validate Publication Security
+              id: publication_security
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                node .github/scripts/reporting/validate-publication-security.js
+
+            # ---------- Publication Security Diagnostics ----------
+
+            - name: 📦 Upload Publication Security Diagnostics
+              id: upload_publication_security
+              if: >-
+                ${{
+                    !cancelled() &&
+                    hashFiles('official-reporting-results/publication-security.json') != ''
+                }}
+              continue-on-error: true
+              uses: actions/upload-artifact@v4
+              with:
+                name: publication-security-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/publication-security.json
+                if-no-files-found: warn
+                retention-days: 7
 
             # ---------- Unified Pages Artifact Inspection ----------
 
@@ -1125,6 +1608,7 @@ jobs:
                 du -sh "$PAGES_DIR"
 
                 echo ""
+
                 echo "Unified Pages artifact inspection completed."
 
             # ---------- GitHub Pages Preparation ----------
@@ -1135,7 +1619,13 @@ jobs:
 
             - name: 📦 Upload GitHub Pages Artifact
               id: upload_pages_artifact
-              if: ${{ success() && steps.publication_evidence_validation.outcome == 'success' }}
+              if: >-
+                ${{
+                    success() &&
+                    steps.publication_evidence_validation.outcome == 'success' &&
+                    steps.archive_integrity_validation.outcome == 'success' &&
+                    steps.publication_security.outcome == 'success'
+                }}
               uses: actions/upload-pages-artifact@v3
               with:
                 path: official-reporting-results/pages
@@ -1163,7 +1653,13 @@ jobs:
 
             - name: 📦 Upload Historical Publication Recovery
               id: upload_publication_recovery
-              if: ${{ success() }}
+              if: >-
+                ${{
+                    success() &&
+                    steps.publication_evidence_validation.outcome == 'success' &&
+                    steps.archive_integrity_validation.outcome == 'success' &&
+                    steps.publication_security.outcome == 'success'
+                }}
               uses: actions/upload-artifact@v4
               with:
                 name: official-pages-recovery-attempt-${{ github.run_attempt }}
@@ -1175,13 +1671,27 @@ jobs:
 
             - name: 🚀 Deploy GitHub Pages
               id: deployment
-              if: ${{ success() && steps.publication_evidence_validation.outcome == 'success' }}
+              if: >-
+                ${{
+                    success() &&
+                    steps.publication_evidence_validation.outcome == 'success' &&
+                    steps.archive_integrity_validation.outcome == 'success' &&
+                    steps.publication_security.outcome == 'success'
+                }}
               uses: actions/deploy-pages@v4
 
             # ---------- Persist Published Historical Reports ----------
 
             - name: 💾 Persist Historical Allure Reports
               id: persist_allure_history
+              if: >-
+                ${{
+                    success() &&
+                    steps.publication_evidence_validation.outcome == 'success' &&
+                    steps.archive_integrity_validation.outcome == 'success' &&
+                    steps.publication_security.outcome == 'success' &&
+                    steps.deployment.outcome == 'success'
+                }}
               shell: bash
               run: |
                 set -euo pipefail
@@ -1193,7 +1703,9 @@ jobs:
                 git -C "$STORE" config user.email \
                     "41898282+github-actions[bot]@users.noreply.github.com"
 
-                git -C "$STORE" add -A
+                git -C "$STORE" add -A -- \
+                    archive-catalog.json \
+                    archives/
 
                 if git -C "$STORE" diff --cached --quiet; then
 
@@ -1219,11 +1731,16 @@ jobs:
                 # ---------- Execution Context ----------
 
                 EXECUTION_TYPE: ${{ needs.validate-execution.outputs.execution_type }}
+                TRUSTED_EXECUTION: ${{ needs.validate-execution.outputs.trusted_execution }}
+                TRUSTED_RELEASE_SOURCE: ${{ needs.validate-execution.outputs.trusted_release_source }}
+                RELEASE_ANCESTRY_STATUS: ${{ needs.validate-execution.outputs.release_ancestry_status }}
+                TRUSTED_MAIN_SHA: ${{ needs.validate-execution.outputs.trusted_main_sha }}
                 RELEASE_TAG: ${{ needs.validate-execution.outputs.release_tag }}
                 OFFICIAL_ELIGIBLE: ${{ needs.validate-execution.outputs.official_eligible }}
                 PUBLICATION_ELIGIBLE: ${{ needs.validate-execution.outputs.publication_eligible }}
                 HISTORY_ELIGIBLE: ${{ needs.validate-execution.outputs.historical_retention_eligible }}
                 POLICY_STATUS: ${{ needs.validate-execution.outputs.publication_policy_status }}
+                ARCHIVE_INTEGRITY_OUTCOME: ${{ steps.archive_integrity_validation.outcome }}
 
                 # ---------- Website Preparation ----------
 
@@ -1236,11 +1753,17 @@ jobs:
                 EVIDENCE_VALIDATION_OUTCOME: ${{ steps.publication_evidence_validation.outcome }}
                 FRONTEND_OUTCOME: ${{ steps.frontend_contract_validation.outcome }}
                 VALIDATION_OUTCOME: ${{ steps.unified_pages_validation.outcome }}
+                SECURITY_OUTCOME: ${{ steps.publication_security.outcome }}
 
                 # ---------- Publication Validation Diagnostics ----------
 
                 DIAGNOSTICS_UPLOAD_OUTCOME: ${{ steps.upload_publication_validation.outcome }}
                 DIAGNOSTICS_ARTIFACT_URL: ${{ steps.upload_publication_validation.outputs.artifact-url }}
+
+                # ---------- Publication Security Diagnostics ----------
+
+                SECURITY_DIAGNOSTICS_OUTCOME: ${{ steps.upload_publication_security.outcome }}
+                SECURITY_DIAGNOSTICS_ARTIFACT_URL: ${{ steps.upload_publication_security.outputs.artifact-url }}
 
                 # ---------- Deployment ----------
 
@@ -1293,6 +1816,21 @@ jobs:
                         echo ""
                         echo "The unified Pages publication failed validation."
 
+                    elif [[ "$SECURITY_OUTCOME" == "failure" ]]; then
+
+                        echo "**Publication Status: BLOCKED BY SECURITY VALIDATION**"
+                        echo ""
+                        echo "The publication failed mandatory security validation."
+                        echo "GitHub Pages deployment and Allure history persistence were blocked."
+                        echo "The last successfully deployed website remains unchanged."
+
+                    elif [[ "$ARCHIVE_INTEGRITY_OUTCOME" == "failure" ]]; then
+
+                        echo "**Publication Status: BLOCKED BY ARCHIVE INTEGRITY VALIDATION**"
+                        echo ""
+                        echo "Historical archive integrity could not be verified."
+                        echo "The last successfully deployed website remains unchanged."
+
                     elif [[ "$SUPERSEDED_OUTCOME" == "failure" ]]; then
 
                         echo "**Publication Status: BLOCKED BY SUPERSESSION CHECK**"
@@ -1329,10 +1867,15 @@ jobs:
 
                     echo "| Policy Information | Value |"
                     echo "|---|---|"
+                    echo "| Trusted Execution | ${TRUSTED_EXECUTION:-false} |"
+                    echo "| Trusted Release Source | ${TRUSTED_RELEASE_SOURCE:-false} |"
+                    echo "| Release Ancestry Status | ${RELEASE_ANCESTRY_STATUS:-UNKNOWN} |"
+                    echo "| Trusted Main SHA | ${TRUSTED_MAIN_SHA:-N/A} |"
                     echo "| Official Eligible | ${OFFICIAL_ELIGIBLE:-false} |"
                     echo "| Publication Eligible | ${PUBLICATION_ELIGIBLE:-false} |"
                     echo "| Historical Retention Eligible | ${HISTORY_ELIGIBLE:-false} |"
                     echo "| Publication Policy Status | ${POLICY_STATUS:-UNKNOWN} |"
+                    echo "| Historical Archive Integrity | ${ARCHIVE_INTEGRITY_OUTCOME:-skipped} |"
                     echo ""
 
                     # ---------- Publication Components ----------
@@ -1348,6 +1891,8 @@ jobs:
                     echo "| Publication Diagnostics Upload | ${DIAGNOSTICS_UPLOAD_OUTCOME:-skipped} |"
                     echo "| Frontend Contract Validation | ${FRONTEND_OUTCOME:-skipped} |"
                     echo "| Unified Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
+                    echo "| Publication Security Validation | ${SECURITY_OUTCOME:-skipped} |"
+                    echo "| Security Diagnostics Upload | ${SECURITY_DIAGNOSTICS_OUTCOME:-skipped} |"
                     echo "| Artifact Inspection | ${INSPECTION_OUTCOME:-skipped} |"
                     echo "| GitHub Pages Configuration | ${CONFIGURATION_OUTCOME:-skipped} |"
                     echo "| Pages Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
@@ -1359,7 +1904,7 @@ jobs:
 
                     # ---------- Publication Validation Diagnostics ----------
 
-                    echo "### 🛪 Publication Validation Diagnostics"
+                    echo "### 🛡️ Publication Validation Diagnostics"
                     echo ""
 
                     echo "| Validation Information | Value |"
@@ -1367,6 +1912,9 @@ jobs:
                     echo "| Evidence Validation | ${EVIDENCE_VALIDATION_OUTCOME:-skipped} |"
                     echo "| Frontend Validation | ${FRONTEND_OUTCOME:-skipped} |"
                     echo "| Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
+                    echo "| Security Validation | ${SECURITY_OUTCOME:-skipped} |"
+                    echo "| Security Diagnostics Upload | ${SECURITY_DIAGNOSTICS_OUTCOME:-skipped} |"
+                    echo "| Archive Integrity Validation | ${ARCHIVE_INTEGRITY_OUTCOME:-skipped} |"
                     echo "| Diagnostics Upload | ${DIAGNOSTICS_UPLOAD_OUTCOME:-skipped} |"
                     echo ""
 
@@ -1379,6 +1927,25 @@ jobs:
                     else
 
                         echo "Publication validation diagnostic artifact is unavailable."
+
+                    fi
+
+                    echo ""
+
+                    # ---------- Security Diagnostic Artifact ----------
+
+                    if [[ "$SECURITY_DIAGNOSTICS_OUTCOME" == "success" &&
+                          -n "$SECURITY_DIAGNOSTICS_ARTIFACT_URL" ]]; then
+
+                        echo ""
+                        echo "[Download Publication Security Diagnostics]($SECURITY_DIAGNOSTICS_ARTIFACT_URL)"
+                        echo ""
+                        echo "Security diagnostic artifact retention: 7 days."
+
+                    else
+
+                        echo ""
+                        echo "Publication security diagnostic artifact is unavailable."
 
                     fi
 
@@ -1536,5 +2103,129 @@ jobs:
                     echo "---"
                     echo ""
                     echo "_Generated by the Unified QA Reporting Publication Pipeline._"
+
+                } >> "$GITHUB_STEP_SUMMARY"
+
+            # ---------- Publication Security Summary ----------
+
+            - name: 📝 Publication Security Summary
+              id: publication_security_summary
+              if: ${{ !cancelled() }}
+              shell: bash
+              env:
+                TRUSTED_EXECUTION: ${{ needs.validate-execution.outputs.trusted_execution }}
+                TRUSTED_RELEASE_SOURCE: ${{ needs.validate-execution.outputs.trusted_release_source }}
+                RELEASE_ANCESTRY_STATUS: ${{ needs.validate-execution.outputs.release_ancestry_status }}
+
+                ARCHIVE_INTEGRITY_OUTCOME: ${{ steps.archive_integrity_validation.outcome }}
+                EVIDENCE_OUTCOME: ${{ steps.publication_evidence_validation.outcome }}
+                SECURITY_OUTCOME: ${{ steps.publication_security.outcome }}
+
+                DIAGNOSTICS_OUTCOME: ${{ steps.upload_publication_security.outcome }}
+                DIAGNOSTICS_ARTIFACT_URL: ${{ steps.upload_publication_security.outputs.artifact-url }}
+
+                UPLOAD_OUTCOME: ${{ steps.upload_pages_artifact.outcome }}
+                RECOVERY_OUTCOME: ${{ steps.upload_publication_recovery.outcome }}
+                DEPLOYMENT_OUTCOME: ${{ steps.deployment.outcome }}
+                HISTORY_OUTCOME: ${{ steps.persist_allure_history.outcome }}
+
+              run: |
+                set -euo pipefail
+
+                {
+                    echo "## 🔐 Publication Security"
+                    echo ""
+
+                    # ---------- Overall Security Status ----------
+
+                    if [[ "$SECURITY_OUTCOME" == "success" ]]; then
+
+                        echo "**Security Status: PASSED**"
+
+                    elif [[ "$SECURITY_OUTCOME" == "failure" ]]; then
+
+                        echo "**Security Status: FAILED**"
+
+                    else
+
+                        echo "**Security Status: NOT COMPLETED**"
+
+                    fi
+
+                    echo ""
+
+                    # ---------- Security Components ----------
+
+                    echo "| Security Component | Status |"
+                    echo "|---|---|"
+                    echo "| Trusted Execution | ${TRUSTED_EXECUTION:-false} |"
+                    echo "| Trusted Release Source | ${TRUSTED_RELEASE_SOURCE:-false} |"
+                    echo "| Release Ancestry | ${RELEASE_ANCESTRY_STATUS:-UNKNOWN} |"
+                    echo "| Public Reporting Mode | Enabled |"
+                    echo "| Historical Archive Integrity | ${ARCHIVE_INTEGRITY_OUTCOME:-skipped} |"
+                    echo "| Publication Evidence Validation | ${EVIDENCE_OUTCOME:-skipped} |"
+                    echo "| Publication Security Validation | ${SECURITY_OUTCOME:-skipped} |"
+                    echo "| Security Diagnostics Upload | ${DIAGNOSTICS_OUTCOME:-skipped} |"
+                    echo "| Pages Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
+                    echo "| Historical Recovery Upload | ${RECOVERY_OUTCOME:-skipped} |"
+                    echo "| GitHub Pages Deployment | ${DEPLOYMENT_OUTCOME:-skipped} |"
+                    echo "| Historical Allure Persistence | ${HISTORY_OUTCOME:-skipped} |"
+
+                    echo ""
+
+                    # ---------- Security Decision ----------
+
+                    echo "### Security Decision"
+                    echo ""
+
+                    if [[ "$SECURITY_OUTCOME" == "success" ]]; then
+
+                        echo "Publication security validation passed."
+                        echo "Publication remains subject to all other required deployment controls."
+
+                    elif [[ "$SECURITY_OUTCOME" == "failure" ]]; then
+
+                        echo "> ⚠️ Publication blocked by security validation."
+                        echo ""
+                        echo "GitHub Pages deployment was blocked."
+                        echo "Historical Allure persistence was blocked."
+                        echo "The previously published website remains unchanged."
+
+                    else
+
+                        echo "Publication security validation was not completed."
+                        echo "Review the preceding workflow validation steps."
+
+                    fi
+
+                    echo ""
+
+                    # ---------- Security Diagnostics ----------
+
+                    echo "### Security Diagnostics"
+                    echo ""
+
+                    if [[ "$DIAGNOSTICS_OUTCOME" == "success" &&
+                          -n "$DIAGNOSTICS_ARTIFACT_URL" ]]; then
+
+                        echo "[Download Publication Security Diagnostics]($DIAGNOSTICS_ARTIFACT_URL)"
+                        echo ""
+                        echo "Artifact retention: 7 days."
+
+                    else
+
+                        echo "Publication security diagnostic artifact is unavailable."
+
+                    fi
+
+                    echo ""
+
+                    # ---------- Security Disclosure ----------
+
+                    echo "### Security Disclosure"
+                    echo ""
+                    echo "Security diagnostics must not expose detected secret values or sensitive test evidence."
+                    echo "Diagnostic artifacts are not included in the published GitHub Pages website."
+                    echo ""
 
                 } >> "$GITHUB_STEP_SUMMARY"

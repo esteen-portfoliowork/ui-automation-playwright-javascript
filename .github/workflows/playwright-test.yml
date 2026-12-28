@@ -131,19 +131,41 @@ jobs:
 
       - name: 🎛️ Generate Variables
         if: always()
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_BROWSER: ${{ inputs.browser }}
+          INPUT_ENVIRONMENT: ${{ inputs.environment }}
+          INPUT_EXECUTION_MODE: ${{ inputs.execution_mode }}
+          INPUT_WORKERS: ${{ inputs.workers }}
+          INPUT_RETRIES: ${{ inputs.retries }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "EXECUTED_TAG=${{ github.event.inputs.tag }}" >> $GITHUB_ENV
-            echo "BROWSER=${{ github.event.inputs.browser || 'all' }}" >> $GITHUB_ENV
-            echo "ENVIRONMENT=${{ github.event.inputs.environment }}" >> $GITHUB_ENV
-          elif [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "EXECUTED_TAG=PR Validation (All Tests)" >> $GITHUB_ENV
-            echo "BROWSER=chromium" >> $GITHUB_ENV
-            echo "ENVIRONMENT=N/A" >> $GITHUB_ENV
+          set -euo pipefail
+
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+
+            echo "EXECUTED_TAG=$INPUT_TAG" >> "$GITHUB_ENV"
+            echo "BROWSER=$INPUT_BROWSER" >> "$GITHUB_ENV"
+            echo "ENVIRONMENT=$INPUT_ENVIRONMENT" >> "$GITHUB_ENV"
+            echo "TEST_ENV=$INPUT_ENVIRONMENT" >> "$GITHUB_ENV"
+            echo "EXECUTION_MODE=$INPUT_EXECUTION_MODE" >> "$GITHUB_ENV"
+            echo "WORKERS=$INPUT_WORKERS" >> "$GITHUB_ENV"
+            echo "RETRIES=$INPUT_RETRIES" >> "$GITHUB_ENV"
+
           else
-            echo "EXECUTED_TAG=Push Validation (All Tests)" >> $GITHUB_ENV
-            echo "BROWSER=chromium" >> $GITHUB_ENV
-            echo "ENVIRONMENT=N/A" >> $GITHUB_ENV
+
+            if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+              echo "EXECUTED_TAG=PR Validation (All Tests)" >> "$GITHUB_ENV"
+            else
+              echo "EXECUTED_TAG=Push Validation (All Tests)" >> "$GITHUB_ENV"
+            fi
+
+            echo "BROWSER=chromium" >> "$GITHUB_ENV"
+            echo "ENVIRONMENT=$TEST_ENV" >> "$GITHUB_ENV"
+            echo "EXECUTION_MODE=headless" >> "$GITHUB_ENV"
+            echo "WORKERS=2" >> "$GITHUB_ENV"
+            echo "RETRIES=1" >> "$GITHUB_ENV"
+
           fi
 
       - name: 🧾 Capture Pull Request Details
@@ -475,37 +497,47 @@ jobs:
 
       - name: ▶️ Execute Playwright Tests
         id: execute_playwright_tests
+        shell: bash
+        env:
+          INPUT_FOLDER: ${{ inputs.folder }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          CMD="npx playwright test"
+          set -euo pipefail
 
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          CMD=(npx playwright test)
 
-            CMD="$CMD ${{ inputs.folder }}"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
 
-            if [ "${{ inputs.tag }}" != "@all" ]; then
-              CMD="$CMD --grep '${{ inputs.tag }}'"
+            CMD+=("$INPUT_FOLDER")
+
+            if [[ "$INPUT_TAG" != "@all" ]]; then
+              CMD+=(--grep "$INPUT_TAG")
             fi
-
-            CMD="$CMD --project=${{ inputs.browser }}"
-            CMD="$CMD --workers=${{ inputs.workers }}"
-            CMD="$CMD --retries=${{ inputs.retries }}"
-
-            if [ "${{ inputs.execution_mode }}" = "headed" ]; then
-              CMD="$CMD --headed"
-            fi
-
-          elif [ "${{ github.event_name }}" = "pull_request" ]; then
-
-            CMD="$CMD --project=chromium"
 
           fi
 
-          # Exclude tests tagged with @skip from every workflow execution
-          CMD="$CMD --grep-invert '@skip'"
+          # ---------- Execution Configuration ----------
+
+          CMD+=(--project="$BROWSER")
+          CMD+=(--workers="$WORKERS")
+          CMD+=(--retries="$RETRIES")
+
+          if [[ "$EXECUTION_MODE" == "headed" ]]; then
+            CMD+=(--headed)
+          fi
+
+          # ---------- Excluded Tests ----------
+
+          CMD+=(--grep-invert "@skip")
+
+          # ---------- Execute Tests ----------
 
           echo "Executing command:"
-          echo "$CMD"
-          eval "$CMD"
+          printf '%q ' "${CMD[@]}"
+          printf '\n'
+
+          "${CMD[@]}"
+
         continue-on-error: true
 
       - name: 🏁 Capture Execution End
@@ -628,9 +660,26 @@ jobs:
 
       - name: 🚦 Evaluate Configurable Quality Gates
         id: quality_gates
-        if: always()
+        if: ${{ !cancelled() }}
+        shell: bash
         run: |
+          set -euo pipefail
+
           node .github/scripts/analytics/evaluate-quality-gates.js
+
+          echo "========== Quality Gate Evaluation Files =========="
+
+          for file in \
+            quality-gates.json \
+            quality-gates.md \
+            quality-gate-evaluation.json
+          do
+            if [[ -f "$file" ]]; then
+              echo "Available: $file"
+            else
+              echo "::warning::Missing evaluation file: $file"
+            fi
+          done
 
       - name: 🧪 Validate Quality Gate Evaluator
         if: always()
@@ -658,35 +707,74 @@ jobs:
         run: |
           node .github/scripts/core/run-release-governance-enforcement.js --inspect-only
 
-      # ---------- Compatible Historical Data Diagnostics ----------
+      # ---------- Historical Compatibility Diagnostics ----------
 
       - name: 🔍 Inspect Compatible Historical Data
+        id: historical_compatibility_diagnostics
         if: ${{ !cancelled() }}
+        continue-on-error: true
         shell: bash
         run: |
           node <<'NODE'
 
+          const fs = require('node:fs');
+
           const {
+
               readHistoricalData,
+
               readSuiteHistoricalData
+
           } = require(
               './.github/scripts/core/historical-data'
           );
 
           const {
+
+              resolveCurrentEndToEndExecution,
+
               resolveStabilityHistory
+
           } = require(
               './.github/scripts/core/stability-history'
           );
 
           const {
+
+              areConfigurationsCompatible
+
+          } = require(
+              './.github/scripts/core/suite-history'
+          );
+
+          const {
+
               calculateTestStabilityIndex
+
           } = require(
               './.github/scripts/core/quality-scoring'
           );
 
+          const {
+
+              isBootstrapBranch
+
+          } = require(
+              './.github/scripts/core/branch-history-bootstrap'
+          );
+
           const historyFile =
               'history/previous-summary.json';
+
+          const config = JSON.parse(
+
+              fs.readFileSync(
+
+                  '.github/config/quality-gates.json',
+
+                  'utf8'
+              )
+          );
 
           const original =
               readHistoricalData(historyFile);
@@ -694,76 +782,211 @@ jobs:
           const segmented =
               readSuiteHistoricalData(historyFile);
 
+          let current = null;
+
+          let configurationError = null;
+
+          try {
+
+              current =
+                  resolveCurrentEndToEndExecution();
+
+          } catch (error) {
+
+              configurationError = error.message;
+          }
+
           const compatible =
               resolveStabilityHistory({
+
                   historyFile
               });
 
-          console.log(JSON.stringify({
+          const historicalConfigurations =
+              segmented.records
+
+                  .filter(record =>
+
+                      record.suiteId === 'end-to-end'
+                  )
+
+                  .map(record => ({
+
+                      runId: record.runId,
+
+                      executionType:
+                          record.executionType,
+
+                      generatedAt:
+                          record.generatedAt,
+
+                      configuration:
+                          record.configuration,
+
+                      configurationCompatible:
+
+                          current !== null &&
+
+                          areConfigurationsCompatible(
+
+                              record,
+
+                              current
+                          ),
+
+                      sameRun:
+
+                          current !== null &&
+
+                          record.runId === current.runId,
+
+                      olderThanCurrent:
+
+                          current !== null &&
+
+                          Date.parse(record.generatedAt) <
+
+                          Date.parse(current.generatedAt)
+                  }));
+
+          const stability = compatible.available
+
+              ? calculateTestStabilityIndex(
+
+                  compatible.runs
+              )
+
+              : {
+
+                  available: false,
+
+                  score: null,
+
+                  status: 'UNKNOWN',
+
+                  reason: compatible.reason,
+
+                  runsAnalyzed: 0
+              };
+
+          const diagnostics = {
+
+              schemaVersion: '1.0.0',
+
+              generatedAt:
+                  new Date().toISOString(),
 
               execution: {
 
-                  event:
+                  repository:
+                      process.env.GITHUB_REPOSITORY ?? null,
+
+                  runId:
+                      process.env.GITHUB_RUN_ID ?? null,
+
+                  eventName:
                       process.env.GITHUB_EVENT_NAME ?? null,
 
-                  browser:
-                      process.env.BROWSER ?? null,
+                  workflow:
+                      process.env.GITHUB_WORKFLOW ?? null,
 
-                  environment:
-                      process.env.TEST_ENV ?? null,
-
-                  executionMode:
-                      process.env.EXECUTION_MODE ?? null
+                  ref:
+                      process.env.GITHUB_REF ?? null
               },
 
+              currentConfiguration:
+
+                  current?.configuration ?? null,
+
+              configurationError,
+
               originalHistory: {
+
+                  exists: original.exists,
 
                   valid: original.valid,
 
                   runs: original.runs.length,
 
-                  reason: original.reason ?? null,
-
-                  stability:
-                      calculateTestStabilityIndex(
-                          original.runs
-                      )
+                  reason: original.reason
               },
 
               segmentedHistory: {
 
-                  valid: segmented.valid,
-
                   available: segmented.available,
 
-                  records:
-                      segmented.records?.length ?? 0,
+                  valid: segmented.valid,
+
+                  records: segmented.records.length,
 
                   excludedLegacyRecords:
-                      segmented.excludedLegacyRecords ?? 0,
+                      segmented.excludedLegacyRecords,
 
-                  reason:
-                      segmented.reason ?? null
+                  reason: segmented.reason
               },
+
+              historicalConfigurations,
 
               compatibleHistory: {
 
                   available: compatible.available,
 
-                  runs: compatible.runs?.length ?? 0,
+                  runs: compatible.runs.length,
 
-                  reason: compatible.reason ?? null,
+                  reason: compatible.reason
+              },
 
-                  stability: compatible.available
-                      ? calculateTestStabilityIndex(
-                          compatible.runs
+              testStabilityIndex: stability,
+
+              bootstrap: {
+
+                  policyEnabled:
+
+                      config.policy
+                          ?.allowHistoryBootstrapForBranchValidation
+                          === true,
+
+                  snapshotValidated:
+
+                      process.env.QA_HISTORY_SNAPSHOT_VALIDATED
+                          === 'true',
+
+                  branchEligible:
+
+                      isBootstrapBranch(
+
+                          process.env,
+
+                          config
                       )
-                      : null
               }
+          };
 
-          }, null, 2));
+          fs.writeFileSync(
+
+              'historical-compatibility-diagnostics.json',
+
+              JSON.stringify(diagnostics, null, 2) + '\n',
+
+              'utf8'
+          );
+
+          console.log(
+
+              JSON.stringify(diagnostics, null, 2)
+          );
 
           NODE
+
+      - name: 📦 Upload Historical Compatibility Diagnostics
+        id: upload_historical_compatibility
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: historical-compatibility-${{ github.run_number }}-attempt-${{ github.run_attempt }}
+          path: historical-compatibility-diagnostics.json
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: 🔍 Inspect Historical Bootstrap Policy
         if: ${{ !cancelled() }}
@@ -871,12 +1094,83 @@ jobs:
       
       - name: 🔐 Enforce Quality Gates
         id: enforce_quality_gates
-        if: always()
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           set -euo pipefail
-          node .github/scripts/analytics/enforce-quality-gates.js
-          node -e "const r = require('./quality-gate-enforcement.json'); console.log('status=' + r.status)" >> "$GITHUB_OUTPUT"
+
+          ENFORCEMENT_EXIT_CODE=0
+
+          node .github/scripts/analytics/enforce-quality-gates.js \
+            || ENFORCEMENT_EXIT_CODE=$?
+
+          if [[ ! -f quality-gate-enforcement.json ]]; then
+            echo "::error::Quality Gate enforcement report is missing."
+            exit 1
+          fi
+
+          node <<'NODE'
+          const fs = require('node:fs');
+
+          const report = JSON.parse(
+              fs.readFileSync(
+                  'quality-gate-enforcement.json',
+                  'utf8'
+              )
+          );
+
+          if (typeof report.status !== 'string' ||
+              !/^[A-Z_]+$/.test(report.status)) {
+              throw new Error(
+                  'Invalid Quality Gate enforcement status.'
+              );
+          }
+
+          fs.appendFileSync(
+              process.env.GITHUB_OUTPUT,
+              `status=${report.status}\n`
+          );
+
+          console.log(
+              `Quality Gate status: ${report.status}`
+          );
+          NODE
+
+          echo "Enforcement exit code: $ENFORCEMENT_EXIT_CODE"
+
+          exit "$ENFORCEMENT_EXIT_CODE"
+
+      # ---------- Quality Gate Diagnostic Artifacts ----------
+
+      - name: 📦 Upload Quality Gate Diagnostics
+        id: upload_quality_gate_diagnostics
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-gate-diagnostics-attempt-${{ github.run_attempt }}
+          path: |
+            historical-compatibility-diagnostics.json
+            quality-gates.json
+            quality-gates.md
+            quality-gate-enforcement.json
+            quality-gate-enforcement.md
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: 📦 Upload Quality Gate Reports
+        id: upload_quality_gate_reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-gate-reports-${{ github.run_number }}-attempt-${{ github.run_attempt }}
+          path: |
+            quality-gates.json
+            quality-gates.md
+            quality-gate-evaluation.json
+            quality-gate-enforcement.json
+            quality-gate-enforcement.md
+          if-no-files-found: error
+          retention-days: 14
 
       - name: 🔒 Enforce Release Governance
         if: github.event_name != 'pull_request' && steps.enforce_quality_gates.outputs.status != 'WARNING'
@@ -1013,6 +1307,9 @@ jobs:
             release-recommendations.json
             quality-gates.json
             quality-gates.md
+            quality-gate-evaluation.json
+            quality-gate-enforcement.json
+            quality-gate-enforcement.md
             quality-scoring-dashboard.md
             quality-scoring-dashboard.json
             application-health-dashboard.md
@@ -1026,6 +1323,7 @@ jobs:
             historical-test-trend.md
             risk-analysis.json
             historical-trend.json
+            historical-compatibility-diagnostics.json
             application-health.json
           if-no-files-found: warn
           retention-days: 7
@@ -1708,19 +2006,6 @@ jobs:
               core.info('New Playwright PR comment created.');
             }
 
-      - name: 📦 Upload Quality Gate Reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pr-quality-gate-reports-${{ github.run_number }}
-          path: |
-            quality-gates.json
-            quality-gates.md
-            quality-gate-enforcement.json
-            quality-gate-enforcement.md
-          if-no-files-found: warn
-          retention-days: 14
-
       - name: 📦 Upload Release Governance Reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -1746,9 +2031,11 @@ jobs:
             application-health.json
             risk-analysis.json
             historical-trend.json
+            historical-compatibility-diagnostics.json
             release-readiness.json
             release-recommendations.json
             quality-gates.json
+            quality-gate-evaluation.json
             quality-gate-enforcement.json
             release-governance.json
             release-governance-enforcement.json

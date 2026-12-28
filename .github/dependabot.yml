@@ -1,0 +1,30 @@
+version: 2
+
+updates:
+  # ---------- JavaScript Dependencies ----------
+
+  - package-ecosystem: "npm"
+    directory: "/"
+
+    schedule:
+      interval: "weekly"
+      day: "monday"
+
+    open-pull-requests-limit: 5
+
+    commit-message:
+      prefix: "chore(deps)"
+
+  # ---------- GitHub Actions Dependencies ----------
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+
+    schedule:
+      interval: "weekly"
+      day: "monday"
+
+    open-pull-requests-limit: 5
+
+    commit-message:
+      prefix: "chore(ci)"

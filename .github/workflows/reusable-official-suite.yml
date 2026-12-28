@@ -26,6 +26,7 @@ jobs:
             SOURCE_SHA: ${{ inputs.commit-sha }}
             BROWSER: ${{ inputs.browser }}
             CI: true
+            QA_PUBLIC_REPORTING: 'true'
         steps:
             # ---------- Repository Preparation ----------
 
@@ -33,6 +34,7 @@ jobs:
               uses: actions/checkout@v4
               with:
                 ref: ${{ inputs.commit-sha }}
+                fetch-depth: 1
                 persist-credentials: false
 
             - name: 🛡️ Verify Source Revision
@@ -195,11 +197,11 @@ jobs:
 
                     fi
 
-                    # Restore previous compatible Allure history.
+                    # ---------- Restore Compatible Allure History ----------
 
                     node .github/scripts/reporting/allure-history.js "$SUITE_ID"
 
-                    # Associate the generated report with this execution.
+                    # ---------- Associate Official Execution ----------
 
                     node -e '
                       const fs = require("node:fs");
@@ -230,18 +232,137 @@ jobs:
                       );
                     ' "$ALLURE_RESULTS"
 
-                    # Generate the new Allure report.
+                    # ---------- Public Attachment Validation ----------
+
+                    node - "$ALLURE_RESULTS" <<'NODE'
+
+                const fs = require('node:fs');
+                const path = require('node:path');
+
+                const root = process.argv[2];
+
+                function inspect(value) {
+
+                    if (!value || typeof value !== 'object') {
+                        return;
+                    }
+
+                    if (
+                        Object.hasOwn(value, 'attachments') &&
+                        (
+                            !Array.isArray(value.attachments) ||
+                            value.attachments.length > 0
+                        )
+                    ) {
+
+                        throw new Error(
+                            'Unapproved Allure attachment metadata detected.'
+                        );
+                    }
+
+                    for (const child of Object.values(value)) {
+
+                        inspect(child);
+                    }
+                }
+
+                function walk(directory) {
+
+                    for (const entry of fs.readdirSync(
+                        directory,
+                        { withFileTypes: true }
+                    )) {
+
+                        const fullPath = path.join(
+                            directory,
+                            entry.name
+                        );
+
+                        if (entry.isSymbolicLink()) {
+
+                            throw new Error(
+                                'Unsafe Allure results file detected.'
+                            );
+                        }
+
+                        if (
+                            /-attachment(?:\.|$)/i.test(entry.name) ||
+                            entry.name.toLowerCase() === 'attachments'
+                        ) {
+
+                            throw new Error(
+                                'Unapproved Allure attachment detected.'
+                            );
+                        }
+
+                        if (entry.isDirectory()) {
+
+                            walk(fullPath);
+
+                            continue;
+                        }
+
+                        if (!entry.isFile()) {
+
+                            throw new Error(
+                                'Unsupported Allure results file.'
+                            );
+                        }
+
+                        if (entry.name.endsWith('.json')) {
+
+                            inspect(
+                                JSON.parse(
+                                    fs.readFileSync(fullPath, 'utf8')
+                                )
+                            );
+                        }
+                    }
+                }
+
+                try {
+
+                    if (
+                        !fs.existsSync(root) ||
+                        fs.lstatSync(root).isSymbolicLink() ||
+                        !fs.lstatSync(root).isDirectory()
+                    ) {
+
+                        throw new Error(
+                            'Invalid Allure results directory.'
+                        );
+                    }
+
+                    walk(root);
+
+                    console.log(
+                        'Allure attachment validation passed.'
+                    );
+
+                } catch {
+
+                    console.error(
+                        'Allure attachment validation FAILED.'
+                    );
+
+                    process.exitCode = 1;
+                }
+
+                NODE
+
+                    # ---------- Generate Official Allure Report ----------
 
                     npx --no-install allure generate \
                         "$ALLURE_RESULTS" \
                         --clean \
                         -o "$ALLURE_REPORT"
 
-                    # Validate the generated detailed report.
+                    # ---------- Validate Generated Detailed Report ----------
 
                     node .github/scripts/reporting/detailed-suite-reports.js "$SUITE_ID"
 
                 fi
+
             # ---------- Standardized End-to-End Dataset ----------
 
             - name: 📊 Generate Standardized End-to-End Report
@@ -361,6 +482,217 @@ jobs:
               continue-on-error: true
               run: npm run generate:portal-report
 
+            # ---------- Official Suite Artifact Security ----------
+
+            - name: 🔐 Validate Official Suite Artifact Security
+              id: suite_artifact_security
+              if: >-
+                ${{
+                    !cancelled() &&
+                    steps.detailed_report.outcome == 'success'
+                }}
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                node --input-type=commonjs <<'NODE'
+
+                const fs = require('node:fs');
+                const path = require('node:path');
+
+                const {
+                    detectSensitiveContent
+                } = require(
+                    './.github/scripts/reporting/publication-security'
+                );
+
+                const root = path.join(
+                    'official-reporting-results',
+                    'suites',
+                    process.env.SUITE_ID
+                );
+
+                const forbiddenExtensions = new Set([
+                    '.pem',
+                    '.key',
+                    '.p12',
+                    '.pfx',
+                    '.har',
+                    '.zip',
+                    '.webm',
+                    '.mp4'
+                ]);
+
+                const forbiddenNames = new Set([
+                    '.npmrc',
+                    '.netrc',
+                    'auth.json',
+                    'storage-state.json',
+                    'storagestate.json',
+                    'credentials.json',
+                    'secrets.json'
+                ]);
+
+                const forbiddenDirectories = new Set([
+                    '.git',
+                    '.auth',
+                    'attachments',
+                    'traces',
+                    'screenshots',
+                    'videos'
+                ]);
+
+                const textExtensions = new Set([
+                    '.json',
+                    '.html',
+                    '.htm',
+                    '.js',
+                    '.mjs',
+                    '.css',
+                    '.svg',
+                    '.txt',
+                    '.xml',
+                    '.csv',
+                    '.md',
+                    '.log',
+                    '.tap',
+                    '.map',
+                    '.yaml',
+                    '.yml',
+                    '.properties'
+                ]);
+
+                function walk(directory) {
+
+                    for (const entry of fs.readdirSync(
+                        directory,
+                        { withFileTypes: true }
+                    )) {
+
+                        const fullPath = path.join(
+                            directory,
+                            entry.name
+                        );
+
+                        const name = entry.name.toLowerCase();
+
+                        if (entry.isSymbolicLink()) {
+
+                            throw new Error(
+                                'Unsafe symbolic link.'
+                            );
+                        }
+
+                        if (
+                            name === '.env' ||
+                            name.startsWith('.env.') ||
+                            forbiddenNames.has(name) ||
+                            /-attachment(?:\.|$)/i.test(name)
+                        ) {
+
+                            throw new Error(
+                                'Prohibited execution evidence.'
+                            );
+                        }
+
+                        if (entry.isDirectory()) {
+
+                            if (forbiddenDirectories.has(name)) {
+
+                                if (
+                                    fs.readdirSync(fullPath).length > 0
+                                ) {
+
+                                    throw new Error(
+                                        'Prohibited evidence directory.'
+                                    );
+                                }
+
+                                continue;
+                            }
+
+                            walk(fullPath);
+
+                            continue;
+                        }
+
+                        if (!entry.isFile()) {
+
+                            throw new Error(
+                                'Unsupported artifact file.'
+                            );
+                        }
+
+                        const extension = path.extname(name);
+
+                        if (forbiddenExtensions.has(extension)) {
+
+                            throw new Error(
+                                'Prohibited artifact file type.'
+                            );
+                        }
+
+                        if (
+                            extension === '.png' ||
+                            extension === '.jpg' ||
+                            extension === '.jpeg' ||
+                            extension === '.webp'
+                        ) {
+
+                            throw new Error(
+                                'Unapproved image evidence.'
+                            );
+                        }
+
+                        if (textExtensions.has(extension)) {
+
+                            const content = fs.readFileSync(
+                                fullPath,
+                                'utf8'
+                            );
+
+                            if (
+                                detectSensitiveContent(content).length > 0
+                            ) {
+
+                                throw new Error(
+                                    'Sensitive artifact content detected.'
+                                );
+                            }
+                        }
+                    }
+                }
+
+                try {
+
+                    if (
+                        !fs.existsSync(root) ||
+                        fs.lstatSync(root).isSymbolicLink() ||
+                        !fs.lstatSync(root).isDirectory()
+                    ) {
+
+                        throw new Error(
+                            'Invalid suite artifact directory.'
+                        );
+                    }
+
+                    walk(root);
+
+                    console.log(
+                        'Official suite artifact security validation passed.'
+                    );
+
+                } catch {
+
+                    console.error(
+                        'Official suite artifact security validation FAILED.'
+                    );
+
+                    process.exitCode = 1;
+                }
+
+                NODE
+
             # ---------- Official Suite Artifacts ----------
 
             - name: 📦 Upload Official Suite Results
@@ -368,6 +700,8 @@ jobs:
               if: >-
                 ${{
                     !cancelled() &&
+                    steps.suite_artifact_security.outcome == 'success' &&
+                    steps.detailed_report.outcome == 'success' &&
                     (
                         steps.suite_execution.outcome == 'success' ||
                         steps.suite_execution.outcome == 'failure'
@@ -379,7 +713,6 @@ jobs:
                 path: official-reporting-results/suites/${{ inputs.suite-id }}/
                 if-no-files-found: error
                 retention-days: 14
-
             
             # ---------- Official Suite Summary ----------
 
@@ -395,6 +728,7 @@ jobs:
                 SUITE_ARTIFACT_URL: ${{ steps.upload_suite_results.outputs.artifact-url }}
                 INTEGRATION_REPORT_OUTCOME: ${{ steps.standardized_integration_report.outcome }}
                 PORTAL_REPORT_OUTCOME: ${{ steps.standardized_portal_report.outcome }}
+                SECURITY_OUTCOME: ${{ steps.suite_artifact_security.outcome }}
               run: |
                 {
                     echo "## 🧪 Official QA Suite Execution"
@@ -407,8 +741,32 @@ jobs:
                     echo "| Run Attempt | $GITHUB_RUN_ATTEMPT |"
                     echo "| Source Revision | $SOURCE_SHA |"
                     echo "| Execution Result | ${TEST_OUTCOME:-skipped} |"
+                    echo "| Artifact Security Validation | ${SECURITY_OUTCOME:-skipped} |"
                     echo "| Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
                     echo ""
+
+                    # ---------- Public Reporting Security Summary ----------
+
+                    echo "### 🔐 Public Reporting Security"
+                    echo ""
+
+                    if [[ "${SECURITY_OUTCOME:-skipped}" == "success" ]]; then
+
+                        echo "Official suite artifact security validation passed."
+
+                    elif [[ "${SECURITY_OUTCOME:-skipped}" == "failure" ]]; then
+
+                        echo "> ⚠️ Official suite artifact security validation failed."
+                        echo ""
+                        echo "Artifact upload was blocked."
+
+                    else
+
+                        echo "Official suite artifact security validation was not completed."
+
+                    fi
+
+                    echo
 
                     # ---------- Reporting Integration Summary ----------
 
@@ -450,7 +808,7 @@ jobs:
                             fi
 
                             if [[ -s "official-reporting-results/suites/reporting-portal/allure-report/index.html" ]]; then
-                                echo "  - Allure HTML: `allure-report/index.html`"
+                                echo "  - Allure HTML: \`allure-report/index.html\`"
                             else
                                 echo "  - Allure HTML: Unavailable"
                             fi
@@ -647,7 +1005,15 @@ jobs:
               env:
                 TEST_OUTCOME: ${{ steps.suite_execution.outcome }}
                 UPLOAD_OUTCOME: ${{ steps.upload_suite_results.outcome }}
+                SECURITY_OUTCOME: ${{ steps.suite_artifact_security.outcome }}
               run: |
+                set -euo pipefail
+
+                if [[ "$SECURITY_OUTCOME" != "success" ]]; then
+                    echo "::error::Official suite artifact security validation did not pass."
+                    exit 1
+                fi
+
                 if [[ "$UPLOAD_OUTCOME" != "success" ]]; then
                     echo "::error::Official suite artifacts are unavailable."
                     exit 1

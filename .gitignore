@@ -1,6 +1,33 @@
 # Playwright
 node_modules/
 
+# ---------- Sensitive Local Configuration ----------
+
+.env
+.env.*
+!.env.example
+
+.npmrc
+.netrc
+
+# ---------- Authentication State ----------
+
+playwright/.auth/
+.auth/
+
+storage-state.json
+storageState.json
+credentials.json
+secrets.json
+
+# ---------- Sensitive Browser Evidence ----------
+
+*.har
+*.pem
+*.key
+*.p12
+*.pfx
+
 # ==========================================
 # Local Generated Reporting Artifacts
 # ==========================================
@@ -67,3 +94,10 @@ reporting-integration-report/
 
 # Persistent Allure History
 /allure-history-store/
+
+# Official History Store
+/official-history-store/
+
+# Historical Compatibility Diagnostics
+
+/historical-compatibility-diagnostics.json

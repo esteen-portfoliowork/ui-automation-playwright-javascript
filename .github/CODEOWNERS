@@ -1,0 +1,39 @@
+# QA Reporting Framework Code Ownership
+
+# GitHub Actions workflows
+/.github/workflows/ @esteen-portfoliowork
+
+# Reporting configuration
+/.github/config/ @esteen-portfoliowork
+
+# Reporting utilities
+/.github/scripts/reporting/ @esteen-portfoliowork
+
+# Core reporting and governance
+/.github/scripts/core/ @esteen-portfoliowork
+
+# Security regression tests
+/.github/scripts/tests/publication-security.test.js @esteen-portfoliowork
+
+# Deployment ownership tests
+/.github/scripts/tests/pages-deployment-ownership.test.js @esteen-portfoliowork
+
+# Reporting integration tests
+/tests/reporting-integration/ @esteen-portfoliowork
+
+# Playwright configuration
+/playwright.config.js @esteen-portfoliowork
+/playwright.dashboard.config.js @esteen-portfoliowork
+
+# Dependency configuration
+/package.json @esteen-portfoliowork
+/package-lock.json @esteen-portfoliowork
+
+# Public reporting website
+/site/ @esteen-portfoliowork
+
+# Security documentation
+/docs/reporting/publication-security.md @esteen-portfoliowork
+
+# Code ownership configuration
+/.github/CODEOWNERS @esteen-portfoliowork

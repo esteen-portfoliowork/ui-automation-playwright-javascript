@@ -38,13 +38,14 @@
     "test:persistent-history": "node --test .github/scripts/tests/persistent-history.test.js",
     "test:portal-reporting": "node --test .github/scripts/tests/reporting-portal-results.test.js .github/scripts/tests/generate-reporting-portal-report.test.js",
     "test:publication-policy": "node --test .github/scripts/tests/reporting-publication-policy.test.js",
+    "test:publication-security": "node --test .github/scripts/tests/publication-security.test.js",
     "test:release-archives": "node --test .github/scripts/tests/release-archive.test.js",
     "test:reporting-integration": "node --test --test-concurrency=2 tests/reporting-integration/*.test.js",
     "test:reporting-integration:serial": "node --test --test-concurrency=1 tests/reporting-integration/*.test.js",
     "test:reporting-integration:metrics": "node --test tests/reporting-integration/metrics-consistency.test.js",
     "test:reporting-integration:governance": "node --test tests/reporting-integration/governance-integration.test.js",
     "test:reporting-integration:availability": "node --test tests/reporting-integration/availability-integration.test.js",
-    "test:stability-history": "node --test .github/scripts/tests/stability-history.test.js",
+    "test:stability-history": "node --test .github/scripts/tests/stability-history.test.js .github/scripts/core/suite-history.test.js .github/scripts/core/stability-history.test.js",
     "test:suite-history": "node --test .github/scripts/tests/suite-history.test.js",
     "test:suite-reporting-contract": "node --test .github/scripts/tests/suite-reporting-contract.test.js",
     "test:unit": "node .github/scripts/testing/run-unit-tests.js",
@@ -69,6 +70,7 @@
     "@playwright/test": "^1.64.1",
     "allure-commandline": "2.46.2",
     "allure-playwright": "^3.14.0",
-    "http-server": "^14.1.1"
+    "http-server": "^14.1.1",
+    "yaml": "^2.9.1"
   }
 }

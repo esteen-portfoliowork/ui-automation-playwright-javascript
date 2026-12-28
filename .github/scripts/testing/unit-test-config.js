@@ -61,8 +61,22 @@ const UNIT_TEST_SUITES = [
             '.github/scripts/tests/official-history.test.js',
             '.github/scripts/tests/persistent-history.test.js',
             '.github/scripts/tests/suite-history.test.js',
-            '.github/scripts/tests/stability-history.test.js',
             '.github/scripts/tests/allure-history.test.js'
+        ]
+    },
+
+    // ---------- Historical Stability ----------
+
+    {
+        name: 'Historical Stability',
+
+        files: [
+
+            '.github/scripts/core/suite-history.test.js',
+
+            '.github/scripts/core/stability-history.test.js',
+
+            '.github/scripts/tests/stability-history.test.js',
         ]
     },
 
@@ -202,6 +216,17 @@ const UNIT_TEST_SUITES = [
         name: 'Unified Suite Reporting Contract',
         files: [
             '.github/scripts/tests/suite-reporting-contract.test.js'
+        ]
+    },
+
+    // ---------- Publication Security ----------
+
+    {
+        name: 'Publication Security',
+
+        files: [
+
+            '.github/scripts/tests/publication-security.test.js'
         ]
     },
 

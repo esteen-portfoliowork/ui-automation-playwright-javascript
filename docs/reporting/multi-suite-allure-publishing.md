@@ -196,3 +196,16 @@ reporting artifacts without modifying the official
 QA Reporting Portal.
 
 See [GitHub Pages Deployment](github-pages-deployment.md).
+
+## Public Allure Report Security
+
+Official public reporting disables automatic
+screenshots, videos, and Playwright traces.
+
+Explicit Allure attachments must not contain
+credentials, confidential data, or unapproved
+execution evidence.
+
+The final publication security validator
+inspects all generated suite reports and
+retained historical archives.

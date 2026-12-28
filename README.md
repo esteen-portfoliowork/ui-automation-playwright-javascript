@@ -967,6 +967,29 @@ Documentation:
 
 - [Publication Validation and Failure Handling](docs/reporting/publication-validation.md)
 
+### QA Reporting Publication Security
+
+The framework implements publication security
+and access controls for official GitHub Pages
+deployments.
+
+Security capabilities include:
+
+- Trusted repository and workflow validation
+- Official execution identity verification
+- Least-privilege workflow permissions
+- Sensitive content detection
+- Allure attachment restrictions
+- Historical archive integrity protection
+- Secure publication failure handling
+
+Only validated, public-safe reporting evidence
+is eligible for publication.
+
+Documentation:
+
+- [QA Reporting Publication Security](docs/reporting/publication-security.md)
+
 ## Features
 
 ### 🧪 Automation

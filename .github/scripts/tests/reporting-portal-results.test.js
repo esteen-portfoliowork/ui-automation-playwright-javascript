@@ -21,6 +21,8 @@ const {
 
     resolveEvidencePath,
 
+    normalizeAttachments,
+
     readPortalResults
 
 } = require('../core/reporting-portal-results');
@@ -740,3 +742,392 @@ test('PRR-020: preserves execution-level Playwright errors', t => {
         1
     );
 });
+
+// ---------- Public Reporting Attachment Security ----------
+
+test(
+    'PRR-021: excludes attachments during public reporting',
+    t => {
+
+        const root = createWorkspace(t);
+
+        const file = path.join(
+            root,
+            'screenshot.png'
+        );
+
+        fs.writeFileSync(
+            file,
+            'synthetic screenshot fixture'
+        );
+
+        const attachments = normalizeAttachments({
+
+            attachments: [
+
+                {
+                    name: 'Failure Screenshot',
+
+                    contentType: 'image/png',
+
+                    path: file
+                }
+            ],
+
+            suiteDirectory: root,
+
+            repositoryRoot: root,
+
+            publicReporting: true
+        });
+
+        assert.deepEqual(
+            attachments,
+            []
+        );
+    }
+);
+
+test(
+    'PRR-022: preserves attachments during regular validation',
+    t => {
+
+        const root = createWorkspace(t);
+
+        const file = path.join(
+            root,
+            'screenshot.png'
+        );
+
+        fs.writeFileSync(
+            file,
+            'synthetic screenshot fixture'
+        );
+
+        const attachments = normalizeAttachments({
+
+            attachments: [
+
+                {
+                    name: 'Failure Screenshot',
+
+                    contentType: 'image/png',
+
+                    path: file
+                }
+            ],
+
+            suiteDirectory: root,
+
+            repositoryRoot: root,
+
+            publicReporting: false
+        });
+
+        assert.equal(
+            attachments.length,
+            1
+        );
+
+        assert.equal(
+            attachments[0].available,
+            true
+        );
+
+        assert.equal(
+            attachments[0].relativePath,
+            'screenshot.png'
+        );
+
+        assert.equal(
+            attachments[0].url,
+            null
+        );
+    }
+);
+
+test(
+    'PRR-023: missing attachments remain unavailable',
+    t => {
+
+        const root = createWorkspace(t);
+
+        const attachments = normalizeAttachments({
+
+            attachments: [
+
+                {
+                    name: 'Missing Screenshot',
+
+                    contentType: 'image/png',
+
+                    path: path.join(
+                        root,
+                        'missing.png'
+                    )
+                }
+            ],
+
+            suiteDirectory: root,
+
+            repositoryRoot: root,
+
+            publicReporting: false
+        });
+
+        assert.equal(
+            attachments.length,
+            1
+        );
+
+        assert.equal(
+            attachments[0].available,
+            false
+        );
+
+        assert.equal(
+            attachments[0].relativePath,
+            null
+        );
+
+        assert.equal(
+            attachments[0].url,
+            null
+        );
+    }
+);
+
+test(
+    'PRR-024: ignores malformed attachment records',
+    t => {
+
+        const root = createWorkspace(t);
+
+        const attachments = normalizeAttachments({
+
+            attachments: [
+
+                null,
+
+                undefined,
+
+                'invalid attachment',
+
+                123,
+
+                []
+            ],
+
+            suiteDirectory: root,
+
+            repositoryRoot: root,
+
+            publicReporting: false
+        });
+
+        assert.deepEqual(
+            attachments,
+            []
+        );
+    }
+);
+
+test(
+    'PRR-025: prevents unauthorized attachment paths',
+    t => {
+
+        const root = createWorkspace(t);
+
+        const suiteDirectory = path.join(
+            root,
+            'portal'
+        );
+
+        fs.mkdirSync(
+            suiteDirectory
+        );
+
+        const outsideFile = path.join(
+            root,
+            'external.png'
+        );
+
+        fs.writeFileSync(
+            outsideFile,
+            'synthetic external evidence'
+        );
+
+        const attachments = normalizeAttachments({
+
+            attachments: [
+
+                {
+                    name: 'External Evidence',
+
+                    contentType: 'image/png',
+
+                    path: outsideFile
+                }
+            ],
+
+            suiteDirectory,
+
+            repositoryRoot: root,
+
+            publicReporting: false
+        });
+
+        assert.equal(
+            attachments.length,
+            1
+        );
+
+        assert.equal(
+            attachments[0].available,
+            false
+        );
+
+        assert.equal(
+            attachments[0].relativePath,
+            null
+        );
+
+        assert.equal(
+            attachments[0].url,
+            null
+        );
+    }
+);
+
+test(
+    'PRR-026: preserves failed test results without public attachments',
+    t => {
+
+        const root = createWorkspace(t);
+
+        const previousValue =
+            process.env.QA_PUBLIC_REPORTING;
+
+        process.env.QA_PUBLIC_REPORTING = 'true';
+
+        t.after(() => {
+
+            if (previousValue === undefined) {
+
+                delete process.env.QA_PUBLIC_REPORTING;
+
+            } else {
+
+                process.env.QA_PUBLIC_REPORTING =
+                    previousValue;
+            }
+        });
+
+        const file = path.join(
+            root,
+            'screenshot.png'
+        );
+
+        fs.writeFileSync(
+            file,
+            'synthetic screenshot fixture'
+        );
+
+        const report = createReport(
+
+            [
+
+                createTest({
+
+                    status: 'unexpected',
+
+                    results: [
+
+                        {
+
+                            retry: 0,
+
+                            status: 'failed',
+
+                            duration: 100,
+
+                            errors: [
+
+                                {
+                                    message:
+                                        'Synthetic assertion failure'
+                                }
+                            ],
+
+                            attachments: [
+
+                                {
+                                    name:
+                                        'Failure Screenshot',
+
+                                    contentType:
+                                        'image/png',
+
+                                    path: file
+                                }
+                            ]
+                        }
+                    ]
+                })
+            ],
+
+            {
+
+                expected: 0,
+
+                unexpected: 1
+            }
+        );
+
+        const tests = extract(
+            report,
+            root
+        );
+
+        const metrics =
+            calculatePortalMetrics(tests);
+
+        assert.equal(
+            tests.length,
+            1
+        );
+
+        assert.equal(
+            tests[0].status,
+            'FAILED'
+        );
+
+        assert.deepEqual(
+            tests[0].attempts[0].attachments,
+            []
+        );
+
+        assert.equal(
+            tests[0].attempts[0].errors[0].message,
+            'Synthetic assertion failure'
+        );
+
+        assert.equal(
+            metrics.total,
+            1
+        );
+
+        assert.equal(
+            metrics.failed,
+            1
+        );
+
+        assert.equal(
+            validateNativeMetrics(
+                report,
+                metrics
+            ),
+            true
+        );
+    }
+);
