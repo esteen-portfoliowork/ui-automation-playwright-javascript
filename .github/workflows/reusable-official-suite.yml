@@ -741,7 +741,6 @@ jobs:
                     echo "| Run Attempt | $GITHUB_RUN_ATTEMPT |"
                     echo "| Source Revision | $SOURCE_SHA |"
                     echo "| Execution Result | ${TEST_OUTCOME:-skipped} |"
-                    echo "| Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
                     echo "| Artifact Security Validation | ${SECURITY_OUTCOME:-skipped} |"
                     echo "| Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
                     echo ""
@@ -998,7 +997,7 @@ jobs:
 
                 echo "Reporting Portal completeness validation passed."
 
-                        # ---------- Final Status Enforcement ----------
+            # ---------- Final Status Enforcement ----------
 
             - name: 🔒 Enforce Official Suite Status
               if: ${{ !cancelled() }}
