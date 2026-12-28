@@ -97,6 +97,66 @@ function createRetentionConfig(overrides = {}) {
     };
 }
 
+// ---------- Publication Security Configuration ----------
+
+function createSecurityConfig(overrides = {}) {
+
+    return {
+
+        schemaVersion: '1.0.0',
+
+        enabled: true,
+
+        trustedRepository: 'example/qa-framework',
+
+        trustedWorkflow:
+            '.github/workflows/official-reporting.yml',
+
+        trustedBranch: 'main',
+
+        releaseSource: {
+
+            requireTrustedBranchAncestry: true,
+
+            allowUnmergedCommits: false
+        },
+
+        allowedEvents: [
+
+            'schedule',
+            'push'
+        ],
+
+        allowedExecutionTypes: [
+
+            'SCHEDULED',
+            'RELEASE_TAG'
+        ],
+
+        releaseTagPattern:
+            '^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$',
+
+        attachments: {
+
+            allow: false,
+
+            allowedExtensions: []
+        },
+
+        archiveProtection: {
+
+            protectExistingArchives: true
+        },
+
+        pages: {
+
+            visibilityPolicy: 'PUBLIC_SAFE_ONLY'
+        },
+
+        ...overrides
+    };
+}
+
 // ---------- Isolated Test Workspace ----------
 
 function createWorkspace(t, configOverrides = {}) {
@@ -151,6 +211,18 @@ function createWorkspace(t, configOverrides = {}) {
         ),
 
         createRetentionConfig(configOverrides)
+    );
+
+    // Publication security configuration.
+
+    writeJson(
+
+        path.join(
+            rootDir,
+            '.github/config/publication-security.json'
+        ),
+
+        createSecurityConfig()
     );
 
     // Official execution configuration.
@@ -594,6 +666,18 @@ test(
 
         assert.equal(result.enabled, true);
 
+        assert.equal(result.archiveIntegrityVerified, true);
+
+        assert.equal(result.archiveCreated, true);
+
+        assert.equal(result.archiveReused, false);
+
+        assert.equal(result.archiveId, 'run-100-attempt-1');
+
+        assert.deepEqual(result.authorizedRemovedArchives, []);
+
+        assert.equal(result.removedArchiveCount, 0);
+
         assert.equal(result.retainedReports, 1);
 
         assert.equal(result.scheduledReports, 1);
@@ -769,6 +853,17 @@ test(
 
         assert.equal(result.scheduledReports, 2);
 
+        assert.equal(result.archiveIntegrityVerified, true);
+
+        assert.equal(result.removedArchiveCount, 1);
+
+        assert.deepEqual(
+
+            result.authorizedRemovedArchives,
+
+            ['run-100-attempt-1']
+        );
+
         assert.equal(
 
             fs.existsSync(
@@ -926,11 +1021,11 @@ test(
     }
 );
 
-// ---------- AHI-005: Workflow Rerun ----------
+// ---------- AHI-005: Workflow Rerun Protection ----------
 
 test(
 
-    'AHI-005: workflow rerun replaces its previous archived attempt',
+    'AHI-005: workflow rerun preserves previous archived attempts',
 
     t => {
 
@@ -950,6 +1045,18 @@ test(
             '2026-12-20T00:00:00Z'
         );
 
+        const previousArchive = getArchiveDirectory(
+
+            workspace,
+
+            '100',
+
+            '1'
+        );
+
+        const previousSnapshot =
+            snapshotDirectory(previousArchive);
+
         const result = publish(
 
             workspace,
@@ -964,29 +1071,49 @@ test(
             '2026-12-20T01:00:00Z'
         );
 
-        assert.equal(result.retainedReports, 1);
+        assert.equal(result.retainedReports, 2);
+
+        assert.equal(result.archiveIntegrityVerified, true);
+
+        assert.equal(result.archiveCreated, true);
+
+        assert.equal(result.archiveReused, false);
 
         assert.equal(
 
-            fs.existsSync(
+            result.archiveId,
 
-                getArchiveDirectory(
-                    workspace,
-                    '100',
-                    '1'
-                )
-            ),
-
-            false
+            'run-100-attempt-2'
         );
 
+        assert.deepEqual(
+
+            result.authorizedRemovedArchives,
+
+            []
+        );
+
+        // Previous attempt must remain available.
+
+        assert.equal(
+
+            fs.existsSync(previousArchive),
+
+            true
+        );
+
+        // New attempt must have a separate archive.
+
         assert.equal(
 
             fs.existsSync(
 
                 getArchiveDirectory(
+
                     workspace,
+
                     '100',
+
                     '2'
                 )
             ),
@@ -994,17 +1121,26 @@ test(
             true
         );
 
-        const catalog = getArchiveCatalog(
-            workspace
+        // Previous archive content must remain unchanged.
+
+        assert.deepEqual(
+
+            snapshotDirectory(previousArchive),
+
+            previousSnapshot
         );
 
-        assert.equal(catalog.entries.length, 1);
+        const catalog = getArchiveCatalog(workspace);
 
-        assert.equal(
+        assert.equal(catalog.entries.length, 2);
 
-            catalog.entries[0].runAttempt,
+        assert.deepEqual(
 
-            '2'
+            catalog.entries.map(
+                entry => entry.runAttempt
+            ),
+
+            ['2', '1']
         );
     }
 );
@@ -1424,6 +1560,822 @@ test(
             ),
 
             false
+        );
+    }
+);
+
+// ---------- AHI-011: Idempotent Archive Reuse ----------
+
+test(
+
+    'AHI-011: identical execution reuses its existing archive',
+
+    t => {
+
+        const workspace = createWorkspace(t);
+
+        const context = createContext();
+
+        const generatedAt = '2026-12-20T00:00:00Z';
+
+        publish(workspace, context, generatedAt);
+
+        const before = snapshotDirectory(
+            workspace.storeDir
+        );
+
+        const result = publish(
+
+            workspace,
+
+            context,
+
+            generatedAt
+        );
+
+        assert.equal(result.archiveIntegrityVerified, true);
+
+        assert.equal(result.archiveCreated, false);
+
+        assert.equal(result.archiveReused, true);
+
+        assert.equal(result.retainedReports, 1);
+
+        assert.deepEqual(
+
+            snapshotDirectory(workspace.storeDir),
+
+            before
+        );
+    }
+);
+
+// ---------- AHI-012: Existing Archive Overwrite Protection ----------
+
+test(
+
+    'AHI-012: modified execution cannot overwrite an existing archive',
+
+    t => {
+
+        const workspace = createWorkspace(t);
+
+        const context = createContext();
+
+        const generatedAt = '2026-12-20T00:00:00Z';
+
+        publish(workspace, context, generatedAt);
+
+        const before = snapshotDirectory(
+            workspace.storeDir
+        );
+
+        preparePublication(
+
+            workspace,
+
+            context,
+
+            generatedAt
+        );
+
+        writeFile(
+
+            path.join(
+
+                workspace.stageDir,
+
+                'reports',
+
+                'end-to-end',
+
+                'index.html'
+            ),
+
+            '<html>Unauthorized replacement</html>'
+        );
+
+        assert.throws(
+
+            () => executeRetention(workspace),
+
+            /Existing archive content mismatch/i
+        );
+
+        assert.deepEqual(
+
+            snapshotDirectory(workspace.storeDir),
+
+            before
+        );
+    }
+);
+
+// ---------- AHI-013: Distinct Release Executions ----------
+
+test(
+
+    'AHI-013: distinct authorized runs preserve separate detailed release archives',
+
+    t => {
+
+        const workspace = createWorkspace(t);
+
+        publish(
+
+            workspace,
+
+            createReleaseContext('200', 'v0.8.0'),
+
+            '2026-12-20T00:00:00Z'
+        );
+
+        const previousArchive = getArchiveDirectory(
+
+            workspace,
+
+            '200'
+        );
+
+        const before = snapshotDirectory(
+            previousArchive
+        );
+
+        const result = publish(
+
+            workspace,
+
+            createReleaseContext('201', 'v0.8.0'),
+
+            '2026-12-21T00:00:00Z'
+        );
+
+        assert.equal(result.releaseReports, 2);
+
+        assert.equal(result.archiveIntegrityVerified, true);
+
+        assert.equal(
+
+            fs.existsSync(
+                getArchiveDirectory(workspace, '201')
+            ),
+
+            true
+        );
+
+        assert.deepEqual(
+
+            snapshotDirectory(previousArchive),
+
+            before
+        );
+
+        const catalog = getArchiveCatalog(workspace);
+
+        assert.deepEqual(
+
+            catalog.entries.map(entry => entry.runId),
+
+            ['201', '200']
+        );
+    }
+);
+
+// ---------- AHI-014: Unregistered Archive Protection ----------
+
+test(
+
+    'AHI-014: unregistered archive prevents historical retention',
+
+    t => {
+
+        const workspace = createWorkspace(t);
+
+        publish(
+
+            workspace,
+
+            createContext()
+        );
+
+        writeFile(
+
+            path.join(
+
+                getArchiveDirectory(workspace, '999'),
+
+                'end-to-end',
+
+                'index.html'
+            ),
+
+            '<html>Unregistered archive</html>'
+        );
+
+        const before = snapshotDirectory(
+            workspace.storeDir
+        );
+
+        preparePublication(
+
+            workspace,
+
+            createContext({ runId: '101' }),
+
+            '2026-12-21T00:00:00Z'
+        );
+
+        assert.throws(
+
+            () => executeRetention(workspace),
+
+            /Unregistered historical archive detected/i
+        );
+
+        assert.deepEqual(
+
+            snapshotDirectory(workspace.storeDir),
+
+            before
+        );
+    }
+);
+
+// ---------- AHI-015: Missing Registered Archive ----------
+
+test(
+
+    'AHI-015: missing registered archive prevents historical retention',
+
+    t => {
+
+        const workspace = createWorkspace(t);
+
+        publish(workspace, createContext());
+
+        fs.rmSync(
+
+            getArchiveDirectory(workspace, '100'),
+
+            {
+
+                recursive: true,
+
+                force: true
+            }
+        );
+
+        const before = snapshotDirectory(
+            workspace.storeDir
+        );
+
+        preparePublication(
+
+            workspace,
+
+            createContext({ runId: '101' }),
+
+            '2026-12-21T00:00:00Z'
+        );
+
+        assert.throws(
+
+            () => executeRetention(workspace),
+
+            /Registered historical archive is missing/i
+        );
+
+        assert.deepEqual(
+
+            snapshotDirectory(workspace.storeDir),
+
+            before
+        );
+    }
+);
+
+// ---------- AHI-016: Stored Archive Symbolic Link ----------
+
+test(
+
+    'AHI-016: rejects symbolic links in existing historical archives',
+
+    t => {
+
+        const workspace = createWorkspace(t);
+
+        publish(workspace, createContext());
+
+        const externalFile = path.join(
+
+            workspace.rootDir,
+
+            'external-file.txt'
+        );
+
+        writeFile(externalFile, 'Protected fixture');
+
+        const link = path.join(
+
+            getArchiveDirectory(workspace, '100'),
+
+            'end-to-end',
+
+            'unsafe-link.txt'
+        );
+
+        try {
+
+            fs.symlinkSync(externalFile, link, 'file');
+
+        } catch (error) {
+
+            if (
+
+                process.platform === 'win32' &&
+
+                ['EPERM', 'EACCES'].includes(error.code)
+            ) {
+
+                t.skip('Windows symbolic link permission unavailable.');
+
+                return;
+            }
+
+            throw error;
+        }
+
+        preparePublication(
+
+            workspace,
+
+            createContext({ runId: '101' }),
+
+            '2026-12-21T00:00:00Z'
+        );
+
+        assert.throws(
+
+            () => executeRetention(workspace),
+
+            /symbolic link|symlink/i
+        );
+
+        assert.equal(
+
+            fs.lstatSync(link).isSymbolicLink(),
+
+            true
+        );
+
+        assert.equal(
+
+            fs.existsSync(
+                getArchiveDirectory(workspace, '101')
+            ),
+
+            false
+        );
+
+        assert.equal(
+
+            fs.readFileSync(externalFile, 'utf8'),
+
+            'Protected fixture'
+        );
+    }
+);
+
+// ---------- AHI-017: Incoming Report Symbolic Link ----------
+
+test(
+
+    'AHI-017: rejects symbolic links in incoming detailed reports',
+
+    t => {
+
+        const workspace = createWorkspace(t);
+
+        publish(workspace, createContext());
+
+        const before = snapshotDirectory(
+            workspace.storeDir
+        );
+
+        preparePublication(
+
+            workspace,
+
+            createContext({ runId: '101' }),
+
+            '2026-12-21T00:00:00Z'
+        );
+
+        const externalFile = path.join(
+
+            workspace.rootDir,
+
+            'external-file.txt'
+        );
+
+        writeFile(externalFile, 'Protected fixture');
+
+        const link = path.join(
+
+            workspace.stageDir,
+
+            'reports',
+
+            'end-to-end',
+
+            'unsafe-link.txt'
+        );
+
+        try {
+
+            fs.symlinkSync(externalFile, link, 'file');
+
+        } catch (error) {
+
+            if (
+
+                process.platform === 'win32' &&
+
+                ['EPERM', 'EACCES'].includes(error.code)
+            ) {
+
+                t.skip('Windows symbolic link permission unavailable.');
+
+                return;
+            }
+
+            throw error;
+        }
+
+        assert.throws(
+
+            () => executeRetention(workspace),
+
+            /symbolic link|symlink/i
+        );
+
+        assert.deepEqual(
+
+            snapshotDirectory(workspace.storeDir),
+
+            before
+        );
+
+        assert.equal(
+
+            fs.readFileSync(externalFile, 'utf8'),
+
+            'Protected fixture'
+        );
+    }
+);
+
+// ---------- AHI-018: Mandatory Archive Protection ----------
+
+test(
+
+    'AHI-018: historical retention rejects disabled archive protection',
+
+    t => {
+
+        const workspace = createWorkspace(t);
+
+        publish(workspace, createContext());
+
+        const before = snapshotDirectory(
+            workspace.storeDir
+        );
+
+        writeJson(
+
+            path.join(
+
+                workspace.rootDir,
+
+                '.github/config/publication-security.json'
+            ),
+
+            createSecurityConfig({
+
+                archiveProtection: {
+
+                    protectExistingArchives: false
+                }
+            })
+        );
+
+        preparePublication(
+
+            workspace,
+
+            createContext({ runId: '101' }),
+
+            '2026-12-21T00:00:00Z'
+        );
+
+        assert.throws(
+
+            () => executeRetention(workspace),
+
+            /archive protection|protectExistingArchives/i
+        );
+
+        assert.deepEqual(
+
+            snapshotDirectory(workspace.storeDir),
+
+            before
+        );
+    }
+);
+
+// ---------- AHI-019: Archive Metadata Protection ----------
+
+test(
+
+    'AHI-019: rejects changed metadata for an existing archive',
+
+    t => {
+
+        const workspace = createWorkspace(t);
+
+        const context = createContext();
+
+        publish(
+
+            workspace,
+
+            context,
+
+            '2026-12-20T00:00:00Z'
+        );
+
+        const before = snapshotDirectory(
+            workspace.storeDir
+        );
+
+        preparePublication(
+
+            workspace,
+
+            context,
+
+            '2026-12-21T00:00:00Z'
+        );
+
+        assert.throws(
+
+            () => executeRetention(workspace),
+
+            /Existing archive metadata mismatch/i
+        );
+
+        assert.deepEqual(
+
+            snapshotDirectory(workspace.storeDir),
+
+            before
+        );
+    }
+);
+
+// ---------- AHI-020: Published Archive Integrity ----------
+
+test(
+
+    'AHI-020: published historical reports match persistent archives',
+
+    t => {
+
+        const workspace = createWorkspace(t);
+
+        publish(
+
+            workspace,
+
+            createContext({ runId: '100' }),
+
+            '2026-12-20T00:00:00Z'
+        );
+
+        const result = publish(
+
+            workspace,
+
+            createContext({ runId: '101' }),
+
+            '2026-12-21T00:00:00Z'
+        );
+
+        assert.equal(result.archiveIntegrityVerified, true);
+
+        const publicHistory =
+            getPublicHistoryDirectory(workspace);
+
+        for (const runId of ['100', '101']) {
+
+            const stored = getArchiveDirectory(
+
+                workspace,
+
+                runId
+            );
+
+            const published = path.join(
+
+                publicHistory,
+
+                `run-${runId}-attempt-1`
+            );
+
+            assert.deepEqual(
+
+                snapshotDirectory(published),
+
+                snapshotDirectory(stored)
+            );
+        }
+    }
+);
+
+// ---------- AHI-021: Failed Execution Evidence ----------
+
+test(
+
+    'AHI-021: valid failed-test evidence remains eligible for historical retention',
+
+    t => {
+
+        const workspace = createWorkspace(t);
+
+        preparePublication(
+
+            workspace,
+
+            createContext(),
+
+            '2026-12-20T00:00:00Z'
+        );
+
+        const catalogPath = path.join(
+
+            workspace.stageDir,
+
+            'data',
+
+            'detailed-reports.json'
+        );
+
+        const catalog = readJson(catalogPath);
+
+        catalog.status = 'FAILED';
+
+        const report = catalog.reports.find(
+
+            entry => entry.suiteId === 'end-to-end'
+        );
+
+        report.status = 'FAILED';
+
+        report.failed = 1;
+
+        writeJson(catalogPath, catalog);
+
+        // Keep representative report statistics consistent.
+
+        writeJson(
+
+            path.join(
+
+                workspace.stageDir,
+
+                'reports',
+
+                'end-to-end',
+
+                'widgets',
+
+                'summary.json'
+            ),
+
+            {
+
+                statistic: {
+
+                    passed: 9,
+
+                    failed: 1,
+
+                    total: 10
+                }
+            }
+        );
+
+        writeJson(
+
+            path.join(
+
+                workspace.stageDir,
+
+                'reports',
+
+                'end-to-end',
+
+                'history',
+
+                'history-trend.json'
+            ),
+
+            [
+
+                {
+
+                    buildOrder: 100,
+
+                    data: {
+
+                        passed: 9,
+
+                        failed: 1,
+
+                        total: 10
+                    }
+                }
+            ]
+        );
+
+        const result = executeRetention(workspace);
+
+        assert.equal(result.archiveIntegrityVerified, true);
+
+        assert.equal(result.archiveCreated, true);
+
+        assert.equal(result.retainedReports, 1);
+
+        const archiveCatalog =
+            getArchiveCatalog(workspace);
+
+        assert.equal(
+
+            archiveCatalog.entries[0].status,
+
+            'FAILED'
+        );
+    }
+);
+
+// ---------- AHI-022: Missing Security Configuration ----------
+
+test(
+
+    'AHI-022: missing publication security configuration prevents retention',
+
+    t => {
+
+        const workspace = createWorkspace(t);
+
+        publish(workspace, createContext());
+
+        const before = snapshotDirectory(
+            workspace.storeDir
+        );
+
+        fs.unlinkSync(
+
+            path.join(
+
+                workspace.rootDir,
+
+                '.github/config/publication-security.json'
+            )
+        );
+
+        preparePublication(
+
+            workspace,
+
+            createContext({ runId: '101' }),
+
+            '2026-12-21T00:00:00Z'
+        );
+
+        assert.throws(
+
+            () => executeRetention(workspace),
+
+            /publication.security|security configuration|ENOENT/i
+        );
+
+        assert.deepEqual(
+
+            snapshotDirectory(workspace.storeDir),
+
+            before
         );
     }
 );
