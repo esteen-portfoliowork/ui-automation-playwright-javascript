@@ -1515,6 +1515,12 @@ jobs:
 
                 NODE
 
+            # ---------- Official Multi-Suite Dashboard ----------
+
+            - name: 📊 Generate Official Multi-Suite Dashboard
+              id: multi_suite_dashboard
+              run: node .github/scripts/reporting/generate-multi-suite-dashboard.mjs
+
             # ---------- Unified Website Validation ----------
 
             - name: 🛡️ Validate Unified Publication Evidence
@@ -1549,6 +1555,12 @@ jobs:
                 set -euo pipefail
 
                 node .github/scripts/reporting/validate-pages-publication.js
+
+            # ---------- Multi-Suite Dashboard Verification ----------
+
+            - name: 🛡️ Verify Staged Multi-Suite Dashboard
+              id: verify_multi_suite_dashboard
+              run: node .github/scripts/reporting/generate-multi-suite-dashboard.mjs --check
 
             # ---------- Publication Security Validation ----------
 
@@ -1623,8 +1635,10 @@ jobs:
               if: >-
                 ${{
                     success() &&
+                    steps.multi_suite_dashboard.outcome == 'success' &&
                     steps.publication_evidence_validation.outcome == 'success' &&
                     steps.archive_integrity_validation.outcome == 'success' &&
+                    steps.verify_multi_suite_dashboard.outcome == 'success' &&
                     steps.publication_security.outcome == 'success'
                 }}
               uses: actions/upload-pages-artifact@v3
@@ -1657,8 +1671,10 @@ jobs:
               if: >-
                 ${{
                     success() &&
+                    steps.multi_suite_dashboard.outcome == 'success' &&
                     steps.publication_evidence_validation.outcome == 'success' &&
                     steps.archive_integrity_validation.outcome == 'success' &&
+                    steps.verify_multi_suite_dashboard.outcome == 'success' &&
                     steps.publication_security.outcome == 'success'
                 }}
               uses: actions/upload-artifact@v4
@@ -1675,9 +1691,13 @@ jobs:
               if: >-
                 ${{
                     success() &&
+                    steps.multi_suite_dashboard.outcome == 'success' &&
                     steps.publication_evidence_validation.outcome == 'success' &&
                     steps.archive_integrity_validation.outcome == 'success' &&
-                    steps.publication_security.outcome == 'success'
+                    steps.verify_multi_suite_dashboard.outcome == 'success' &&
+                    steps.publication_security.outcome == 'success' &&
+                    steps.superseded_execution_check.outcome == 'success' &&
+                    steps.upload_pages_artifact.outcome == 'success'
                 }}
               uses: actions/deploy-pages@v4
 
@@ -1688,8 +1708,10 @@ jobs:
               if: >-
                 ${{
                     success() &&
+                    steps.multi_suite_dashboard.outcome == 'success' &&
                     steps.publication_evidence_validation.outcome == 'success' &&
                     steps.archive_integrity_validation.outcome == 'success' &&
+                    steps.verify_multi_suite_dashboard.outcome == 'success' &&
                     steps.publication_security.outcome == 'success' &&
                     steps.deployment.outcome == 'success'
                 }}
@@ -1721,18 +1743,6 @@ jobs:
                 git -C "$STORE" push \
                     origin HEAD:refs/heads/qa-allure-history
 
-            # ---------- Multi-Suite Dashboard Verification ----------
-
-            - name: 🛡️ Verify Staged Multi-Suite Dashboard
-              id: verify_multi_suite_dashboard
-              run: node .github/scripts/reporting/generate-multi-suite-dashboard.mjs --check
-
-            # ---------- Official Multi-Suite Dashboard ----------
-
-            - name: 📊 Generate Official Multi-Suite Dashboard
-              id: multi_suite_dashboard
-              run: node .github/scripts/reporting/generate-multi-suite-dashboard.mjs
-
             # ---------- Unified Publication Summary ----------
 
             - name: 📝 Generate Unified Publication Summary
@@ -1760,6 +1770,11 @@ jobs:
                 PREPARATION_OUTCOME: ${{ steps.prepare_official_reports.outcome }}
                 HISTORY_PREPARATION_OUTCOME: ${{ steps.prepare_historical_reports.outcome }}
                 INSPECTION_OUTCOME: ${{ steps.inspect_pages_artifact.outcome }}
+
+                # ---------- Multi-Suite Dashboard ----------
+
+                MULTI_SUITE_GENERATION_OUTCOME: ${{ steps.multi_suite_dashboard.outcome }}
+                MULTI_SUITE_VERIFICATION_OUTCOME: ${{ steps.verify_multi_suite_dashboard.outcome }}
 
                 # ---------- Publication Validation ----------
 
@@ -1809,6 +1824,20 @@ jobs:
                         echo "**Publication Status: PARTIAL SUCCESS**"
                         echo ""
                         echo "Website deployed, but historical persistence did not complete."
+
+                    elif [[ "$MULTI_SUITE_GENERATION_OUTCOME" == "failure" ]]; then
+
+                        echo "**Publication Status: BLOCKED BY MULTI-SUITE DASHBOARD GENERATION**"
+                        echo ""
+                        echo "The official multi-suite dashboard dataset could not be generated."
+                        echo "The last successfully deployed website remains unchanged."
+
+                    elif [[ "$MULTI_SUITE_VERIFICATION_OUTCOME" == "failure" ]]; then
+
+                        echo "**Publication Status: BLOCKED BY MULTI-SUITE DASHBOARD VERIFICATION**"
+                        echo ""
+                        echo "The staged multi-suite dashboard dataset failed verification."
+                        echo "The last successfully deployed website remains unchanged."
 
                     elif [[ "$EVIDENCE_VALIDATION_OUTCOME" == "failure" ]]; then
 
@@ -1900,10 +1929,14 @@ jobs:
                     echo "|---|---|"
                     echo "| Official Website Preparation | ${PREPARATION_OUTCOME:-skipped} |"
                     echo "| Historical Report Preparation | ${HISTORY_PREPARATION_OUTCOME:-skipped} |"
+                    echo "| Historical Report Preparation | ${HISTORY_PREPARATION_OUTCOME:-skipped} |"
+                    echo "| Multi-Suite Dashboard Generation | ${MULTI_SUITE_GENERATION_OUTCOME:-skipped} |"
                     echo "| Unified Publication Evidence Validation | ${EVIDENCE_VALIDATION_OUTCOME:-skipped} |"
                     echo "| Publication Diagnostics Upload | ${DIAGNOSTICS_UPLOAD_OUTCOME:-skipped} |"
                     echo "| Frontend Contract Validation | ${FRONTEND_OUTCOME:-skipped} |"
                     echo "| Unified Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
+                    echo "| Unified Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
+                    echo "| Multi-Suite Dashboard Verification | ${MULTI_SUITE_VERIFICATION_OUTCOME:-skipped} |"
                     echo "| Publication Security Validation | ${SECURITY_OUTCOME:-skipped} |"
                     echo "| Security Diagnostics Upload | ${SECURITY_DIAGNOSTICS_OUTCOME:-skipped} |"
                     echo "| Artifact Inspection | ${INSPECTION_OUTCOME:-skipped} |"
@@ -1925,6 +1958,7 @@ jobs:
                     echo "| Evidence Validation | ${EVIDENCE_VALIDATION_OUTCOME:-skipped} |"
                     echo "| Frontend Validation | ${FRONTEND_OUTCOME:-skipped} |"
                     echo "| Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
+                    echo "| Multi-Suite Dashboard Verification | ${MULTI_SUITE_VERIFICATION_OUTCOME:-skipped} |"
                     echo "| Security Validation | ${SECURITY_OUTCOME:-skipped} |"
                     echo "| Security Diagnostics Upload | ${SECURITY_DIAGNOSTICS_OUTCOME:-skipped} |"
                     echo "| Archive Integrity Validation | ${ARCHIVE_INTEGRITY_OUTCOME:-skipped} |"
