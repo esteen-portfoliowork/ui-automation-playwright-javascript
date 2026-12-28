@@ -727,3 +727,61 @@
 
     font-weight: 600;
 }
+
+/* ==================================================
+   Official Multi-Suite Dashboard
+================================================== */
+
+.multi-suite-grid {
+
+    display: grid;
+
+    grid-template-columns:
+
+        repeat(
+            auto-fit,
+            minmax(min(100%, 300px), 1fr)
+        );
+
+    gap: 16px;
+
+    margin-top: 16px;
+}
+
+.multi-suite-card {
+
+    min-width: 0;
+}
+
+.multi-suite-card .execution-context-grid {
+
+    grid-template-columns:
+
+        repeat(
+            2,
+            minmax(0, 1fr)
+        );
+}
+
+.multi-suite-status {
+
+    display: inline-block;
+
+    font-weight: 700;
+
+    border: 1px solid var(--border);
+
+    border-radius: 8px;
+
+    padding: 6px 10px;
+}
+
+#official-execution-summary {
+
+    scroll-margin-top: 100px;
+}
+
+#refresh-multi-suite {
+
+    margin-bottom: 12px;
+}
