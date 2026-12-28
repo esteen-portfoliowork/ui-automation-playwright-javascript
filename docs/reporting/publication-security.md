@@ -794,6 +794,44 @@ The symbolic link protection scenario must also be verified on a Linux CI runner
 
 Security test fixtures must use synthetic credentials and must not modify actual published reports or persistent historical reporting branches.
 
+### Pages Deployment Ownership Regression Tests
+
+The Pages deployment ownership regression suite verifies that the official reporting workflow remains the authoritative owner of GitHub Pages publication.
+
+Test file:
+
+`.github/scripts/tests/pages-deployment-ownership.test.js`
+
+The regression suite validates:
+
+- Exclusive GitHub Pages deployment ownership.
+- Removal of legacy deployment mechanisms.
+- Shared deployment concurrency.
+- Official execution eligibility.
+- Trusted execution and release source authorization.
+- Mandatory publication evidence validation.
+- Historical archive integrity validation.
+- Final publication security validation.
+- Secure Allure attachment handling.
+- Secure suite artifact publication.
+- Restricted credential persistence.
+- Mandatory security conditions for Pages deployment.
+- Mandatory security conditions for recovery artifact uploads.
+- Protected historical Allure persistence.
+- Restricted historical Git file staging.
+- Prohibition of historical force pushes.
+- Public reporting mode.
+- GitHub Pages environment configuration.
+- Non-blocking security diagnostics.
+
+Publication security failures prevent Pages deployment, recovery artifact publication, and historical Allure persistence.
+
+Security diagnostic uploads do not override mandatory publication security validation.
+
+These regression tests verify repository-controlled workflow configuration. Live GitHub repository rulesets, deployment environment restrictions, and access permissions require independent verification.
+
+The tests do not replace runtime publication security validation.
+
 ## 18. Security Limitations
 
 Automated publication security controls reduce exposure risk but do not guarantee the detection of every possible sensitive value.

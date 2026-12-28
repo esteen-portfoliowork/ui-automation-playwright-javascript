@@ -6,6 +6,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const YAML = require('yaml');
+
 const ROOT_DIR = path.resolve(
     __dirname,
     '../../..'
@@ -23,6 +25,34 @@ const AUTHORITATIVE_WORKFLOW =
 
 const REUSABLE_SUITE_WORKFLOW =
     'reusable-official-suite.yml';
+
+// ---------- Mandatory Publication Security Conditions ----------
+
+const REQUIRED_PUBLICATION_CONDITION = [
+
+    "${{ success() &&",
+
+    "steps.publication_evidence_validation.outcome == 'success' &&",
+
+    "steps.archive_integrity_validation.outcome == 'success' &&",
+
+    "steps.publication_security.outcome == 'success' }}"
+
+].join(' ');
+
+const REQUIRED_HISTORY_PERSISTENCE_CONDITION = [
+
+    "${{ success() &&",
+
+    "steps.publication_evidence_validation.outcome == 'success' &&",
+
+    "steps.archive_integrity_validation.outcome == 'success' &&",
+
+    "steps.publication_security.outcome == 'success' &&",
+
+    "steps.deployment.outcome == 'success' }}"
+
+].join(' ');
 
 // ---------- Workflow Utilities ----------
 
@@ -133,6 +163,116 @@ function getPublicationStep(stepId) {
     );
 
     return step;
+}
+
+// ---------- Structured Publication Workflow Utilities ----------
+
+function getParsedPublicationJob() {
+
+    const workflow = YAML.parse(
+        getOfficialWorkflow()
+    );
+
+    assert.ok(
+
+        workflow &&
+        typeof workflow === 'object',
+
+        'Official reporting workflow is invalid.'
+    );
+
+    const job =
+        workflow.jobs?.['publish-official-reports'];
+
+    assert.ok(
+
+        job,
+
+        'Authoritative publication job is missing.'
+    );
+
+    assert.ok(
+
+        Array.isArray(job.steps),
+
+        'Publication job steps are missing.'
+    );
+
+    return job;
+}
+
+function getParsedPublicationStep(stepId) {
+
+    const job = getParsedPublicationJob();
+
+    const matches = job.steps.filter(
+
+        step => step.id === stepId
+    );
+
+    assert.equal(
+
+        matches.length,
+
+        1,
+
+        `Expected exactly one publication step: ${stepId}`
+    );
+
+    return matches[0];
+}
+
+function normalizeWorkflowCondition(condition) {
+
+    assert.equal(
+
+        typeof condition,
+
+        'string',
+
+        'Workflow condition is missing or invalid.'
+    );
+
+    return condition
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function getPublicationStepCondition(stepId) {
+
+    const step =
+        getParsedPublicationStep(stepId);
+
+    return normalizeWorkflowCondition(
+        step.if
+    );
+}
+
+function getPublicationStepIndex(stepId) {
+
+    const job = getParsedPublicationJob();
+
+    const matches = job.steps
+
+        .map((step, index) => ({
+            step,
+            index
+        }))
+
+        .filter(entry =>
+            entry.step.id === stepId
+        );
+
+    assert.equal(
+
+        matches.length,
+
+        1,
+
+        `Expected exactly one publication step: ${stepId}`
+    );
+
+    return matches[0].index;
 }
 
 // ---------- Reusable Official Suite Utilities ----------
@@ -357,11 +497,15 @@ test(
 
 test(
 
-    'PDO-006: publication retains official eligibility guards',
+    'PDO-006: publication retains official eligibility and trusted execution guards',
 
     () => {
 
-        const job = getPublicationJob();
+        const job =
+            getParsedPublicationJob();
+
+        const condition =
+            normalizeWorkflowCondition(job.if);
 
         const requiredGuards = [
 
@@ -371,9 +515,15 @@ test(
 
             "needs.validate-execution.result == 'success'",
 
+            "needs.validate-execution.outputs.trusted_execution == 'true'",
+
+            "needs.validate-execution.outputs.trusted_release_source == 'true'",
+
             "needs.validate-execution.outputs.official_eligible == 'true'",
 
             "needs.validate-execution.outputs.publication_eligible == 'true'",
+
+            "needs.validate-execution.outputs.historical_retention_eligible == 'true'",
 
             "needs.retain-official-history.result == 'success'"
         ];
@@ -382,11 +532,20 @@ test(
 
             assert.ok(
 
-                job.includes(guard),
+                condition.includes(guard),
 
                 `Missing publication guard: ${guard}`
             );
         }
+
+        assert.doesNotMatch(
+
+            condition,
+
+            /\|\|/,
+
+            'Publication eligibility must not contain alternative bypass conditions.'
+        );
     }
 );
 
@@ -520,34 +679,33 @@ test(
 
 test(
 
-    'PDO-010: Pages artifact upload requires successful evidence validation',
+    'PDO-010: Pages artifact upload requires all mandatory publication security validations',
 
     () => {
 
-        const step = getPublicationStep(
-
-            'upload_pages_artifact'
-
-        );
+        const step =
+            getParsedPublicationStep(
+                'upload_pages_artifact'
+            );
 
         assert.match(
 
-            step,
+            step.uses || '',
 
-            /^\s*uses:\s*actions\/upload-pages-artifact@/m,
+            /^actions\/upload-pages-artifact@/,
 
             'Pages artifact upload action is missing.'
-
         );
 
-        assert.match(
+        assert.equal(
 
-            step,
+            getPublicationStepCondition(
+                'upload_pages_artifact'
+            ),
 
-            /^\s*if:\s*\$\{\{\s*success\(\)\s*&&\s*steps\.publication_evidence_validation\.outcome\s*==\s*'success'\s*\}\}\s*$/m,
+            REQUIRED_PUBLICATION_CONDITION,
 
-            'Pages artifact upload must require successful publication evidence validation.'
-
+            'Pages artifact upload must require successful evidence, archive integrity, and publication security validation.'
         );
     }
 );
@@ -556,34 +714,33 @@ test(
 
 test(
 
-    'PDO-011: Pages deployment requires successful evidence validation',
+    'PDO-011: Pages deployment requires all mandatory publication security validations',
 
     () => {
 
-        const step = getPublicationStep(
-
-            'deployment'
-
-        );
+        const step =
+            getParsedPublicationStep(
+                'deployment'
+            );
 
         assert.match(
 
-            step,
+            step.uses || '',
 
-            /^\s*uses:\s*actions\/deploy-pages@/m,
+            /^actions\/deploy-pages@/,
 
             'GitHub Pages deployment action is missing.'
-
         );
 
-        assert.match(
+        assert.equal(
 
-            step,
+            getPublicationStepCondition(
+                'deployment'
+            ),
 
-            /^\s*if:\s*\$\{\{\s*success\(\)\s*&&\s*steps\.publication_evidence_validation\.outcome\s*==\s*'success'\s*\}\}\s*$/m,
+            REQUIRED_PUBLICATION_CONDITION,
 
-            'GitHub Pages deployment must require successful publication evidence validation.'
-
+            'GitHub Pages deployment must require successful evidence, archive integrity, and publication security validation.'
         );
     }
 );
@@ -796,86 +953,91 @@ test(
 
 test(
 
-    'PDO-016: publication summary executes even after validation failure',
+    'PDO-016: publication summary executes after evidence or security validation failure',
 
     () => {
 
-        const job = getPublicationJob();
+        const job =
+            getParsedPublicationJob();
 
-        const summaryStart = job.indexOf(
+        const summaryIndex =
+            job.steps.findIndex(
 
-            '- name: 📝 Generate Unified Publication Summary'
+                step => step.name?.includes(
+                    'Generate Unified Publication Summary'
+                )
+            );
 
-        );
-
-        const deployment = job.indexOf(
-
-            'id: deployment'
-
-        );
-
-        assert.ok(
-
-            summaryStart >= 0,
-
-            'Unified publication summary is missing.'
-
-        );
+        const deploymentIndex =
+            getPublicationStepIndex(
+                'deployment'
+            );
 
         assert.ok(
 
-            deployment >= 0 && summaryStart > deployment,
+            summaryIndex > deploymentIndex,
 
             'Unified publication summary must follow deployment.'
-
         );
 
-        const summary = job.slice(summaryStart);
+        const summary =
+            job.steps[summaryIndex];
+
+        assert.equal(
+
+            normalizeWorkflowCondition(
+                summary.if
+            ),
+
+            '${{ !cancelled() }}',
+
+            'Publication summary must execute even after failure.'
+        );
 
         assert.match(
 
-            summary,
+            summary.run,
 
-            /^\s*if:\s*\$\{\{\s*!cancelled\(\)\s*\}\}\s*$/m,
-
-            'Publication summary must execute even after failure.'
-
-        );
-
-        assert.ok(
-
-            summary.includes(
-
-                'BLOCKED BY EVIDENCE VALIDATION'
-
-            ),
+            /BLOCKED BY EVIDENCE VALIDATION/,
 
             'Publication summary must identify evidence validation failures.'
-
         );
 
-        assert.ok(
+        assert.match(
 
-            summary.includes(
+            summary.run,
 
-                'steps.upload_publication_validation.outputs.artifact-url'
+            /BLOCKED BY (?:PUBLICATION )?SECURITY VALIDATION/,
 
-            ),
-
-            'Publication summary must expose the diagnostic artifact URL.'
-
+            'Publication summary must identify security validation failures.'
         );
 
-        assert.ok(
+        assert.equal(
 
-            summary.includes(
+            summary.env.SECURITY_OUTCOME,
 
-                'Test Execution and Publication Status'
+            '${{ steps.publication_security.outcome }}'
+        );
 
-            ),
+        assert.equal(
 
-            'Publication summary must distinguish test and publication outcomes.'
+            summary.env.DIAGNOSTICS_ARTIFACT_URL,
 
+            '${{ steps.upload_publication_validation.outputs.artifact-url }}'
+        );
+
+        assert.equal(
+
+            summary.env.SECURITY_DIAGNOSTICS_ARTIFACT_URL,
+
+            '${{ steps.upload_publication_security.outputs.artifact-url }}'
+        );
+
+        assert.match(
+
+            summary.run,
+
+            /Test Execution and Publication Status/
         );
     }
 );
@@ -1249,6 +1411,435 @@ test(
             /\bexit\s+1\b/,
 
             'Unsuccessful security validation must fail the official suite.'
+        );
+    }
+);
+
+// ==========================================
+// FINAL PUBLICATION SECURITY
+// ==========================================
+
+test(
+
+    'PDO-023: final publication security validator exists',
+
+    () => {
+
+        const step =
+            getParsedPublicationStep(
+                'publication_security'
+            );
+
+        assert.equal(
+
+            step.shell,
+
+            'bash'
+        );
+
+        assert.match(
+
+            step.run,
+
+            /node\s+\.github\/scripts\/reporting\/validate-publication-security\.js/,
+
+            'Final publication security validator is missing.'
+        );
+    }
+);
+
+test(
+
+    'PDO-024: archive integrity validation precedes publication security',
+
+    () => {
+
+        const archiveIndex =
+            getPublicationStepIndex(
+                'archive_integrity_validation'
+            );
+
+        const evidenceIndex =
+            getPublicationStepIndex(
+                'publication_evidence_validation'
+            );
+
+        const securityIndex =
+            getPublicationStepIndex(
+                'publication_security'
+            );
+
+        assert.ok(
+
+            archiveIndex < evidenceIndex,
+
+            'Archive integrity validation must precede evidence validation.'
+        );
+
+        assert.ok(
+
+            evidenceIndex < securityIndex,
+
+            'Evidence validation must precede publication security.'
+        );
+    }
+);
+
+test(
+
+    'PDO-025: final publication security precedes Pages upload and deployment',
+
+    () => {
+
+        const pagesValidationIndex =
+            getPublicationStepIndex(
+                'unified_pages_validation'
+            );
+
+        const securityIndex =
+            getPublicationStepIndex(
+                'publication_security'
+            );
+
+        const inspectionIndex =
+            getPublicationStepIndex(
+                'inspect_pages_artifact'
+            );
+
+        const uploadIndex =
+            getPublicationStepIndex(
+                'upload_pages_artifact'
+            );
+
+        const deploymentIndex =
+            getPublicationStepIndex(
+                'deployment'
+            );
+
+        assert.ok(
+
+            pagesValidationIndex < securityIndex
+        );
+
+        assert.ok(
+
+            securityIndex < inspectionIndex
+        );
+
+        assert.ok(
+
+            inspectionIndex < uploadIndex
+        );
+
+        assert.ok(
+
+            uploadIndex < deploymentIndex
+        );
+    }
+);
+
+test(
+
+    'PDO-026: final publication security validation cannot ignore failures',
+
+    () => {
+
+        const step =
+            getParsedPublicationStep(
+                'publication_security'
+            );
+
+        assert.ok(
+
+            step['continue-on-error'] === undefined ||
+            step['continue-on-error'] === false,
+
+            'Publication security must not ignore failures.'
+        );
+
+        assert.equal(
+
+            step.if,
+
+            undefined,
+
+            'Publication security must not have a conditional bypass.'
+        );
+
+        assert.match(
+
+            step.run,
+
+            /set -euo pipefail/,
+
+            'Publication security must stop on command failure.'
+        );
+
+        assert.doesNotMatch(
+
+            step.run,
+
+            /\|\|\s*(?:true|exit\s+0)\b/,
+
+            'Publication security must not suppress command failures.'
+        );
+    }
+);
+
+// ==========================================
+// SECURE PUBLICATION AND PERSISTENCE
+// ==========================================
+
+test(
+
+    'PDO-027: recovery artifact upload requires successful publication security',
+
+    () => {
+
+        const step =
+            getParsedPublicationStep(
+                'upload_publication_recovery'
+            );
+
+        assert.match(
+
+            step.uses || '',
+
+            /^actions\/upload-artifact@/
+        );
+
+        assert.equal(
+
+            getPublicationStepCondition(
+                'upload_publication_recovery'
+            ),
+
+            REQUIRED_PUBLICATION_CONDITION,
+
+            'Recovery artifacts must require all mandatory publication security validations.'
+        );
+
+        const securityIndex =
+            getPublicationStepIndex(
+                'publication_security'
+            );
+
+        const recoveryIndex =
+            getPublicationStepIndex(
+                'upload_publication_recovery'
+            );
+
+        const deploymentIndex =
+            getPublicationStepIndex(
+                'deployment'
+            );
+
+        assert.ok(
+
+            recoveryIndex > securityIndex
+        );
+
+        assert.ok(
+
+            recoveryIndex < deploymentIndex
+        );
+    }
+);
+
+test(
+
+    'PDO-028: historical Allure persistence requires successful security and deployment',
+
+    () => {
+
+        assert.equal(
+
+            getPublicationStepCondition(
+                'persist_allure_history'
+            ),
+
+            REQUIRED_HISTORY_PERSISTENCE_CONDITION,
+
+            'Historical Allure persistence must require all mandatory validations and successful deployment.'
+        );
+
+        const deploymentIndex =
+            getPublicationStepIndex(
+                'deployment'
+            );
+
+        const persistenceIndex =
+            getPublicationStepIndex(
+                'persist_allure_history'
+            );
+
+        assert.ok(
+
+            persistenceIndex > deploymentIndex,
+
+            'Historical Allure persistence must follow successful deployment.'
+        );
+    }
+);
+
+test(
+
+    'PDO-029: publication uses the protected GitHub Pages environment',
+
+    () => {
+
+        const job =
+            getParsedPublicationJob();
+
+        const environment =
+
+            typeof job.environment === 'string'
+
+                ? job.environment
+
+                : job.environment?.name;
+
+        assert.equal(
+
+            environment,
+
+            'github-pages',
+
+            'Publication must use the designated GitHub Pages environment.'
+        );
+    }
+);
+
+// ==========================================
+// SECURITY FAILURE AND ARCHIVE PROTECTION
+// ==========================================
+
+test(
+
+    'PDO-030: security diagnostics cannot bypass mandatory security enforcement',
+
+    () => {
+
+        const diagnostics =
+            getParsedPublicationStep(
+                'upload_publication_security'
+            );
+
+        assert.equal(
+
+            diagnostics['continue-on-error'],
+
+            true,
+
+            'Security diagnostics must remain non-blocking.'
+        );
+
+        const security =
+            getParsedPublicationStep(
+                'publication_security'
+            );
+
+        assert.ok(
+
+            security['continue-on-error'] === undefined ||
+            security['continue-on-error'] === false,
+
+            'Security validation must remain mandatory.'
+        );
+
+        for (const stepId of [
+
+            'upload_pages_artifact',
+
+            'upload_publication_recovery',
+
+            'deployment'
+
+        ]) {
+
+            assert.equal(
+
+                getPublicationStepCondition(stepId),
+
+                REQUIRED_PUBLICATION_CONDITION,
+
+                `${stepId} must not bypass security validation.`
+            );
+        }
+
+        assert.equal(
+
+            getPublicationStepCondition(
+                'persist_allure_history'
+            ),
+
+            REQUIRED_HISTORY_PERSISTENCE_CONDITION
+        );
+    }
+);
+
+test(
+
+    'PDO-031: official publication uses public reporting mode',
+
+    () => {
+
+        const job =
+            getParsedPublicationJob();
+
+        assert.equal(
+
+            job.env?.QA_PUBLIC_REPORTING,
+
+            'true',
+
+            'Official publication must enable public-safe reporting mode.'
+        );
+    }
+);
+
+test(
+
+    'PDO-032: historical persistence restricts Git staging and prohibits force pushes',
+
+    () => {
+
+        const step =
+            getParsedPublicationStep(
+                'persist_allure_history'
+            );
+
+        assert.equal(
+
+            typeof step.run,
+
+            'string'
+        );
+
+        const script =
+            step.run.replace(
+
+                /\\\r?\n/g,
+
+                ' '
+            );
+
+        assert.match(
+
+            script,
+
+            /git\s+-C\s+"\$STORE"\s+add\s+-A\s+--\s+archive-catalog\.json\s+archives\//,
+
+            'Historical persistence must stage only approved archive paths.'
+        );
+
+        assert.doesNotMatch(
+
+            script,
+
+            /\bgit\b[^\r\n]*\bpush\b[^\r\n]*(?:--force(?:-with-lease|-if-includes)?|-f\b)/,
+
+            'Historical persistence must not use force pushes.'
         );
     }
 );
