@@ -1419,6 +1419,101 @@ jobs:
               id: prepare_historical_reports
               run: node .github/scripts/reporting/retain-allure-reports.js
 
+            # ---------- Historical Archive Integrity Validation ----------
+
+            - name: 🔒 Verify Historical Archive Integrity
+              id: archive_integrity_validation
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                node --input-type=commonjs <<'NODE'
+                const path = require('node:path');
+
+                const {
+                    createFileInventory
+                } = require(
+                    './.github/scripts/reporting/publication-security'
+                );
+
+                const {
+                    loadRetentionConfig,
+                    loadArchiveCatalog,
+                    archiveId
+                } = require(
+                    './.github/scripts/reporting/allure-history'
+                );
+
+                const {
+                    validateArchiveCatalogConsistency,
+                    assertIdenticalArchiveInventories
+                } = require(
+                    './.github/scripts/reporting/retain-allure-reports'
+                );
+
+                const root = process.cwd();
+
+                const config = loadRetentionConfig(root);
+
+                if (!config.enabled) {
+
+                    console.log(
+                        'Historical report retention is disabled.'
+                    );
+
+                    process.exit(0);
+                }
+
+                const store = path.join(
+                    root,
+                    'allure-history-store'
+                );
+
+                const archiveRoot = path.join(
+                    store,
+                    'archives'
+                );
+
+                const publicHistory = path.join(
+                    root,
+                    'official-reporting-results',
+                    'pages',
+                    'reports',
+                    'history'
+                );
+
+                const entries =
+                    loadArchiveCatalog(store);
+
+                validateArchiveCatalogConsistency(
+                    archiveRoot,
+                    entries
+                );
+
+                for (const entry of entries) {
+
+                    const id = archiveId(entry);
+
+                    const stored = createFileInventory(
+                        path.join(archiveRoot, id)
+                    );
+
+                    const published = createFileInventory(
+                        path.join(publicHistory, id)
+                    );
+
+                    assertIdenticalArchiveInventories(
+                        stored,
+                        published
+                    );
+                }
+
+                console.log(
+                    'Historical archive integrity validation passed.'
+                );
+
+                NODE
+
             # ---------- Unified Website Validation ----------
 
             - name: 🛡️ Validate Unified Publication Evidence
@@ -1493,7 +1588,12 @@ jobs:
 
             - name: 📦 Upload GitHub Pages Artifact
               id: upload_pages_artifact
-              if: ${{ success() && steps.publication_evidence_validation.outcome == 'success' }}
+              if: >-
+                ${{
+                    success() &&
+                    steps.publication_evidence_validation.outcome == 'success' &&
+                    steps.archive_integrity_validation.outcome == 'success'
+                }}
               uses: actions/upload-pages-artifact@v3
               with:
                 path: official-reporting-results/pages
@@ -1533,13 +1633,24 @@ jobs:
 
             - name: 🚀 Deploy GitHub Pages
               id: deployment
-              if: ${{ success() && steps.publication_evidence_validation.outcome == 'success' }}
+              if: >-
+                ${{
+                    success() &&
+                    steps.publication_evidence_validation.outcome == 'success' &&
+                    steps.archive_integrity_validation.outcome == 'success'
+                }}
               uses: actions/deploy-pages@v4
 
             # ---------- Persist Published Historical Reports ----------
 
             - name: 💾 Persist Historical Allure Reports
               id: persist_allure_history
+              if: >-
+                ${{
+                    success() &&
+                    steps.archive_integrity_validation.outcome == 'success' &&
+                    steps.deployment.outcome == 'success'
+                }}
               shell: bash
               run: |
                 set -euo pipefail
@@ -1551,7 +1662,9 @@ jobs:
                 git -C "$STORE" config user.email \
                     "41898282+github-actions[bot]@users.noreply.github.com"
 
-                git -C "$STORE" add -A
+                git -C "$STORE" add -A -- \
+                    archive-catalog.json \
+                    archives/
 
                 if git -C "$STORE" diff --cached --quiet; then
 
@@ -1586,6 +1699,7 @@ jobs:
                 PUBLICATION_ELIGIBLE: ${{ needs.validate-execution.outputs.publication_eligible }}
                 HISTORY_ELIGIBLE: ${{ needs.validate-execution.outputs.historical_retention_eligible }}
                 POLICY_STATUS: ${{ needs.validate-execution.outputs.publication_policy_status }}
+                ARCHIVE_INTEGRITY_OUTCOME: ${{ steps.archive_integrity_validation.outcome }}
 
                 # ---------- Website Preparation ----------
 
@@ -1699,6 +1813,7 @@ jobs:
                     echo "| Publication Eligible | ${PUBLICATION_ELIGIBLE:-false} |"
                     echo "| Historical Retention Eligible | ${HISTORY_ELIGIBLE:-false} |"
                     echo "| Publication Policy Status | ${POLICY_STATUS:-UNKNOWN} |"
+                    echo "| Historical Archive Integrity | ${ARCHIVE_INTEGRITY_OUTCOME:-skipped} |"
                     echo ""
 
                     # ---------- Publication Components ----------

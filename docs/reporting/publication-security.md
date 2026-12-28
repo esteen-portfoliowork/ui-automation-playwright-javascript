@@ -424,6 +424,75 @@ or authorizing historical retention and publication.
 Publication security tests PSC-073 through PSC-076 verify
 that unsafe release source configurations are rejected.
 
+## Historical Archive Security and Integrity
+
+### Archive Immutability
+
+Historical detailed reports are stored in the dedicated `qa-allure-history` branch.
+
+Each retained execution is identified using its workflow run ID and run attempt:
+
+```text
+run-{runId}-attempt-{runAttempt}
+```
+
+Existing historical archives must not be overwritten, modified, or extended with additional files.
+
+New authorized executions may create distinct archives. Reprocessing an existing execution is permitted only when the execution identity, archive metadata, and complete report file inventory match the existing archive.
+
+### SHA-256 File Integrity Validation
+
+Historical archive protection uses SHA-256 file inventories to detect:
+
+- Unauthorized file modifications.
+- Unauthorized file deletions.
+- Unauthorized additions to existing archives.
+- Unexpected archive directories.
+- Missing registered archives.
+- Symbolic links and unsupported file types.
+
+Archive integrity is validated before and after applying the configured retention policy.
+
+### Authorized Retention Removals
+
+Historical archives may be removed only when excluded by the configured retention policy.
+
+Authorized removal applies to an entire registered archive. Partial archive deletion is prohibited.
+
+Scheduled and release-tag detailed reports remain subject to their respective retention limits.
+
+Distinct workflow attempts are retained independently while eligible under the retention policy.
+
+### Historical Publication Integrity
+
+Historical reports copied into the GitHub Pages staging directory must match the corresponding durable archive file inventories.
+
+GitHub Pages artifact upload, deployment, and historical Allure persistence require successful archive integrity validation.
+
+Historical storage updates must not use force pushes.
+
+### Separate Release Summary Archives
+
+Release-summary archives stored in the `qa-reporting-history` branch follow their independently defined release archive policy.
+
+The detailed report retention policy does not automatically replace or modify the first-valid-attempt policy for release-summary archives.
+
+### Failure Handling
+
+An archive integrity failure prevents the affected detailed reporting publication and historical Allure persistence.
+
+The last successfully deployed GitHub Pages website remains available when validation fails before deployment.
+
+The archive preparation process operates on a workflow-local working tree. Failed validation must not authorize changes to the durable remote history branch.
+
+### Regression Protection
+
+Publication security tests PSC-077 through PSC-090 validate archive identifiers, inventory comparison, archive catalog consistency, authorized retention removals, publication validation ordering, deployment guards, and historical persistence restrictions.
+
+Full retention integration tests additionally verify archive creation, idempotent reuse, unauthorized replacement rejection, and configured retention behavior.
+
+Repository rulesets and controlled write permissions supplement file inventory validation.
+
 ## 12. Workflow Permission Controls
 
 The official reporting pipeline follows the principle of least privilege.
@@ -589,7 +658,8 @@ The suite uses the native Node.js test framework, synthetic security fixtures, t
 | PSC-041–050 | Workflow permission security | 10 |
 | PSC-063–072 | Trusted release source and commit ancestry | 10 |
 | PSC-073–076 | Release source configuration enforcement | 4 |
-| **Total planned through Step 11** | | **76** |
+| PSC-077–090 | Historical archive security and integrity | 14 |
+| **Total planned through Step 12** | | **90** |
 
 ### 17.2 Workflow Permission Regression Tests
 
