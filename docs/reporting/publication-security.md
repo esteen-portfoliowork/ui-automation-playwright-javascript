@@ -405,6 +405,25 @@ An empty approved asset configuration indicates that no binary assets have been 
 
 Legitimate Allure vendor assets require separate review before publication.
 
+### Release Source Security Configuration Enforcement
+
+The publication security configuration requires:
+
+- Trusted branch set to `main`.
+- Trusted branch ancestry validation enabled.
+- Authorization of unmerged release commits disabled.
+- A valid release tag pattern.
+
+The centralized publication security configuration validator
+rejects missing, disabled, or unsafe release source policies.
+
+The official reporting workflow independently performs Git
+commit ancestry validation before executing official test suites
+or authorizing historical retention and publication.
+
+Publication security tests PSC-073 through PSC-076 verify
+that unsafe release source configurations are rejected.
+
 ## 12. Workflow Permission Controls
 
 The official reporting pipeline follows the principle of least privilege.
@@ -569,7 +588,8 @@ The suite uses the native Node.js test framework, synthetic security fixtures, t
 | PSC-038–040 | Official suite artifact security | 3 |
 | PSC-041–050 | Workflow permission security | 10 |
 | PSC-063–072 | Trusted release source and commit ancestry | 10 |
-| **Total planned through Step 9** | | **50** |
+| PSC-073–076 | Release source configuration enforcement | 4 |
+| **Total planned through Step 11** | | **76** |
 
 ### 17.2 Workflow Permission Regression Tests
 

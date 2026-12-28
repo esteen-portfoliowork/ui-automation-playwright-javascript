@@ -63,7 +63,7 @@ function createConfig() {
         ],
 
         releaseTagPattern:
-            '^v[0-9]+\\.[0-9]+\\.[0-9]+$',
+            '^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$',
 
         attachments: {
             allow: false,
@@ -3684,6 +3684,88 @@ test(
             result.status > 1,
 
             'An unavailable commit must produce a Git validation error.'
+        );
+    }
+);
+
+// ==========================================
+// RELEASE SOURCE SECURITY CONFIGURATION
+// ==========================================
+
+test(
+
+    'PSC-073: rejects missing release source security policy',
+
+    () => {
+
+        const config = createConfig();
+
+        delete config.releaseSource;
+
+        assert.throws(
+
+            () => validateSecurityConfig(config),
+
+            /Unsafe release source security configuration/i
+        );
+    }
+);
+
+test(
+
+    'PSC-074: rejects disabled trusted branch ancestry validation',
+
+    () => {
+
+        const config = createConfig();
+
+        config.releaseSource
+            .requireTrustedBranchAncestry = false;
+
+        assert.throws(
+
+            () => validateSecurityConfig(config),
+
+            /Unsafe release source security configuration/i
+        );
+    }
+);
+
+test(
+
+    'PSC-075: rejects authorization of unmerged release commits',
+
+    () => {
+
+        const config = createConfig();
+
+        config.releaseSource
+            .allowUnmergedCommits = true;
+
+        assert.throws(
+
+            () => validateSecurityConfig(config),
+
+            /Unsafe release source security configuration/i
+        );
+    }
+);
+
+test(
+
+    'PSC-076: rejects an unauthorized trusted branch',
+
+    () => {
+
+        const config = createConfig();
+
+        config.trustedBranch = 'feature/untrusted-release';
+
+        assert.throws(
+
+            () => validateSecurityConfig(config),
+
+            /Invalid trusted publication configuration/i
         );
     }
 );
