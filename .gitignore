@@ -97,3 +97,7 @@ reporting-integration-report/
 
 # Official History Store
 /official-history-store/
+
+# Historical Compatibility Diagnostics
+
+/historical-compatibility-diagnostics.json
