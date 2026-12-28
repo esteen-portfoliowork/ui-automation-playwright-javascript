@@ -5256,5 +5256,16 @@ test(
 
             'Sensitive dashboard data must block publication.'
         );
+
+        assert.ok(
+
+            result.findings.some(
+
+                finding =>
+                    finding.rule === 'GITHUB_TOKEN'
+            ),
+
+            'The security scanner must detect the synthetic GitHub token.'
+        );
     }
 );
