@@ -677,16 +677,6 @@ jobs:
 
       # ---------- Compatible Historical Data Diagnostics ----------
 
-      - name: 📦 Upload Historical Compatibility Diagnostics
-        id: upload_historical_compatibility
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: historical-compatibility-${{ github.run_number }}-attempt-${{ github.run_attempt }}
-          path: historical-compatibility-diagnostics.json
-          if-no-files-found: warn
-          retention-days: 14
-
       - name: 🔍 Inspect Compatible Historical Data
         if: ${{ !cancelled() }}
         shell: bash
@@ -735,14 +725,35 @@ jobs:
                   event:
                       process.env.GITHUB_EVENT_NAME ?? null,
 
+                  workflow:
+                      process.env.GITHUB_WORKFLOW ?? null,
+
+                  executionType:
+                      process.env.EXECUTION_TYPE ?? null,
+
                   browser:
                       process.env.BROWSER ?? null,
 
                   environment:
+                      process.env.ENVIRONMENT ?? null,
+
+                  testEnvironment:
                       process.env.TEST_ENV ?? null,
 
                   executionMode:
-                      process.env.EXECUTION_MODE ?? null
+                      process.env.EXECUTION_MODE ?? null,
+
+                  executedTag:
+                      process.env.EXECUTED_TAG ?? null,
+
+                  historySnapshotValidated:
+                      process.env.QA_HISTORY_SNAPSHOT_VALIDATED ?? null,
+
+                  officialEligible:
+                      process.env.OFFICIAL_REPORTING_ELIGIBLE ?? null,
+
+                  historicalRetentionEligible:
+                      process.env.HISTORICAL_RETENTION_ELIGIBLE ?? null
               },
 
               originalHistory: {
@@ -793,6 +804,16 @@ jobs:
           }, null, 2));
 
           NODE
+
+      - name: 📦 Upload Historical Compatibility Diagnostics
+        id: upload_historical_compatibility
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: historical-compatibility-${{ github.run_number }}-attempt-${{ github.run_attempt }}
+          path: historical-compatibility-diagnostics.json
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: 🔍 Inspect Historical Bootstrap Policy
         if: ${{ !cancelled() }}
@@ -945,6 +966,21 @@ jobs:
           echo "Enforcement exit code: $ENFORCEMENT_EXIT_CODE"
 
           exit "$ENFORCEMENT_EXIT_CODE"
+
+      - name: 📦 Upload Quality Gate Reports
+        id: upload_quality_gate_reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-gate-reports-${{ github.run_number }}-attempt-${{ github.run_attempt }}
+          path: |
+            quality-gates.json
+            quality-gates.md
+            quality-gate-evaluation.json
+            quality-gate-enforcement.json
+            quality-gate-enforcement.md
+          if-no-files-found: error
+          retention-days: 14
 
       - name: 🔒 Enforce Release Governance
         if: github.event_name != 'pull_request' && steps.enforce_quality_gates.outputs.status != 'WARNING'
@@ -1779,21 +1815,6 @@ jobs:
 
               core.info('New Playwright PR comment created.');
             }
-
-      - name: 📦 Upload Quality Gate Reports
-        id: upload_quality_gate_reports
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: pr-quality-gate-reports-${{ github.run_number }}
-          path: |
-            quality-gates.json
-            quality-gates.md
-            quality-gate-evaluation.json
-            quality-gate-enforcement.json
-            quality-gate-enforcement.md
-          if-no-files-found: warn
-          retention-days: 14
 
       - name: 📦 Upload Release Governance Reports
         if: always()
