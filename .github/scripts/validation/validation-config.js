@@ -80,7 +80,8 @@ const REQUIRED_JSON_FILES = [
     '.github/config/historical-retention.json',
     '.github/config/release-archives.json',
     'site/assets/js/package.json',
-    'site/data/release-archives.json'
+    'site/data/release-archives.json',
+    'site/data/multi-suite-dashboard.json'
 ];
 
 // ---------- JSON Configuration Directories ----------
