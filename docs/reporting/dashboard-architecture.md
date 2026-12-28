@@ -176,3 +176,25 @@ from official website publication.
 Persistent reporting storage branches provide
 historical data and report archives but do not
 serve as independent deployment sources.
+
+## Centralized Multi-Suite Dashboard
+
+The QA Reporting Portal presents official execution
+results from three independent automated test suites:
+
+- End-to-End
+- Reporting Integration
+- Reporting Portal
+
+The official execution overview consumes
+multi-suite-dashboard.json.
+
+Existing End-to-End application analytics continue
+to consume dashboard.json.
+
+The separation prevents Reporting Integration and
+Reporting Portal metrics from influencing application
+quality, risk, and release governance calculations.
+
+Both reporting datasets are validated before
+official GitHub Pages deployment.

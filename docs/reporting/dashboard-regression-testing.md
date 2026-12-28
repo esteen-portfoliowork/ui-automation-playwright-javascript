@@ -110,3 +110,16 @@ relative report links, published execution identity, missing catalog behavior,
 and rejection of unsafe catalog URLs. The tests identify their fixture-based
 data source. The source data is mocked; verify actual generated report
 navigation after a successful official deployment.
+
+## Multi-Suite Dashboard Regression Coverage
+
+The dedicated multi-suite-dashboard.spec.js suite
+validates official execution summary rendering,
+independent suite metrics, execution metadata,
+missing datasets, refresh behavior, and continued
+availability of existing application analytics.
+
+All controlled browser fixtures are identified
+using the FIXTURE data-source annotation.
+
+Test IDs: MSP-001 to MSP-012.

@@ -97,3 +97,11 @@ and cause official suite enforcement to fail.
 | PDO-010 to PDO-014 | Deployment security regression |
 | PSI-001 to PSI-007 | Unified report security integration |
 | PSI-009 | Rejected publication preservation |
+
+## Centralized Multi-Suite Dashboard Coverage
+
+| Test IDs | Coverage | Test File |
+| --- | --- | --- |
+| MSD-001–024 | Dashboard generation, aggregation and validation | multi-suite-dashboard.test.mjs |
+| MSP-001–012 | Multi-suite dashboard frontend regression | multi-suite-dashboard.spec.js |
+| PDO-015 | Dashboard publication workflow ordering | pages-deployment-ownership.test.js |
