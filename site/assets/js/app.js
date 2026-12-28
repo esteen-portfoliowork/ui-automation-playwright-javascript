@@ -92,6 +92,12 @@ import {
 
 } from './dashboard/detailed-reports.js';
 
+import {
+
+    initializeMultiSuiteDashboard
+
+} from './dashboard/multi-suite-dashboard.js';
+
 // ==================================================
 // 5. Dashboard Configuration
 // ==================================================
@@ -1207,4 +1213,40 @@ if (document.readyState === 'loading') {
 } else {
     initializeDetailedReports();
 	initializeHistoricalReports();
+}
+
+// ==================================================
+// Official Multi-Suite Dashboard Initialization
+// ==================================================
+
+function initializeOfficialSuiteResults() {
+
+    document
+
+        .getElementById('refresh-multi-suite')
+
+        ?.addEventListener(
+            'click',
+            initializeMultiSuiteDashboard
+        );
+
+    initializeMultiSuiteDashboard();
+}
+
+if (document.readyState === 'loading') {
+
+    document.addEventListener(
+
+        'DOMContentLoaded',
+
+        initializeOfficialSuiteResults,
+
+        { once: true }
+
+    );
+
+} else {
+
+    initializeOfficialSuiteResults();
+
 }
