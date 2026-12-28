@@ -4446,3 +4446,243 @@ test(
         );
     }
 );
+
+// ---------- Final Publication Security Validation ----------
+
+test(
+    'PSC-091: final publication security validation exists',
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(OFFICIAL_WORKFLOW);
+
+        const job = getRequiredWorkflowJob(
+            workflow,
+            'publish-official-reports'
+        );
+
+        const steps = job.steps.filter(
+            step => step.id === 'publication_security'
+        );
+
+        assert.equal(steps.length, 1);
+
+        assert.match(
+            steps[0].run,
+            /node\s+\.github\/scripts\/reporting\/validate-publication-security\.js/
+        );
+    }
+);
+
+test(
+    'PSC-092: final security validation precedes artifact inspection and deployment',
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(OFFICIAL_WORKFLOW);
+
+        const job = getRequiredWorkflowJob(
+            workflow,
+            'publish-official-reports'
+        );
+
+        const orderedSteps = [
+            'archive_integrity_validation',
+            'publication_evidence_validation',
+            'frontend_contract_validation',
+            'unified_pages_validation',
+            'publication_security',
+            'inspect_pages_artifact',
+            'configure_pages',
+            'upload_pages_artifact',
+            'superseded_execution_check',
+            'upload_publication_recovery',
+            'deployment',
+            'persist_allure_history'
+        ];
+
+        let previousIndex = -1;
+
+        for (const id of orderedSteps) {
+
+            const index = job.steps.findIndex(
+                step => step.id === id
+            );
+
+            assert.ok(
+                index > previousIndex,
+                `Missing or incorrectly ordered step: ${id}`
+            );
+
+            previousIndex = index;
+        }
+    }
+);
+
+test(
+    'PSC-093: final security validation cannot be bypassed',
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(OFFICIAL_WORKFLOW);
+
+        const job = getRequiredWorkflowJob(
+            workflow,
+            'publish-official-reports'
+        );
+
+        const step = job.steps.find(
+            entry => entry.id === 'publication_security'
+        );
+
+        assert.ok(step);
+
+        assert.ok(
+            step['continue-on-error'] === undefined ||
+            step['continue-on-error'] === false
+        );
+
+        assert.equal(step.if, undefined);
+
+        assert.match(
+            step.run,
+            /set -euo pipefail/
+        );
+
+        assert.doesNotMatch(
+            step.run,
+            /\|\|\s*true|\bexit\s+0\b/
+        );
+    }
+);
+
+// ---------- Security-Protected Publication Operations ----------
+
+const SECURITY_PROTECTED_STEPS = [
+
+    {
+        testId: 'PSC-094',
+        stepId: 'upload_pages_artifact',
+        description:
+            'Pages upload requires successful security validation'
+    },
+
+    {
+        testId: 'PSC-095',
+        stepId: 'deployment',
+        description:
+            'Pages deployment requires successful security validation'
+    },
+
+    {
+        testId: 'PSC-096',
+        stepId: 'upload_publication_recovery',
+        description:
+            'Recovery upload requires successful security validation'
+    },
+
+    {
+        testId: 'PSC-097',
+        stepId: 'persist_allure_history',
+        description:
+            'Historical persistence requires successful security validation'
+    }
+];
+
+for (const entry of SECURITY_PROTECTED_STEPS) {
+
+    test(
+        `${entry.testId}: ${entry.description}`,
+        () => {
+
+            const workflow =
+                loadWorkflowConfiguration(OFFICIAL_WORKFLOW);
+
+            const job = getRequiredWorkflowJob(
+                workflow,
+                'publish-official-reports'
+            );
+
+            const step = job.steps.find(
+                item => item.id === entry.stepId
+            );
+
+            assert.ok(
+                step,
+                `Missing workflow step: ${entry.stepId}`
+            );
+
+            const expectedConditions = [
+
+                'success()',
+
+                "steps.publication_evidence_validation.outcome == 'success'",
+
+                "steps.archive_integrity_validation.outcome == 'success'",
+
+                "steps.publication_security.outcome == 'success'"
+            ];
+
+            if (entry.stepId === 'persist_allure_history') {
+
+                expectedConditions.push(
+                    "steps.deployment.outcome == 'success'"
+                );
+            }
+
+            const actualCondition = String(step.if)
+                .replace(/^\s*\$\{\{\s*/, '')
+                .replace(/\s*\}\}\s*$/, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            assert.equal(
+                actualCondition,
+                expectedConditions.join(' && ')
+            );
+        }
+    );
+}
+
+test(
+    'PSC-098: publication summary exposes security validation outcome',
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(OFFICIAL_WORKFLOW);
+
+        const job = getRequiredWorkflowJob(
+            workflow,
+            'publish-official-reports'
+        );
+
+        const step = job.steps.find(
+            entry =>
+                entry.name?.includes(
+                    'Generate Unified Publication Summary'
+                )
+        );
+
+        assert.ok(step);
+
+        assert.equal(
+            step.env.SECURITY_OUTCOME,
+            "${{ steps.publication_security.outcome }}"
+        );
+
+        assert.match(
+            step.run,
+            /BLOCKED BY SECURITY VALIDATION/
+        );
+
+        assert.match(
+            step.run,
+            /Publication Security Validation/
+        );
+
+        assert.match(
+            step.run,
+            /\$\{SECURITY_OUTCOME:-skipped\}/
+        );
+    }
+);

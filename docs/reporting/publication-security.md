@@ -616,6 +616,31 @@ The intended behavior is:
 
 Final Pages publication security integration must be completed before the security capability is considered fully implemented.
 
+### Final Publication Security Gate
+
+The official reporting workflow performs mandatory
+publication security validation after historical archive
+integrity, publication evidence, frontend contract,
+and unified Pages validation.
+
+Security validation must complete successfully before:
+
+- GitHub Pages artifact upload.
+- Historical publication recovery artifact upload.
+- GitHub Pages deployment.
+- Persistent Allure history updates.
+
+Security validation failures block publication and
+preserve the last successfully deployed website.
+
+The publication summary distinguishes security
+validation failures from test execution failures,
+evidence validation failures, and deployment failures.
+
+Failed test results remain eligible for publication
+when all required publication and security validations
+complete successfully.
+
 ## 16. GitHub Pages Visibility
 
 The reporting portal must be treated as publicly accessible unless restricted access has been explicitly configured and verified.
