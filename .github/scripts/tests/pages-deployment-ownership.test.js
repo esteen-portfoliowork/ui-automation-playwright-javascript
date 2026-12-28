@@ -1843,3 +1843,80 @@ test(
         );
     }
 );
+
+test(
+
+    'PDO-033: official multi-suite generation and verification precede security and Pages upload',
+
+    () => {
+
+        const workflow = require('node:fs')
+            .readFileSync(
+
+                require('node:path').resolve(
+
+                    __dirname,
+
+                    '../../workflows/official-reporting.yml'
+
+                ),
+
+                'utf8'
+
+            );
+
+        const job = workflow.slice(
+
+            workflow.indexOf(
+                '    publish-official-reports:'
+            )
+
+        );
+
+        const generate = job.search(
+
+            /^\s*run:\s*node \.github\/scripts\/reporting\/generate-multi-suite-dashboard\.mjs\s*$/m
+
+        );
+
+        const evidence = job.indexOf(
+
+            'node .github/scripts/reporting/validate-publication-evidence.js'
+
+        );
+
+        const verify = job.search(
+
+            /^\s*run:\s*node \.github\/scripts\/reporting\/generate-multi-suite-dashboard\.mjs --check\s*$/m
+
+        );
+
+        const security = job.indexOf(
+
+            'node .github/scripts/reporting/validate-publication-security.js'
+
+        );
+
+        const upload = job.indexOf(
+
+            'uses: actions/upload-pages-artifact@'
+
+        );
+
+        assert.ok(
+
+            generate >= 0 &&
+
+            evidence > generate &&
+
+            verify > evidence &&
+
+            security > verify &&
+
+            upload > security
+
+        );
+
+    }
+
+);
