@@ -1546,6 +1546,18 @@ jobs:
               run: |
                 node .github/scripts/reporting/validate-pages-publication.js
 
+                   echo "Unified Pages artifact inspection completed."
+
+            # ---------- Publication Security Validation ----------
+
+            - name: 🔐 Validate Publication Security
+              id: publication_security
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                node .github/scripts/reporting/validate-publication-security.js
+
             # ---------- Unified Pages Artifact Inspection ----------
 
             - name: 📂 Inspect Unified Pages Artifact
@@ -1578,7 +1590,6 @@ jobs:
                 du -sh "$PAGES_DIR"
 
                 echo ""
-                echo "Unified Pages artifact inspection completed."
 
             # ---------- GitHub Pages Preparation ----------
 
@@ -1592,7 +1603,8 @@ jobs:
                 ${{
                     success() &&
                     steps.publication_evidence_validation.outcome == 'success' &&
-                    steps.archive_integrity_validation.outcome == 'success'
+                    steps.archive_integrity_validation.outcome == 'success' &&
+                    steps.publication_security.outcome == 'success'
                 }}
               uses: actions/upload-pages-artifact@v3
               with:
@@ -1621,7 +1633,13 @@ jobs:
 
             - name: 📦 Upload Historical Publication Recovery
               id: upload_publication_recovery
-              if: ${{ success() }}
+              if: >-
+                ${{
+                    success() &&
+                    steps.publication_evidence_validation.outcome == 'success' &&
+                    steps.archive_integrity_validation.outcome == 'success' &&
+                    steps.publication_security.outcome == 'success'
+                }}
               uses: actions/upload-artifact@v4
               with:
                 name: official-pages-recovery-attempt-${{ github.run_attempt }}
@@ -1637,7 +1655,8 @@ jobs:
                 ${{
                     success() &&
                     steps.publication_evidence_validation.outcome == 'success' &&
-                    steps.archive_integrity_validation.outcome == 'success'
+                    steps.archive_integrity_validation.outcome == 'success' &&
+                    steps.publication_security.outcome == 'success'
                 }}
               uses: actions/deploy-pages@v4
 
@@ -1648,7 +1667,9 @@ jobs:
               if: >-
                 ${{
                     success() &&
+                    steps.publication_evidence_validation.outcome == 'success' &&
                     steps.archive_integrity_validation.outcome == 'success' &&
+                    steps.publication_security.outcome == 'success' &&
                     steps.deployment.outcome == 'success'
                 }}
               shell: bash
@@ -1712,6 +1733,7 @@ jobs:
                 EVIDENCE_VALIDATION_OUTCOME: ${{ steps.publication_evidence_validation.outcome }}
                 FRONTEND_OUTCOME: ${{ steps.frontend_contract_validation.outcome }}
                 VALIDATION_OUTCOME: ${{ steps.unified_pages_validation.outcome }}
+                SECURITY_OUTCOME: ${{ steps.publication_security.outcome }}
 
                 # ---------- Publication Validation Diagnostics ----------
 
@@ -1768,6 +1790,21 @@ jobs:
                         echo "**Publication Status: BLOCKED BY PAGES VALIDATION**"
                         echo ""
                         echo "The unified Pages publication failed validation."
+
+                    elif [[ "$SECURITY_OUTCOME" == "failure" ]]; then
+
+                        echo "**Publication Status: BLOCKED BY SECURITY VALIDATION**"
+                        echo ""
+                        echo "The publication failed mandatory security validation."
+                        echo "GitHub Pages deployment and Allure history persistence were blocked."
+                        echo "The last successfully deployed website remains unchanged."
+
+                    elif [[ "$ARCHIVE_INTEGRITY_OUTCOME" == "failure" ]]; then
+
+                        echo "**Publication Status: BLOCKED BY ARCHIVE INTEGRITY VALIDATION**"
+                        echo ""
+                        echo "Historical archive integrity could not be verified."
+                        echo "The last successfully deployed website remains unchanged."
 
                     elif [[ "$SUPERSEDED_OUTCOME" == "failure" ]]; then
 
@@ -1829,6 +1866,7 @@ jobs:
                     echo "| Publication Diagnostics Upload | ${DIAGNOSTICS_UPLOAD_OUTCOME:-skipped} |"
                     echo "| Frontend Contract Validation | ${FRONTEND_OUTCOME:-skipped} |"
                     echo "| Unified Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
+                    echo "| Publication Security Validation | ${SECURITY_OUTCOME:-skipped} |"
                     echo "| Artifact Inspection | ${INSPECTION_OUTCOME:-skipped} |"
                     echo "| GitHub Pages Configuration | ${CONFIGURATION_OUTCOME:-skipped} |"
                     echo "| Pages Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
@@ -1848,6 +1886,8 @@ jobs:
                     echo "| Evidence Validation | ${EVIDENCE_VALIDATION_OUTCOME:-skipped} |"
                     echo "| Frontend Validation | ${FRONTEND_OUTCOME:-skipped} |"
                     echo "| Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
+                    echo "| Security Validation | ${SECURITY_OUTCOME:-skipped} |"
+                    echo "| Archive Integrity Validation | ${ARCHIVE_INTEGRITY_OUTCOME:-skipped} |"
                     echo "| Diagnostics Upload | ${DIAGNOSTICS_UPLOAD_OUTCOME:-skipped} |"
                     echo ""
 
