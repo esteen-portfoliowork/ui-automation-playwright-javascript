@@ -67,7 +67,7 @@ jobs:
             # ---------- Shared Official Context ----------
 
             - name: 📥 Download Official Execution Context
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@v8
               with:
                 name: official-execution-context-attempt-${{ github.run_attempt }}
                 path: official-reporting-results
