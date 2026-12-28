@@ -131,19 +131,41 @@ jobs:
 
       - name: 🎛️ Generate Variables
         if: always()
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_BROWSER: ${{ inputs.browser }}
+          INPUT_ENVIRONMENT: ${{ inputs.environment }}
+          INPUT_EXECUTION_MODE: ${{ inputs.execution_mode }}
+          INPUT_WORKERS: ${{ inputs.workers }}
+          INPUT_RETRIES: ${{ inputs.retries }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "EXECUTED_TAG=${{ github.event.inputs.tag }}" >> $GITHUB_ENV
-            echo "BROWSER=${{ github.event.inputs.browser || 'all' }}" >> $GITHUB_ENV
-            echo "ENVIRONMENT=${{ github.event.inputs.environment }}" >> $GITHUB_ENV
-          elif [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "EXECUTED_TAG=PR Validation (All Tests)" >> $GITHUB_ENV
-            echo "BROWSER=chromium" >> $GITHUB_ENV
-            echo "ENVIRONMENT=$TEST_ENV" >> "$GITHUB_ENV"
+          set -euo pipefail
+
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+
+            echo "EXECUTED_TAG=$INPUT_TAG" >> "$GITHUB_ENV"
+            echo "BROWSER=$INPUT_BROWSER" >> "$GITHUB_ENV"
+            echo "ENVIRONMENT=$INPUT_ENVIRONMENT" >> "$GITHUB_ENV"
+            echo "TEST_ENV=$INPUT_ENVIRONMENT" >> "$GITHUB_ENV"
+            echo "EXECUTION_MODE=$INPUT_EXECUTION_MODE" >> "$GITHUB_ENV"
+            echo "WORKERS=$INPUT_WORKERS" >> "$GITHUB_ENV"
+            echo "RETRIES=$INPUT_RETRIES" >> "$GITHUB_ENV"
+
           else
-            echo "EXECUTED_TAG=Push Validation (All Tests)" >> $GITHUB_ENV
-            echo "BROWSER=chromium" >> $GITHUB_ENV
+
+            if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+              echo "EXECUTED_TAG=PR Validation (All Tests)" >> "$GITHUB_ENV"
+            else
+              echo "EXECUTED_TAG=Push Validation (All Tests)" >> "$GITHUB_ENV"
+            fi
+
+            echo "BROWSER=chromium" >> "$GITHUB_ENV"
             echo "ENVIRONMENT=$TEST_ENV" >> "$GITHUB_ENV"
+            echo "EXECUTION_MODE=headless" >> "$GITHUB_ENV"
+            echo "WORKERS=2" >> "$GITHUB_ENV"
+            echo "RETRIES=1" >> "$GITHUB_ENV"
+
           fi
 
       - name: 🧾 Capture Pull Request Details
@@ -475,37 +497,47 @@ jobs:
 
       - name: ▶️ Execute Playwright Tests
         id: execute_playwright_tests
+        shell: bash
+        env:
+          INPUT_FOLDER: ${{ inputs.folder }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          CMD="npx playwright test"
+          set -euo pipefail
 
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          CMD=(npx playwright test)
 
-            CMD="$CMD ${{ inputs.folder }}"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
 
-            if [ "${{ inputs.tag }}" != "@all" ]; then
-              CMD="$CMD --grep '${{ inputs.tag }}'"
+            CMD+=("$INPUT_FOLDER")
+
+            if [[ "$INPUT_TAG" != "@all" ]]; then
+              CMD+=(--grep "$INPUT_TAG")
             fi
-
-            CMD="$CMD --project=${{ inputs.browser }}"
-            CMD="$CMD --workers=${{ inputs.workers }}"
-            CMD="$CMD --retries=${{ inputs.retries }}"
-
-            if [ "${{ inputs.execution_mode }}" = "headed" ]; then
-              CMD="$CMD --headed"
-            fi
-
-          elif [ "${{ github.event_name }}" = "pull_request" ]; then
-
-            CMD="$CMD --project=chromium"
 
           fi
 
-          # Exclude tests tagged with @skip from every workflow execution
-          CMD="$CMD --grep-invert '@skip'"
+          # ---------- Execution Configuration ----------
+
+          CMD+=(--project="$BROWSER")
+          CMD+=(--workers="$WORKERS")
+          CMD+=(--retries="$RETRIES")
+
+          if [[ "$EXECUTION_MODE" == "headed" ]]; then
+            CMD+=(--headed)
+          fi
+
+          # ---------- Excluded Tests ----------
+
+          CMD+=(--grep-invert "@skip")
+
+          # ---------- Execute Tests ----------
 
           echo "Executing command:"
-          echo "$CMD"
-          eval "$CMD"
+          printf '%q ' "${CMD[@]}"
+          printf '\n'
+
+          "${CMD[@]}"
+
         continue-on-error: true
 
       - name: 🏁 Capture Execution End
@@ -693,7 +725,8 @@ jobs:
           );
 
           const {
-              resolveStabilityHistory
+              resolveStabilityHistory,
+              resolveCurrentEndToEndExecution
           } = require(
               './.github/scripts/core/stability-history'
           );
@@ -718,7 +751,52 @@ jobs:
                   historyFile
               });
 
+          let currentConfiguration = null;
+          let configurationError = null;
+
+          try {
+
+              const current =
+                  resolveCurrentEndToEndExecution();
+
+              currentConfiguration =
+                  current.configuration;
+
+          } catch (error) {
+
+              configurationError =
+                  error.message;
+          }
+
+          const historicalConfigurations =
+              (segmented.records ?? [])
+
+                  .filter(record =>
+                      record.suiteId === 'end-to-end'
+                  )
+
+                  .map(record => ({
+
+                      runId: record.runId,
+
+                      executionType:
+                          record.executionType,
+
+                      generatedAt:
+                          record.generatedAt,
+
+                      configuration:
+                          record.configuration
+
+                  }));
+
           console.log(JSON.stringify({
+
+              currentConfiguration,
+
+              configurationError,
+
+              historicalConfigurations,
 
               execution: {
 
