@@ -199,7 +199,7 @@ const REUSABLE_WORKFLOW = path.join(
 
 // ---------- Extract Actual Workflow Scanner ----------
 
-function getWorkflowScanner(command) {
+function getWorkflowScanner(stepId, command) {
 
     const workflow = fs.readFileSync(
 
@@ -208,7 +208,36 @@ function getWorkflowScanner(command) {
         'utf8'
     );
 
-    const lines = workflow.split(/\r?\n/);
+    // ---------- Identify Workflow Steps ----------
+
+    const steps = workflow.split(
+        /(?=^ {12}- name:)/m
+    );
+
+    // ---------- Locate Authorized Workflow Step ----------
+
+    const matchingSteps = steps.filter(content =>
+
+        content.split(/\r?\n/).some(line =>
+
+            line.trim() === `id: ${stepId}`
+        )
+    );
+
+    assert.equal(
+
+        matchingSteps.length,
+
+        1,
+
+        `Expected exactly one workflow step: ${stepId}`
+    );
+
+    const step = matchingSteps[0];
+
+    // ---------- Extract Scanner Command ----------
+
+    const lines = step.split(/\r?\n/);
 
     const start = lines.findIndex(
 
@@ -219,8 +248,10 @@ function getWorkflowScanner(command) {
 
         start >= 0,
 
-        `Workflow scanner command is missing: ${command}`
+        `Scanner command is missing in step ${stepId}: ${command}`
     );
+
+    // ---------- Locate Scanner Terminator ----------
 
     const end = lines.findIndex(
 
@@ -235,8 +266,10 @@ function getWorkflowScanner(command) {
 
         end > start,
 
-        'Workflow scanner terminator is missing.'
+        `Scanner terminator is missing in step ${stepId}.`
     );
+
+    // ---------- Return Actual Scanner Implementation ----------
 
     return lines.slice(
 
@@ -252,6 +285,8 @@ function getWorkflowScanner(command) {
 function runAllureScanner(root) {
 
     const scanner = getWorkflowScanner(
+
+        'detailed_report',
 
         `node - "$ALLURE_RESULTS" <<'NODE'`
     );
@@ -312,6 +347,8 @@ function runSuiteArtifactScanner(t, files) {
         { recursive: true }
     );
 
+    // ---------- Create Synthetic Artifact Fixtures ----------
+
     for (const [name, content] of Object.entries(files)) {
 
         writeFile(
@@ -324,8 +361,7 @@ function runSuiteArtifactScanner(t, files) {
         );
     }
 
-    // Make the existing security utility available
-    // to the scanner inside the temporary workspace.
+    // ---------- Prepare Publication Security Utility ----------
 
     const utility = path.join(
 
@@ -349,10 +385,16 @@ function runSuiteArtifactScanner(t, files) {
         fs.readFileSync(utility)
     );
 
+    // ---------- Extract Correct Security Scanner ----------
+
     const scanner = getWorkflowScanner(
+
+        'suite_artifact_security',
 
         `node --input-type=commonjs <<'NODE'`
     );
+
+    // ---------- Execute Security Scanner ----------
 
     const result = spawnSync(
 
