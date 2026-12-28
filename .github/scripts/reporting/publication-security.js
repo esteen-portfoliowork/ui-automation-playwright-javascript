@@ -23,13 +23,27 @@ function validateSecurityConfig(config) {
         !config.trustedRepository ||
         typeof config.trustedWorkflow !== 'string' ||
         !config.trustedWorkflow ||
-        typeof config.trustedBranch !== 'string' ||
-        !config.trustedBranch
+        config.trustedBranch !== 'main'
     ) {
         throw new Error(
             'Invalid trusted publication configuration.'
         );
     }
+
+    // ---------- Trusted Release Source Policy ----------
+
+    if (
+        config.releaseSource
+            ?.requireTrustedBranchAncestry !== true ||
+        config.releaseSource
+            ?.allowUnmergedCommits !== false
+    ) {
+        throw new Error(
+            'Unsafe release source security configuration.'
+        );
+    }
+
+    // ---------- Execution Eligibility Policy ----------
 
     if (
         !Array.isArray(config.allowedEvents) ||
@@ -40,13 +54,27 @@ function validateSecurityConfig(config) {
         );
     }
 
+    // ---------- Publication Security Policy ----------
+
     if (
         config.attachments?.allow !== false ||
-        config.archiveProtection?.protectExistingArchives !== true ||
+        config.archiveProtection
+            ?.protectExistingArchives !== true ||
         config.pages?.visibilityPolicy !== 'PUBLIC_SAFE_ONLY'
     ) {
         throw new Error(
             'Unsafe publication security configuration.'
+        );
+    }
+
+    // ---------- Release Tag Pattern ----------
+
+    if (
+        typeof config.releaseTagPattern !== 'string' ||
+        !config.releaseTagPattern
+    ) {
+        throw new Error(
+            'Invalid release tag security configuration.'
         );
     }
 
