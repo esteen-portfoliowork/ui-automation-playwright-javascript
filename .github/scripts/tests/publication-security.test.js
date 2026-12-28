@@ -22,6 +22,15 @@ const {
 
 } = require('../reporting/publication-security');
 
+const {
+
+    validateArchiveIdentifier,
+    validateArchiveCatalogConsistency,
+    assertIdenticalArchiveInventories,
+    determineAuthorizedArchiveRemovals
+
+} = require('../reporting/retain-allure-reports');
+
 // ---------- Test Constants ----------
 
 const REPOSITORY = 'example/qa-framework';
@@ -892,6 +901,69 @@ function createGitHistory(t) {
 
         trustedMainSha
     };
+}
+
+// ---------- Historical Archive Security Fixtures ----------
+
+function createArchiveEntry(
+    runId = '100',
+    runAttempt = '1'
+) {
+
+    return {
+
+        repository: 'example/qa-framework',
+
+        runId: String(runId),
+
+        runAttempt: String(runAttempt),
+
+        executionType: 'SCHEDULED',
+
+        releaseTag: null,
+
+        generatedAt: '2026-12-28T00:00:00Z',
+
+        status: 'PASSED'
+    };
+}
+
+function createProtectedArchive(
+    archiveRoot,
+    runId = '100',
+    runAttempt = '1'
+) {
+
+    const entry = createArchiveEntry(
+
+        runId,
+
+        runAttempt
+    );
+
+    const id =
+        `run-${runId}-attempt-${runAttempt}`;
+
+    for (const suiteId of [
+
+        'end-to-end',
+
+        'reporting-integration',
+
+        'reporting-portal'
+    ]) {
+
+        writeFile(
+
+            archiveRoot,
+
+            `${id}/${suiteId}/index.html`,
+
+            '<html>Historical report</html>'
+        );
+    }
+
+    return entry;
 }
 
 // ==========================================
@@ -3766,6 +3838,611 @@ test(
             () => validateSecurityConfig(config),
 
             /Invalid trusted publication configuration/i
+        );
+    }
+);
+
+// ==========================================
+// HISTORICAL ARCHIVE SECURITY
+// ==========================================
+
+test(
+
+    'PSC-077: accepts valid historical archive identifiers',
+
+    () => {
+
+        assert.equal(
+
+            validateArchiveIdentifier(
+                'run-100-attempt-1'
+            ),
+
+            'run-100-attempt-1'
+        );
+    }
+);
+
+test(
+
+    'PSC-078: rejects unsafe historical archive identifiers',
+
+    () => {
+
+        for (const id of [
+
+            '../archive',
+
+            '../../main',
+
+            '/archive',
+
+            'run-0-attempt-1',
+
+            'run-100-attempt-0',
+
+            'run-100-attempt-1/extra',
+
+            'run-100-attempt-1\\extra',
+
+            'unknown',
+
+            null
+        ]) {
+
+            assert.throws(
+
+                () => validateArchiveIdentifier(id),
+
+                /Invalid historical archive identifier/i
+            );
+        }
+    }
+);
+
+test(
+
+    'PSC-079: accepts identical archive inventories',
+
+    () => {
+
+        const existing = {
+
+            'end-to-end/index.html': 'hash-a',
+
+            'reporting-portal/index.html': 'hash-b'
+        };
+
+        const incoming = {
+
+            'reporting-portal/index.html': 'hash-b',
+
+            'end-to-end/index.html': 'hash-a'
+        };
+
+        assert.equal(
+
+            assertIdenticalArchiveInventories(
+
+                existing,
+
+                incoming
+            ),
+
+            true
+        );
+    }
+);
+
+test(
+
+    'PSC-080: rejects modified existing archive content',
+
+    () => {
+
+        assert.throws(
+
+            () => assertIdenticalArchiveInventories(
+
+                {
+
+                    'index.html': 'original-hash'
+                },
+
+                {
+
+                    'index.html': 'modified-hash'
+                }
+            ),
+
+            /Existing archive content mismatch/i
+        );
+    }
+);
+
+test(
+
+    'PSC-081: rejects deleted existing archive files',
+
+    () => {
+
+        assert.throws(
+
+            () => assertIdenticalArchiveInventories(
+
+                {
+
+                    'index.html': 'hash-a',
+
+                    'data.json': 'hash-b'
+                },
+
+                {
+
+                    'index.html': 'hash-a'
+                }
+            ),
+
+            /Existing archive content mismatch/i
+        );
+    }
+);
+
+test(
+
+    'PSC-082: rejects additional existing archive files',
+
+    () => {
+
+        assert.throws(
+
+            () => assertIdenticalArchiveInventories(
+
+                {
+
+                    'index.html': 'hash-a'
+                },
+
+                {
+
+                    'index.html': 'hash-a',
+
+                    'extra.json': 'hash-b'
+                }
+            ),
+
+            /Existing archive content mismatch/i
+        );
+    }
+);
+
+test(
+
+    'PSC-083: accepts consistent historical archive catalog',
+
+    t => {
+
+        const root = createWorkspace(t);
+
+        const archiveRoot = path.join(
+            root,
+            'archives'
+        );
+
+        const entry = createProtectedArchive(
+            archiveRoot
+        );
+
+        assert.doesNotThrow(
+
+            () => validateArchiveCatalogConsistency(
+
+                archiveRoot,
+
+                [entry]
+            )
+        );
+    }
+);
+
+test(
+
+    'PSC-084: rejects missing registered historical archive',
+
+    t => {
+
+        const root = createWorkspace(t);
+
+        const archiveRoot = path.join(
+            root,
+            'archives'
+        );
+
+        fs.mkdirSync(archiveRoot);
+
+        assert.throws(
+
+            () => validateArchiveCatalogConsistency(
+
+                archiveRoot,
+
+                [createArchiveEntry()]
+            ),
+
+            /Registered historical archive is missing/i
+        );
+    }
+);
+
+test(
+
+    'PSC-085: rejects unregistered historical archive',
+
+    t => {
+
+        const root = createWorkspace(t);
+
+        const archiveRoot = path.join(
+            root,
+            'archives'
+        );
+
+        createProtectedArchive(archiveRoot);
+
+        assert.throws(
+
+            () => validateArchiveCatalogConsistency(
+
+                archiveRoot,
+
+                []
+            ),
+
+            /Unregistered historical archive detected/i
+        );
+    }
+);
+
+test(
+
+    'PSC-086: rejects duplicate historical archive identifiers',
+
+    t => {
+
+        const root = createWorkspace(t);
+
+        const archiveRoot = path.join(
+            root,
+            'archives'
+        );
+
+        const entry = createProtectedArchive(
+            archiveRoot
+        );
+
+        assert.throws(
+
+            () => validateArchiveCatalogConsistency(
+
+                archiveRoot,
+
+                [
+                    entry,
+                    { ...entry }
+                ]
+            ),
+
+            /Duplicate historical archive identifier/i
+        );
+    }
+);
+
+test(
+
+    'PSC-087: identifies only authorized retention removals',
+
+    () => {
+
+        const first = createArchiveEntry('100');
+
+        const second = createArchiveEntry('101');
+
+        const third = createArchiveEntry('102');
+
+        const removed =
+            determineAuthorizedArchiveRemovals(
+
+                [
+                    first,
+                    second,
+                    third
+                ],
+
+                [
+                    second,
+                    third
+                ]
+            );
+
+        assert.deepEqual(
+
+            removed,
+
+            ['run-100-attempt-1']
+        );
+    }
+);
+
+test(
+
+    'PSC-088: archive integrity validation precedes publication',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const job =
+            getRequiredWorkflowJob(
+
+                workflow,
+
+                'publish-official-reports'
+            );
+
+        const prepareIndex =
+            job.steps.findIndex(
+
+                step =>
+                    step.id ===
+                        'prepare_historical_reports'
+            );
+
+        const integrityIndex =
+            job.steps.findIndex(
+
+                step =>
+                    step.id ===
+                        'archive_integrity_validation'
+            );
+
+        const evidenceIndex =
+            job.steps.findIndex(
+
+                step =>
+                    step.id ===
+                        'publication_evidence_validation'
+            );
+
+        const uploadIndex =
+            job.steps.findIndex(
+
+                step =>
+                    step.id ===
+                        'upload_pages_artifact'
+            );
+
+        const deployIndex =
+            job.steps.findIndex(
+
+                step =>
+                    step.id === 'deployment'
+            );
+
+        assert.ok(prepareIndex >= 0);
+
+        assert.ok(
+            integrityIndex > prepareIndex
+        );
+
+        assert.ok(
+            evidenceIndex > integrityIndex
+        );
+
+        assert.ok(
+            uploadIndex > evidenceIndex
+        );
+
+        assert.ok(
+            deployIndex > uploadIndex
+        );
+
+        const validation =
+            job.steps[integrityIndex];
+
+        assert.ok(
+
+            validation['continue-on-error'] === undefined ||
+
+            validation['continue-on-error'] === false
+        );
+
+        assert.equal(
+
+            validation.if,
+
+            undefined
+        );
+
+        assert.match(
+
+            validation.run,
+
+            /set -euo pipefail/
+        );
+    }
+);
+
+test(
+
+    'PSC-089: Pages upload and deployment require archive integrity validation',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const job =
+            getRequiredWorkflowJob(
+
+                workflow,
+
+                'publish-official-reports'
+            );
+
+        const expectedCondition = [
+
+            "${{ success() &&",
+
+            "steps.publication_evidence_validation.outcome == 'success' &&",
+
+            "steps.archive_integrity_validation.outcome == 'success' }}"
+
+        ].join(' ');
+
+        for (const id of [
+
+            'upload_pages_artifact',
+
+            'deployment'
+        ]) {
+
+            const step = job.steps.find(
+
+                step => step.id === id
+            );
+
+            assert.ok(
+
+                step,
+
+                `Missing publication step: ${id}`
+            );
+
+            assert.equal(
+
+                typeof step.if,
+
+                'string'
+            );
+
+            const condition = step.if
+
+                .replace(/\s+/g, ' ')
+
+                .trim();
+
+            assert.equal(
+
+                condition,
+
+                expectedCondition,
+
+                `${id} must require successful evidence and archive integrity validation.`
+            );
+        }
+    }
+);
+
+test(
+
+    'PSC-090: historical persistence requires successful archive integrity validation',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const job =
+            getRequiredWorkflowJob(
+
+                workflow,
+
+                'publish-official-reports'
+            );
+
+        const step = job.steps.find(
+
+            step =>
+                step.id === 'persist_allure_history'
+        );
+
+        assert.ok(
+
+            step,
+
+            'Historical persistence step is missing.'
+        );
+
+        const expectedCondition = [
+
+            "${{ success() &&",
+
+            "steps.archive_integrity_validation.outcome == 'success' &&",
+
+            "steps.deployment.outcome == 'success' }}"
+
+        ].join(' ');
+
+        assert.equal(
+
+            typeof step.if,
+
+            'string'
+        );
+
+        assert.equal(
+
+            step.if.replace(/\s+/g, ' ').trim(),
+
+            expectedCondition,
+
+            'Historical persistence must require successful archive validation and deployment.'
+        );
+
+        assert.match(
+
+            step.run,
+
+            /git\s+-C\s+"\$STORE"\s+add\s+-A\s+--/,
+
+            'Historical persistence must restrict staged files.'
+        );
+
+        assert.match(
+
+            step.run,
+
+            /archive-catalog\.json/
+        );
+
+        assert.match(
+
+            step.run,
+
+            /archives\//
+        );
+
+        const normalizedScript = step.run.replace(
+
+            /\\\r?\n/g,
+
+            ' '
+        );
+
+        assert.doesNotMatch(
+
+            normalizedScript,
+
+            /\bgit\b[^\r\n]*\bpush\b[^\r\n]*(?:--force(?:-with-lease|-if-includes)?|-f\b)/,
+
+            'Historical persistence must not use force pushes.'
         );
     }
 );
