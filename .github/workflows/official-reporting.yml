@@ -36,11 +36,23 @@ jobs:
 
         if: >-
             ${{
-                github.event_name == 'schedule' ||
+                github.repository == 'esteen-portfoliowork/ui-automation-playwright-javascript' &&
+                github.workflow_ref == format(
+                    '{0}/.github/workflows/official-reporting.yml@{1}',
+                    github.repository,
+                    github.ref
+                ) &&
                 (
-                    github.event_name == 'push' &&
-                    github.ref_type == 'tag' &&
-                    github.event.deleted != true
+                    (
+                        github.event_name == 'schedule' &&
+                        github.ref == 'refs/heads/main'
+                    ) ||
+                    (
+                        github.event_name == 'push' &&
+                        github.ref_type == 'tag' &&
+                        startsWith(github.ref, 'refs/tags/v') &&
+                        github.event.deleted != true
+                    )
                 )
             }}
 
@@ -48,7 +60,13 @@ jobs:
 
         timeout-minutes: 20
 
+        permissions:
+            contents: read
+
         outputs:
+
+            trusted_execution:
+                ${{ steps.trusted_execution.outputs.authorized }}
 
             execution_type:
                 ${{ steps.execution_context.outputs.execution_type }}
@@ -99,6 +117,83 @@ jobs:
                 ${{ steps.execution_context.outputs.excluded_tag }}
 
         steps:
+
+            # ---------- Trusted Execution Authorization ----------
+
+            - name: 🛡️ Verify Trusted Execution Source
+              id: trusted_execution
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                EXPECTED_REPOSITORY="esteen-portfoliowork/ui-automation-playwright-javascript"
+
+                EXPECTED_WORKFLOW="${EXPECTED_REPOSITORY}/.github/workflows/official-reporting.yml@${GITHUB_REF}"
+
+                if [[ "$GITHUB_REPOSITORY" != "$EXPECTED_REPOSITORY" ]]; then
+
+                    echo "::error::Untrusted repository."
+                    exit 1
+
+                fi
+
+                if [[ "$GITHUB_WORKFLOW_REF" != "$EXPECTED_WORKFLOW" ]]; then
+
+                    echo "::error::Untrusted reporting workflow."
+                    exit 1
+
+                fi
+
+                case "$GITHUB_EVENT_NAME" in
+
+                    schedule)
+
+                        if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+
+                            echo "::error::Scheduled execution must use the trusted main branch."
+                            exit 1
+
+                        fi
+
+                        ;;
+
+                    push)
+
+                        if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
+
+                            echo "::error::Official push execution must use a release tag."
+                            exit 1
+
+                        fi
+
+                        if [[ ! "$GITHUB_REF" =~ ^refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+
+                            echo "::error::Untrusted or invalid release tag."
+                            exit 1
+
+                        fi
+
+                        if [[ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH")" != "false" ]]; then
+
+                            echo "::error::Deleted release tags are not authorized."
+                            exit 1
+
+                        fi
+
+                        ;;
+
+                    *)
+
+                        echo "::error::Unauthorized reporting execution event."
+                        exit 1
+
+                        ;;
+
+                esac
+
+                echo "authorized=true" >> "$GITHUB_OUTPUT"
+
+                echo "Trusted execution source verified."
 
             # ---------- Repository Preparation ----------
 
@@ -196,6 +291,7 @@ jobs:
               if: ${{ !cancelled() }}
               shell: bash
               env:
+                TRUSTED_EXECUTION: ${{ steps.trusted_execution.outputs.authorized }}
                 EXECUTION_TYPE: ${{ steps.execution_context.outputs.execution_type }}
                 OFFICIAL_ELIGIBLE: ${{ steps.execution_context.outputs.official_eligible }}
                 PUBLICATION_ELIGIBLE: ${{ steps.execution_context.outputs.publication_eligible }}
@@ -216,6 +312,7 @@ jobs:
                     echo "| Workflow Run ID | $GITHUB_RUN_ID |"
                     echo "| Run Attempt | $GITHUB_RUN_ATTEMPT |"
                     echo "| Execution Type | ${EXECUTION_TYPE:-UNKNOWN} |"
+                    echo "| Trusted Execution | ${TRUSTED_EXECUTION:-false} |"
                     echo "| Official Eligible | ${OFFICIAL_ELIGIBLE:-false} |"
                     echo "| Publication Eligible | ${PUBLICATION_ELIGIBLE:-false} |"
                     echo "| Historical Retention Eligible | ${HISTORY_ELIGIBLE:-false} |"
@@ -232,7 +329,7 @@ jobs:
                 } >> "$GITHUB_STEP_SUMMARY"
 
 
-    # ==========================================
+        # ==========================================
     # OFFICIAL END-TO-END EXECUTION
     # ==========================================
 
@@ -246,10 +343,14 @@ jobs:
         if: >-
             ${{
                 needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.trusted_execution == 'true' &&
                 needs.validate-execution.outputs.official_eligible == 'true' &&
                 needs.validate-execution.outputs.publication_eligible == 'true' &&
                 needs.validate-execution.outputs.historical_retention_eligible == 'true'
             }}
+
+        permissions:
+            contents: read
 
         uses: ./.github/workflows/reusable-official-suite.yml
 
@@ -264,7 +365,7 @@ jobs:
                 ${{ needs.validate-execution.outputs.browser }}
 
 
-    # ==========================================
+        # ==========================================
     # OFFICIAL REPORTING INTEGRATION EXECUTION
     # ==========================================
 
@@ -278,10 +379,14 @@ jobs:
         if: >-
             ${{
                 needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.trusted_execution == 'true' &&
                 needs.validate-execution.outputs.official_eligible == 'true' &&
                 needs.validate-execution.outputs.publication_eligible == 'true' &&
                 needs.validate-execution.outputs.historical_retention_eligible == 'true'
             }}
+
+        permissions:
+            contents: read
 
         uses: ./.github/workflows/reusable-official-suite.yml
 
@@ -296,7 +401,7 @@ jobs:
                 ${{ needs.validate-execution.outputs.browser }}
 
 
-    # ==========================================
+        # ==========================================
     # OFFICIAL REPORTING PORTAL EXECUTION
     # ==========================================
 
@@ -310,10 +415,14 @@ jobs:
         if: >-
             ${{
                 needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.trusted_execution == 'true' &&
                 needs.validate-execution.outputs.official_eligible == 'true' &&
                 needs.validate-execution.outputs.publication_eligible == 'true' &&
                 needs.validate-execution.outputs.historical_retention_eligible == 'true'
             }}
+
+        permissions:
+            contents: read
 
         uses: ./.github/workflows/reusable-official-suite.yml
 
@@ -350,6 +459,7 @@ jobs:
             ${{
                 !cancelled() &&
                 needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.trusted_execution == 'true' &&
                 needs.validate-execution.outputs.official_eligible == 'true' &&
                 needs.validate-execution.outputs.publication_eligible == 'true' &&
                 needs.validate-execution.outputs.historical_retention_eligible == 'true'
@@ -358,6 +468,9 @@ jobs:
         runs-on: ubuntu-latest
 
         timeout-minutes: 15
+
+        permissions:
+            contents: read
 
         env:
 
@@ -390,7 +503,11 @@ jobs:
             # ---------- Execution Identity Validation ----------
 
             - name: 🛡️ Verify Official Execution Identity
+              id: aggregation_identity_validation
               shell: bash
+              env:
+                EXPECTED_EXECUTION_TYPE: ${{ needs.validate-execution.outputs.execution_type }}
+                EXPECTED_RELEASE_TAG: ${{ needs.validate-execution.outputs.release_tag }}
               run: |
                 node --input-type=commonjs <<'NODE'
 
@@ -402,6 +519,16 @@ jobs:
                         'utf8'
                     )
                 );
+
+                if (
+                    !context ||
+                    typeof context !== 'object' ||
+                    Array.isArray(context)
+                ) {
+                    throw new Error(
+                        'Invalid official execution context.'
+                    );
+                }
 
                 const expected = {
 
@@ -415,8 +542,10 @@ jobs:
                         process.env.GITHUB_RUN_ATTEMPT,
 
                     commitSha:
-                        process.env.SOURCE_SHA
+                        process.env.SOURCE_SHA,
 
+                    executionType:
+                        process.env.EXPECTED_EXECUTION_TYPE
                 };
 
                 for (
@@ -431,6 +560,53 @@ jobs:
 
                         throw new Error(
                             `Official execution identity mismatch: ${field}`
+                        );
+                    }
+                }
+
+                const authorizedExecutionTypes = [
+
+                    'SCHEDULED',
+
+                    'RELEASE_TAG'
+                ];
+
+                if (
+                    !authorizedExecutionTypes.includes(
+                        context.executionType
+                    )
+                ) {
+
+                    throw new Error(
+                        'Unauthorized execution type.'
+                    );
+                }
+
+                if (
+                    context.executionType === 'SCHEDULED' &&
+                    process.env.GITHUB_EVENT_NAME !== 'schedule'
+                ) {
+
+                    throw new Error(
+                        'Scheduled execution event mismatch.'
+                    );
+                }
+
+                if (
+                    context.executionType === 'RELEASE_TAG'
+                ) {
+
+                    if (
+                        process.env.GITHUB_EVENT_NAME !== 'push' ||
+                        !process.env.EXPECTED_RELEASE_TAG ||
+                        context.releaseTag !==
+                            process.env.EXPECTED_RELEASE_TAG ||
+                        process.env.GITHUB_REF !==
+                            `refs/tags/${context.releaseTag}`
+                    ) {
+
+                        throw new Error(
+                            'Release execution identity mismatch.'
                         );
                     }
                 }
@@ -475,6 +651,7 @@ jobs:
               if: >-
                 ${{
                     !cancelled() &&
+                    steps.aggregation_identity_validation.outcome == 'success' &&
                     hashFiles('official-reporting-results/multi-suite-manifest.json') != ''
                 }}
               uses: actions/upload-artifact@v4
@@ -686,6 +863,9 @@ jobs:
             ${{
                 !cancelled() &&
                 needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.trusted_execution == 'true' &&
+                needs.validate-execution.outputs.official_eligible == 'true' &&
+                needs.validate-execution.outputs.publication_eligible == 'true' &&
                 needs.validate-execution.outputs.historical_retention_eligible == 'true' &&
                 contains(fromJSON('["success","failure"]'), needs.aggregate-official-results.result) &&
                 contains(fromJSON('["success","failure"]'), needs.official-end-to-end.result) &&
@@ -960,8 +1140,10 @@ jobs:
                 !cancelled() &&
                 vars.QA_PUBLISH_DETAILED_REPORTS == 'true' &&
                 needs.validate-execution.result == 'success' &&
+                needs.validate-execution.outputs.trusted_execution == 'true' &&
                 needs.validate-execution.outputs.official_eligible == 'true' &&
                 needs.validate-execution.outputs.publication_eligible == 'true' &&
+                needs.validate-execution.outputs.historical_retention_eligible == 'true' &&
                 needs.retain-official-history.result == 'success' &&
                 contains(fromJSON('["success","failure"]'), needs.aggregate-official-results.result)
             }}
@@ -1220,6 +1402,7 @@ jobs:
                 # ---------- Execution Context ----------
 
                 EXECUTION_TYPE: ${{ needs.validate-execution.outputs.execution_type }}
+                TRUSTED_EXECUTION: ${{ needs.validate-execution.outputs.trusted_execution }}
                 RELEASE_TAG: ${{ needs.validate-execution.outputs.release_tag }}
                 OFFICIAL_ELIGIBLE: ${{ needs.validate-execution.outputs.official_eligible }}
                 PUBLICATION_ELIGIBLE: ${{ needs.validate-execution.outputs.publication_eligible }}
@@ -1330,6 +1513,7 @@ jobs:
 
                     echo "| Policy Information | Value |"
                     echo "|---|---|"
+                    echo "| Trusted Execution | ${TRUSTED_EXECUTION:-false} |"
                     echo "| Official Eligible | ${OFFICIAL_ELIGIBLE:-false} |"
                     echo "| Publication Eligible | ${PUBLICATION_ELIGIBLE:-false} |"
                     echo "| Historical Retention Eligible | ${HISTORY_ELIGIBLE:-false} |"
