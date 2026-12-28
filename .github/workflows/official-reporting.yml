@@ -1543,10 +1543,11 @@ jobs:
 
             - name: 🛡️ Validate Unified Pages Publication
               id: unified_pages_validation
+              shell: bash
               run: |
-                node .github/scripts/reporting/validate-pages-publication.js
+                set -euo pipefail
 
-                   echo "Unified Pages artifact inspection completed."
+                node .github/scripts/reporting/validate-pages-publication.js
 
             # ---------- Publication Security Validation ----------
 
@@ -1557,6 +1558,23 @@ jobs:
                 set -euo pipefail
 
                 node .github/scripts/reporting/validate-publication-security.js
+
+            # ---------- Publication Security Diagnostics ----------
+
+            - name: 📦 Upload Publication Security Diagnostics
+              id: upload_publication_security
+              if: >-
+                ${{
+                    !cancelled() &&
+                    hashFiles('official-reporting-results/publication-security.json') != ''
+                }}
+              continue-on-error: true
+              uses: actions/upload-artifact@v4
+              with:
+                name: publication-security-attempt-${{ github.run_attempt }}
+                path: official-reporting-results/publication-security.json
+                if-no-files-found: warn
+                retention-days: 7
 
             # ---------- Unified Pages Artifact Inspection ----------
 
@@ -1590,6 +1608,8 @@ jobs:
                 du -sh "$PAGES_DIR"
 
                 echo ""
+
+                echo "Unified Pages artifact inspection completed."
 
             # ---------- GitHub Pages Preparation ----------
 
@@ -1740,6 +1760,11 @@ jobs:
                 DIAGNOSTICS_UPLOAD_OUTCOME: ${{ steps.upload_publication_validation.outcome }}
                 DIAGNOSTICS_ARTIFACT_URL: ${{ steps.upload_publication_validation.outputs.artifact-url }}
 
+                # ---------- Publication Security Diagnostics ----------
+
+                SECURITY_DIAGNOSTICS_OUTCOME: ${{ steps.upload_publication_security.outcome }}
+                SECURITY_DIAGNOSTICS_ARTIFACT_URL: ${{ steps.upload_publication_security.outputs.artifact-url }}
+
                 # ---------- Deployment ----------
 
                 CONFIGURATION_OUTCOME: ${{ steps.configure_pages.outcome }}
@@ -1867,6 +1892,7 @@ jobs:
                     echo "| Frontend Contract Validation | ${FRONTEND_OUTCOME:-skipped} |"
                     echo "| Unified Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
                     echo "| Publication Security Validation | ${SECURITY_OUTCOME:-skipped} |"
+                    echo "| Security Diagnostics Upload | ${SECURITY_DIAGNOSTICS_OUTCOME:-skipped} |"
                     echo "| Artifact Inspection | ${INSPECTION_OUTCOME:-skipped} |"
                     echo "| GitHub Pages Configuration | ${CONFIGURATION_OUTCOME:-skipped} |"
                     echo "| Pages Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
@@ -1878,7 +1904,7 @@ jobs:
 
                     # ---------- Publication Validation Diagnostics ----------
 
-                    echo "### 🛪 Publication Validation Diagnostics"
+                    echo "### 🛡️ Publication Validation Diagnostics"
                     echo ""
 
                     echo "| Validation Information | Value |"
@@ -1887,6 +1913,7 @@ jobs:
                     echo "| Frontend Validation | ${FRONTEND_OUTCOME:-skipped} |"
                     echo "| Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
                     echo "| Security Validation | ${SECURITY_OUTCOME:-skipped} |"
+                    echo "| Security Diagnostics Upload | ${SECURITY_DIAGNOSTICS_OUTCOME:-skipped} |"
                     echo "| Archive Integrity Validation | ${ARCHIVE_INTEGRITY_OUTCOME:-skipped} |"
                     echo "| Diagnostics Upload | ${DIAGNOSTICS_UPLOAD_OUTCOME:-skipped} |"
                     echo ""
@@ -1900,6 +1927,25 @@ jobs:
                     else
 
                         echo "Publication validation diagnostic artifact is unavailable."
+
+                    fi
+
+                    echo ""
+
+                    # ---------- Security Diagnostic Artifact ----------
+
+                    if [[ "$SECURITY_DIAGNOSTICS_OUTCOME" == "success" &&
+                          -n "$SECURITY_DIAGNOSTICS_ARTIFACT_URL" ]]; then
+
+                        echo ""
+                        echo "[Download Publication Security Diagnostics]($SECURITY_DIAGNOSTICS_ARTIFACT_URL)"
+                        echo ""
+                        echo "Security diagnostic artifact retention: 7 days."
+
+                    else
+
+                        echo ""
+                        echo "Publication security diagnostic artifact is unavailable."
 
                     fi
 
@@ -2060,51 +2106,126 @@ jobs:
 
                 } >> "$GITHUB_STEP_SUMMARY"
 
-            # ---------- Publication Security Diagnostics ----------
-
-            - name: 📦 Upload Publication Security Diagnostics
-              if: ${{ !cancelled() }}
-              continue-on-error: true
-              uses: actions/upload-artifact@v4
-              with:
-                name: publication-security-attempt-${{ github.run_attempt }}
-                path: official-reporting-results/publication-security.json
-                if-no-files-found: warn
-                retention-days: 7
-
             # ---------- Publication Security Summary ----------
 
             - name: 📝 Publication Security Summary
+              id: publication_security_summary
               if: ${{ !cancelled() }}
-              env:
-                SECURITY_OUTCOME: ${{ steps.publication_security.outcome }}
-                DEPLOYMENT_OUTCOME: ${{ steps.deployment.outcome }}
               shell: bash
+              env:
+                TRUSTED_EXECUTION: ${{ needs.validate-execution.outputs.trusted_execution }}
+                TRUSTED_RELEASE_SOURCE: ${{ needs.validate-execution.outputs.trusted_release_source }}
+                RELEASE_ANCESTRY_STATUS: ${{ needs.validate-execution.outputs.release_ancestry_status }}
+
+                ARCHIVE_INTEGRITY_OUTCOME: ${{ steps.archive_integrity_validation.outcome }}
+                EVIDENCE_OUTCOME: ${{ steps.publication_evidence_validation.outcome }}
+                SECURITY_OUTCOME: ${{ steps.publication_security.outcome }}
+
+                DIAGNOSTICS_OUTCOME: ${{ steps.upload_publication_security.outcome }}
+                DIAGNOSTICS_ARTIFACT_URL: ${{ steps.upload_publication_security.outputs.artifact-url }}
+
+                UPLOAD_OUTCOME: ${{ steps.upload_pages_artifact.outcome }}
+                RECOVERY_OUTCOME: ${{ steps.upload_publication_recovery.outcome }}
+                DEPLOYMENT_OUTCOME: ${{ steps.deployment.outcome }}
+                HISTORY_OUTCOME: ${{ steps.persist_allure_history.outcome }}
+
               run: |
+                set -euo pipefail
+
                 {
                     echo "## 🔐 Publication Security"
                     echo ""
-                    echo "| Component | Status |"
-                    echo "|---|---|"
-                    echo "| Security Validation | ${SECURITY_OUTCOME:-skipped} |"
-                    echo "| Pages Deployment | ${DEPLOYMENT_OUTCOME:-skipped} |"
+
+                    # ---------- Overall Security Status ----------
+
+                    if [[ "$SECURITY_OUTCOME" == "success" ]]; then
+
+                        echo "**Security Status: PASSED**"
+
+                    elif [[ "$SECURITY_OUTCOME" == "failure" ]]; then
+
+                        echo "**Security Status: FAILED**"
+
+                    else
+
+                        echo "**Security Status: NOT COMPLETED**"
+
+                    fi
+
                     echo ""
 
-                    if [[ "${SECURITY_OUTCOME:-skipped}" == "success" ]]; then
+                    # ---------- Security Components ----------
+
+                    echo "| Security Component | Status |"
+                    echo "|---|---|"
+                    echo "| Trusted Execution | ${TRUSTED_EXECUTION:-false} |"
+                    echo "| Trusted Release Source | ${TRUSTED_RELEASE_SOURCE:-false} |"
+                    echo "| Release Ancestry | ${RELEASE_ANCESTRY_STATUS:-UNKNOWN} |"
+                    echo "| Public Reporting Mode | Enabled |"
+                    echo "| Historical Archive Integrity | ${ARCHIVE_INTEGRITY_OUTCOME:-skipped} |"
+                    echo "| Publication Evidence Validation | ${EVIDENCE_OUTCOME:-skipped} |"
+                    echo "| Publication Security Validation | ${SECURITY_OUTCOME:-skipped} |"
+                    echo "| Security Diagnostics Upload | ${DIAGNOSTICS_OUTCOME:-skipped} |"
+                    echo "| Pages Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
+                    echo "| Historical Recovery Upload | ${RECOVERY_OUTCOME:-skipped} |"
+                    echo "| GitHub Pages Deployment | ${DEPLOYMENT_OUTCOME:-skipped} |"
+                    echo "| Historical Allure Persistence | ${HISTORY_OUTCOME:-skipped} |"
+
+                    echo ""
+
+                    # ---------- Security Decision ----------
+
+                    echo "### Security Decision"
+                    echo ""
+
+                    if [[ "$SECURITY_OUTCOME" == "success" ]]; then
 
                         echo "Publication security validation passed."
+                        echo "Publication remains subject to all other required deployment controls."
 
-                    elif [[ "${SECURITY_OUTCOME:-skipped}" == "failure" ]]; then
+                    elif [[ "$SECURITY_OUTCOME" == "failure" ]]; then
 
-                        echo "Publication blocked by security validation."
+                        echo "> ⚠️ Publication blocked by security validation."
                         echo ""
-                        echo "Review the security diagnostic artifact."
-                        echo "The previously published website is preserved."
+                        echo "GitHub Pages deployment was blocked."
+                        echo "Historical Allure persistence was blocked."
+                        echo "The previously published website remains unchanged."
 
                     else
 
                         echo "Publication security validation was not completed."
+                        echo "Review the preceding workflow validation steps."
 
                     fi
+
+                    echo ""
+
+                    # ---------- Security Diagnostics ----------
+
+                    echo "### Security Diagnostics"
+                    echo ""
+
+                    if [[ "$DIAGNOSTICS_OUTCOME" == "success" &&
+                          -n "$DIAGNOSTICS_ARTIFACT_URL" ]]; then
+
+                        echo "[Download Publication Security Diagnostics]($DIAGNOSTICS_ARTIFACT_URL)"
+                        echo ""
+                        echo "Artifact retention: 7 days."
+
+                    else
+
+                        echo "Publication security diagnostic artifact is unavailable."
+
+                    fi
+
+                    echo ""
+
+                    # ---------- Security Disclosure ----------
+
+                    echo "### Security Disclosure"
+                    echo ""
+                    echo "Security diagnostics must not expose detected secret values or sensitive test evidence."
+                    echo "Diagnostic artifacts are not included in the published GitHub Pages website."
+                    echo ""
 
                 } >> "$GITHUB_STEP_SUMMARY"
