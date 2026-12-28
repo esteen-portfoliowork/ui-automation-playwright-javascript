@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { randomUUID } = require('node:crypto');
 
 const {
 
@@ -11,16 +12,64 @@ const {
 
 } = require('../core/release-archive');
 
+const {
+
+    loadSecurityConfig,
+    validateTrustedExecution,
+    createFileInventory
+
+} = require('./publication-security');
+
 const read = file =>
 
     JSON.parse(
         fs.readFileSync(file, 'utf8')
     );
 
+// ---------- Release Archive Storage Protection ----------
+
+function assertSafeDirectory(directory) {
+
+    const stats = fs.lstatSync(directory);
+
+    if (
+        stats.isSymbolicLink() ||
+        !stats.isDirectory()
+    ) {
+
+        throw new Error(
+            'Invalid release archive directory.'
+        );
+    }
+}
+
+// ---------- Existing Archive Protection ----------
+
+function assertExistingArchivesPreserved(
+    before,
+    after
+) {
+
+    for (
+        const [file, digest] of
+        Object.entries(before)
+    ) {
+
+        if (
+            !Object.hasOwn(after, file) ||
+            after[file] !== digest
+        ) {
+
+            throw new Error(
+                'Unauthorized release archive modification or removal.'
+            );
+        }
+    }
+}
+
 function main() {
 
-    // Scheduled executions must not modify
-    // release-specific archives.
+    // ---------- Release Execution Eligibility ----------
 
     if (
         process.env.GITHUB_EVENT_NAME !== 'push' ||
@@ -34,29 +83,125 @@ function main() {
         return;
     }
 
+    const rootDir = path.resolve(
+        __dirname,
+        '../../..'
+    );
+
+    // ---------- Load Security Configuration ----------
+
+    const securityConfig =
+        loadSecurityConfig(rootDir);
+
+    if (
+        securityConfig.archiveProtection
+            ?.protectExistingArchives !== true
+    ) {
+
+        throw new Error(
+            'Release archive protection must be enabled.'
+        );
+    }
+
+    // ---------- Load Release Archive Policy ----------
+
     const policy = read(
-        '.github/config/release-archives.json'
+
+        path.join(
+            rootDir,
+            '.github/config/release-archives.json'
+        )
     );
 
     if (policy.enabled === false) {
 
-        console.log('Release archives are disabled.');
+        console.log(
+            'Release archives are disabled.'
+        );
 
         return;
     }
 
+    // ---------- Load Execution Evidence ----------
+
+    const context = read(
+
+        path.join(
+            rootDir,
+            'official-reporting-results/execution-context.json'
+        )
+    );
+
+    const manifest = read(
+
+        path.join(
+            rootDir,
+            'official-reporting-results/multi-suite-manifest.json'
+        )
+    );
+
+    // ---------- Verify Trusted Execution ----------
+
+    validateTrustedExecution({
+
+        config: securityConfig,
+
+        context,
+
+        source: {
+
+            repository:
+                process.env.GITHUB_REPOSITORY,
+
+            eventName:
+                process.env.GITHUB_EVENT_NAME,
+
+            ref:
+                process.env.GITHUB_REF,
+
+            workflowRef:
+                process.env.GITHUB_WORKFLOW_REF,
+
+            workflowSha:
+                process.env.GITHUB_WORKFLOW_SHA,
+
+            commitSha:
+                process.env.GITHUB_SHA,
+
+            runId:
+                process.env.GITHUB_RUN_ID,
+
+            runAttempt:
+                process.env.GITHUB_RUN_ATTEMPT
+        }
+    });
+
+    // ---------- Verify Historical Retention Eligibility ----------
+
+    if (
+        context.executionType !== 'RELEASE_TAG' ||
+        context.historicalRetentionEligible !== true
+    ) {
+
+        throw new Error(
+            'Execution is not eligible for release archive retention.'
+        );
+    }
+
+    // ---------- Build Release Archive ----------
+
     const archive = buildReleaseArchive({
 
-        context: read(
-            'official-reporting-results/execution-context.json'
-        ),
+        context,
 
-        manifest: read(
-            'official-reporting-results/multi-suite-manifest.json'
-        ),
+        manifest,
 
         config: read(
-            '.github/config/official-reporting.json'
+
+            path.join(
+                rootDir,
+                '.github/config/official-reporting.json'
+            )
         ),
 
         eventPayload: read(
@@ -74,27 +219,105 @@ function main() {
         );
     }
 
-    const directory =
+    // ---------- Verify Release Tag Identity ----------
 
-        'official-history-store/release-archives';
+    if (
+        archive.releaseTag !== context.releaseTag ||
+        process.env.GITHUB_REF !==
+            `refs/tags/${archive.releaseTag}` ||
+
+        !new RegExp(
+            securityConfig.releaseTagPattern
+        ).test(archive.releaseTag)
+    ) {
+
+        throw new Error(
+            'Release archive tag identity mismatch.'
+        );
+    }
+
+    // ---------- Validate Historical Storage ----------
+
+    const storeDir = path.join(
+
+        rootDir,
+
+        'official-history-store'
+    );
+
+    assertSafeDirectory(storeDir);
+
+    const directory = path.join(
+
+        storeDir,
+
+        'release-archives'
+    );
 
     fs.mkdirSync(directory, {
 
         recursive: true
     });
 
+    assertSafeDirectory(directory);
+
+    // ---------- Capture Existing Archive Integrity ----------
+
+    const beforeInventory =
+        createFileInventory(directory);
+
+    // ---------- Resolve Safe Archive Filename ----------
+
+    const filename =
+        getArchiveFilename(archive.releaseTag);
+
+    if (
+        typeof filename !== 'string' ||
+        path.basename(filename) !== filename ||
+        filename.includes('/') ||
+        filename.includes('\\') ||
+        !filename.endsWith('.json')
+    ) {
+
+        throw new Error(
+            'Invalid release archive filename.'
+        );
+    }
+
     const target = path.join(
 
         directory,
 
-        getArchiveFilename(archive.releaseTag)
+        filename
     );
 
-    const existing = fs.existsSync(target)
+    // ---------- Inspect Existing Archive ----------
+
+    const targetStats = fs.lstatSync(target, {
+
+        throwIfNoEntry: false
+    });
+
+    if (
+        targetStats &&
+        (
+            targetStats.isSymbolicLink() ||
+            !targetStats.isFile()
+        )
+    ) {
+
+        throw new Error(
+            'Invalid existing release archive.'
+        );
+    }
+
+    const existing = targetStats
 
         ? read(target)
 
         : null;
+
+    // ---------- Resolve Archive Update ----------
 
     const result = resolveArchiveUpdate(
 
@@ -103,19 +326,38 @@ function main() {
         archive
     );
 
-    if (!result.changed) {
+    // ---------- Preserve First Valid Attempt ----------
+
+    if (targetStats) {
+
+        if (result.changed) {
+
+            throw new Error(
+                'Existing release archives cannot be overwritten.'
+            );
+        }
 
         console.log(
-
             `${archive.releaseTag}: ${result.reason}`
         );
 
         return;
     }
 
+    if (!result.changed) {
+
+        throw new Error(
+            'New release archive creation was not authorized.'
+        );
+    }
+
+    // ---------- Prepare New Archive ----------
+
     const temporary =
 
-        `${target}.tmp-${process.pid}`;
+        `${target}.tmp-${process.pid}-${randomUUID()}`;
+
+    let temporaryCreated = false;
 
     try {
 
@@ -124,26 +366,54 @@ function main() {
             temporary,
 
             JSON.stringify(
+
                 result.archive,
+
                 null,
+
                 2
+
             ) + '\n',
 
             { flag: 'wx' }
         );
 
-        fs.renameSync(temporary, target);
+        temporaryCreated = true;
+
+        // ---------- Publish Without Overwriting ----------
+
+        // Creating a hard link fails if the target
+        // already exists. Unlike renameSync(), it
+        // cannot replace an existing archive.
+
+        fs.linkSync(
+
+            temporary,
+
+            target
+        );
 
     } finally {
 
-        if (fs.existsSync(temporary)) {
+        if (temporaryCreated) {
 
             fs.unlinkSync(temporary);
         }
     }
 
-    console.log(
+    // ---------- Verify Existing Archive Integrity ----------
 
+    const afterInventory =
+        createFileInventory(directory);
+
+    assertExistingArchivesPreserved(
+
+        beforeInventory,
+
+        afterInventory
+    );
+
+    console.log(
         `Release archive created: ${archive.releaseTag}`
     );
 }

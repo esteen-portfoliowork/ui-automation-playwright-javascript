@@ -27,6 +27,14 @@ const {
 
 } = require('../core/suite-execution');
 
+const {
+
+    loadSecurityConfig,
+    createFileInventory,
+    validateArchiveIntegrity
+
+} = require('./publication-security');
+
 const SUITES = [
 
     'end-to-end',
@@ -226,6 +234,245 @@ function generateArchivePage(entries) {
 </html>`;
 }
 
+// ---------- Historical Archive Identifier Validation ----------
+
+function validateArchiveIdentifier(id) {
+
+    if (
+        typeof id !== 'string' ||
+        !/^run-[1-9]\d*-attempt-[1-9]\d*$/.test(id)
+    ) {
+
+        throw new Error(
+            'Invalid historical archive identifier.'
+        );
+    }
+
+    return id;
+}
+
+// ---------- Archive Catalog Consistency ----------
+
+function validateArchiveCatalogConsistency(
+    archiveRoot,
+    entries
+) {
+
+    const expectedIds = new Set();
+
+    for (const entry of entries) {
+
+        const id = validateArchiveIdentifier(
+            archiveId(entry)
+        );
+
+        if (expectedIds.has(id)) {
+
+            throw new Error(
+                'Duplicate historical archive identifier.'
+            );
+        }
+
+        expectedIds.add(id);
+    }
+
+    if (!fs.existsSync(archiveRoot)) {
+
+        if (expectedIds.size > 0) {
+
+            throw new Error(
+                'Historical archive storage is missing.'
+            );
+        }
+
+        return;
+    }
+
+    const rootStats = fs.lstatSync(archiveRoot);
+
+    if (
+        rootStats.isSymbolicLink() ||
+        !rootStats.isDirectory()
+    ) {
+
+        throw new Error(
+            'Invalid historical archive storage.'
+        );
+    }
+
+    const actualIds = new Set();
+
+    for (
+        const entry of fs.readdirSync(
+            archiveRoot,
+            { withFileTypes: true }
+        )
+    ) {
+
+        validateArchiveIdentifier(entry.name);
+
+        if (
+            entry.isSymbolicLink() ||
+            !entry.isDirectory()
+        ) {
+
+            throw new Error(
+                'Invalid historical archive directory.'
+            );
+        }
+
+        if (!expectedIds.has(entry.name)) {
+
+            throw new Error(
+                'Unregistered historical archive detected.'
+            );
+        }
+
+        actualIds.add(entry.name);
+
+        for (const suiteId of SUITES) {
+
+            const indexFile = path.join(
+
+                archiveRoot,
+                entry.name,
+                suiteId,
+                'index.html'
+            );
+
+            if (
+                !fs.existsSync(indexFile) ||
+                !fs.lstatSync(indexFile).isFile()
+            ) {
+
+                throw new Error(
+                    'Historical archive report is incomplete.'
+                );
+            }
+        }
+    }
+
+    for (const id of expectedIds) {
+
+        if (!actualIds.has(id)) {
+
+            throw new Error(
+                'Registered historical archive is missing.'
+            );
+        }
+    }
+}
+
+// ---------- Archive Inventory Comparison ----------
+
+function assertIdenticalArchiveInventories(
+    existing,
+    incoming
+) {
+
+    const existingFiles =
+        Object.keys(existing).sort();
+
+    const incomingFiles =
+        Object.keys(incoming).sort();
+
+    if (
+        existingFiles.length !== incomingFiles.length
+    ) {
+
+        throw new Error(
+            'Existing archive content mismatch.'
+        );
+    }
+
+    for (let i = 0; i < existingFiles.length; i++) {
+
+        const file = existingFiles[i];
+
+        if (
+            file !== incomingFiles[i] ||
+            existing[file] !== incoming[file]
+        ) {
+
+            throw new Error(
+                'Existing archive content mismatch.'
+            );
+        }
+    }
+
+    return true;
+}
+
+// ---------- Incoming Report Inventory ----------
+
+function createIncomingReportInventory(stage) {
+
+    const inventory = Object.create(null);
+
+    for (const suiteId of SUITES) {
+
+        const suiteInventory =
+            createFileInventory(
+
+                path.join(
+                    stage,
+                    'reports',
+                    suiteId
+                )
+            );
+
+        if (
+            !Object.hasOwn(
+                suiteInventory,
+                'index.html'
+            )
+        ) {
+
+            throw new Error(
+                'Incoming detailed report is incomplete.'
+            );
+        }
+
+        for (
+            const [file, digest] of
+            Object.entries(suiteInventory)
+        ) {
+
+            inventory[`${suiteId}/${file}`] =
+                digest;
+        }
+    }
+
+    return inventory;
+}
+
+// ---------- Authorized Archive Retention Removals ----------
+
+function determineAuthorizedArchiveRemovals(
+    entries,
+    retained
+) {
+
+    const retainedIds = new Set(
+
+        retained.map(entry =>
+            validateArchiveIdentifier(
+                archiveId(entry)
+            )
+        )
+    );
+
+    return entries
+
+        .map(entry =>
+            validateArchiveIdentifier(
+                archiveId(entry)
+            )
+        )
+
+        .filter(id => !retainedIds.has(id));
+}
+
 // ---------- Retain Official Reports ----------
 
 function retainOfficialReports({
@@ -237,6 +484,21 @@ function retainOfficialReports({
 
     const config =
         loadRetentionConfig(rootDir);
+
+    // ---------- Enforce Archive Security Policy ----------
+
+    const securityConfig =
+        loadSecurityConfig(rootDir);
+
+    if (
+        securityConfig.archiveProtection
+            ?.protectExistingArchives !== true
+    ) {
+
+        throw new Error(
+            'Historical archive protection must be enabled.'
+        );
+    }
 
     const outputDir = path.join(
 
@@ -394,118 +656,269 @@ function retainOfficialReports({
         }
     }
 
-    // Replace previous attempts of the same run.
-    // Keep only one archive for each release tag.
+    // ---------- Historical Archive Protection ----------
 
-    const previousEntries = entries.filter(entry =>
+    const archiveRoot = path.join(
 
-        !(
-            entry.repository === identity.repository &&
-
-            (
-                String(entry.runId) ===
-                    String(identity.runId) ||
-
-                (
-                    identity.releaseTag &&
-                    entry.releaseTag ===
-                        identity.releaseTag
-                )
-            )
-        )
+        storeDir,
+        'archives'
     );
+
+    const currentId = validateArchiveIdentifier(
+
+        archiveId(current)
+    );
+
+    const currentArchive = path.join(
+
+        archiveRoot,
+        currentId
+    );
+
+    // ---------- Validate Existing Archive Storage ----------
+
+    validateArchiveCatalogConsistency(
+
+        archiveRoot,
+        entries
+    );
+
+    // ---------- Capture Original Archive Integrity ----------
+
+    const beforeInventory =
+        createFileInventory(archiveRoot);
+
+    // ---------- Capture Incoming Report Integrity ----------
+
+    const incomingInventory =
+        createIncomingReportInventory(stage);
+
+    // ---------- Identify Existing Execution Archive ----------
+
+    const existingEntry = entries.find(
+
+        entry =>
+            archiveId(entry) === currentId
+    );
+
+    const archiveAlreadyExists =
+        Boolean(existingEntry);
+
+    // ---------- Prevent Existing Archive Replacement ----------
+
+    if (archiveAlreadyExists) {
+
+        for (
+            const [key, value] of
+            Object.entries(identity)
+        ) {
+
+            if (existingEntry[key] !== value) {
+
+                throw new Error(
+                    `Existing archive identity mismatch: ${key}`
+                );
+            }
+        }
+
+        if (
+            existingEntry.generatedAt !==
+                current.generatedAt ||
+
+            existingEntry.status !==
+                current.status
+        ) {
+
+            throw new Error(
+                'Existing archive metadata mismatch.'
+            );
+        }
+
+        for (const suiteId of ALLURE_SUITES) {
+
+            if (
+                existingEntry.compatibility?.[suiteId] !==
+                    current.compatibility?.[suiteId]
+            ) {
+
+                throw new Error(
+                    'Existing archive compatibility mismatch.'
+                );
+            }
+        }
+
+        const existingInventory =
+            createFileInventory(currentArchive);
+
+        assertIdenticalArchiveInventories(
+
+            existingInventory,
+
+            incomingInventory
+        );
+    }
+
+    // ---------- Preserve Existing Historical Entries ----------
+
+    const candidates = archiveAlreadyExists
+
+        ? [...entries]
+
+        : [
+            current,
+            ...entries
+        ];
+
+    // ---------- Apply Configured Retention Policy ----------
 
     const retained = applyRetentionPolicy(
 
-        [
-            current,
-            ...previousEntries
-        ],
+        candidates,
 
         config
     );
 
-    const currentId = archiveId(current);
+    const retainedIds = new Set(
 
-    if (
-        !retained.some(
-            entry => archiveId(entry) === currentId
+        retained.map(entry =>
+            validateArchiveIdentifier(
+                archiveId(entry)
+            )
         )
-    ) {
+    );
+
+    if (!retainedIds.has(currentId)) {
 
         throw new Error(
             'Current execution is older than retained reports.'
         );
     }
 
-    const archiveRoot = path.join(
-        storeDir,
-        'archives'
-    );
+    // ---------- Determine Authorized Complete Removals ----------
 
-    const currentArchive = path.join(
-        archiveRoot,
-        currentId
-    );
+    const authorizedRemovedArchives =
+        determineAuthorizedArchiveRemovals(
 
-    fs.rmSync(currentArchive, {
+            entries,
 
-        recursive: true,
-        force: true
+            retained
+        );
+
+    // ---------- Create New Archive Only ----------
+
+    if (!archiveAlreadyExists) {
+
+        fs.mkdirSync(
+
+            archiveRoot,
+
+            { recursive: true }
+        );
+
+        // Fail if an unexpected archive already exists.
+
+        fs.mkdirSync(currentArchive);
+
+        try {
+
+            for (const suiteId of SUITES) {
+
+                copyTree(
+
+                    path.join(
+
+                        stage,
+                        'reports',
+                        suiteId
+                    ),
+
+                    path.join(
+
+                        currentArchive,
+                        suiteId
+                    )
+                );
+            }
+
+            // Verify that all incoming files were copied
+            // without modification.
+
+            assertIdenticalArchiveInventories(
+
+                incomingInventory,
+
+                createFileInventory(currentArchive)
+            );
+
+        } catch (error) {
+
+            // Only remove the newly created archive.
+            // Never remove a previously retained archive.
+
+            fs.rmSync(currentArchive, {
+
+                recursive: true,
+                force: true
+            });
+
+            throw error;
+        }
+    }
+
+    // ---------- Verify Integrity Before Retention Removal ----------
+
+    validateArchiveIntegrity({
+
+        before: beforeInventory,
+
+        after: createFileInventory(archiveRoot),
+
+        authorizedRemovedArchives: []
     });
 
-    for (const suiteId of SUITES) {
+    // ---------- Apply Authorized Retention Removals ----------
 
-        copyTree(
+    for (const id of authorizedRemovedArchives) {
+
+        validateArchiveIdentifier(id);
+
+        fs.rmSync(
 
             path.join(
-                stage,
-                'reports',
-                suiteId
+                archiveRoot,
+                id
             ),
 
-            path.join(
-                currentArchive,
-                suiteId
-            )
+            {
+
+                recursive: true,
+                force: false
+            }
         );
     }
 
-    // ---------- Apply Retention ----------
+    // ---------- Verify Final Historical Archive Integrity ----------
 
-    const retainedIds = new Set(
+    const afterInventory =
+        createFileInventory(archiveRoot);
 
-        retained.map(archiveId)
+    validateArchiveIntegrity({
+
+        before: beforeInventory,
+
+        after: afterInventory,
+
+        authorizedRemovedArchives
+    });
+
+    // ---------- Verify Final Archive Catalog Consistency ----------
+
+    validateArchiveCatalogConsistency(
+
+        archiveRoot,
+
+        retained
     );
-
-    for (const directory of fs.readdirSync(archiveRoot)) {
-
-        if (
-            !/^run-[1-9]\d*-attempt-[1-9]\d*$/
-                .test(directory)
-        ) {
-
-            throw new Error(
-                `Unexpected archive directory: ${directory}`
-            );
-        }
-
-        if (!retainedIds.has(directory)) {
-
-            fs.rmSync(
-
-                path.join(
-                    archiveRoot,
-                    directory
-                ),
-
-                {
-                    recursive: true,
-                    force: true
-                }
-            );
-        }
-    }
 
     // ---------- Persist Catalog ----------
 
@@ -524,21 +937,55 @@ function retainOfficialReports({
 
     // ---------- Prepare Historical Pages ----------
 
+    fs.mkdirSync(
+
+        publicHistory,
+
+        { recursive: true }
+    );
+
     for (const entry of retained) {
 
-        const id = archiveId(entry);
+        const id = validateArchiveIdentifier(
+
+            archiveId(entry)
+        );
+
+        const source = path.join(
+
+            archiveRoot,
+
+            id
+        );
+
+        const destination = path.join(
+
+            publicHistory,
+
+            id
+        );
+
+        if (fs.existsSync(destination)) {
+
+            throw new Error(
+                'Historical Pages archive destination already exists.'
+            );
+        }
 
         copyTree(
 
-            path.join(
-                archiveRoot,
-                id
-            ),
+            source,
 
-            path.join(
-                publicHistory,
-                id
-            )
+            destination
+        );
+
+        // ---------- Verify Published Archive Integrity ----------
+
+        assertIdenticalArchiveInventories(
+
+            createFileInventory(source),
+
+            createFileInventory(destination)
         );
     }
 
@@ -568,6 +1015,19 @@ function retainOfficialReports({
     return {
 
         enabled: true,
+
+        archiveIntegrityVerified: true,
+
+        archiveId: currentId,
+
+        archiveCreated: !archiveAlreadyExists,
+
+        archiveReused: archiveAlreadyExists,
+
+        authorizedRemovedArchives,
+
+        removedArchiveCount:
+            authorizedRemovedArchives.length,
 
         retainedReports:
             retained.length,
@@ -624,5 +1084,10 @@ module.exports = {
 
     applyRetentionPolicy,
     generateArchivePage,
-    retainOfficialReports
+    retainOfficialReports,
+    validateArchiveIdentifier,
+    validateArchiveCatalogConsistency,
+    assertIdenticalArchiveInventories,
+    createIncomingReportInventory,
+    determineAuthorizedArchiveRemovals
 };
