@@ -368,9 +368,11 @@ function createBootstrapFixture() {
 
             GITHUB_ACTIONS: 'true',
 
-            GITHUB_WORKFLOW: '🎭 Playwright Validation',
+            GITHUB_WORKFLOW:
+                '🎭 Playwright Validation',
 
-            QA_HISTORY_SNAPSHOT_VALIDATED: 'true',
+            QA_HISTORY_SNAPSHOT_VALIDATED:
+                'true',
 
             GITHUB_REPOSITORY: 'owner/repo',
 
@@ -383,8 +385,6 @@ function createBootstrapFixture() {
             BROWSER: 'chromium',
 
             TEST_ENV: 'qa',
-
-            ENVIRONMENT: 'qa',
 
             EXECUTION_MODE: 'headless'
         },
