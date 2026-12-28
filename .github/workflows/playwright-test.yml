@@ -707,38 +707,74 @@ jobs:
         run: |
           node .github/scripts/core/run-release-governance-enforcement.js --inspect-only
 
-      # ---------- Compatible Historical Data Diagnostics ----------
+      # ---------- Historical Compatibility Diagnostics ----------
 
       - name: 🔍 Inspect Compatible Historical Data
+        id: historical_compatibility_diagnostics
         if: ${{ !cancelled() }}
+        continue-on-error: true
         shell: bash
         run: |
-          set -euo pipefail
+          node <<'NODE'
 
-          node <<'NODE' | tee historical-compatibility-diagnostics.json
+          const fs = require('node:fs');
 
           const {
+
               readHistoricalData,
+
               readSuiteHistoricalData
+
           } = require(
               './.github/scripts/core/historical-data'
           );
 
           const {
-              resolveStabilityHistory,
-              resolveCurrentEndToEndExecution
+
+              resolveCurrentEndToEndExecution,
+
+              resolveStabilityHistory
+
           } = require(
               './.github/scripts/core/stability-history'
           );
 
           const {
+
+              areConfigurationsCompatible
+
+          } = require(
+              './.github/scripts/core/suite-history'
+          );
+
+          const {
+
               calculateTestStabilityIndex
+
           } = require(
               './.github/scripts/core/quality-scoring'
           );
 
+          const {
+
+              isBootstrapBranch
+
+          } = require(
+              './.github/scripts/core/branch-history-bootstrap'
+          );
+
           const historyFile =
               'history/previous-summary.json';
+
+          const config = JSON.parse(
+
+              fs.readFileSync(
+
+                  '.github/config/quality-gates.json',
+
+                  'utf8'
+              )
+          );
 
           const original =
               readHistoricalData(historyFile);
@@ -746,32 +782,31 @@ jobs:
           const segmented =
               readSuiteHistoricalData(historyFile);
 
-          const compatible =
-              resolveStabilityHistory({
-                  historyFile
-              });
+          let current = null;
 
-          let currentConfiguration = null;
           let configurationError = null;
 
           try {
 
-              const current =
+              current =
                   resolveCurrentEndToEndExecution();
-
-              currentConfiguration =
-                  current.configuration;
 
           } catch (error) {
 
-              configurationError =
-                  error.message;
+              configurationError = error.message;
           }
 
+          const compatible =
+              resolveStabilityHistory({
+
+                  historyFile
+              });
+
           const historicalConfigurations =
-              (segmented.records ?? [])
+              segmented.records
 
                   .filter(record =>
+
                       record.suiteId === 'end-to-end'
                   )
 
@@ -786,100 +821,160 @@ jobs:
                           record.generatedAt,
 
                       configuration:
-                          record.configuration
+                          record.configuration,
 
+                      configurationCompatible:
+
+                          current !== null &&
+
+                          areConfigurationsCompatible(
+
+                              record,
+
+                              current
+                          ),
+
+                      sameRun:
+
+                          current !== null &&
+
+                          record.runId === current.runId,
+
+                      olderThanCurrent:
+
+                          current !== null &&
+
+                          Date.parse(record.generatedAt) <
+
+                          Date.parse(current.generatedAt)
                   }));
 
-          console.log(JSON.stringify({
+          const stability = compatible.available
 
-              currentConfiguration,
+              ? calculateTestStabilityIndex(
 
-              configurationError,
+                  compatible.runs
+              )
 
-              historicalConfigurations,
+              : {
+
+                  available: false,
+
+                  score: null,
+
+                  status: 'UNKNOWN',
+
+                  reason: compatible.reason,
+
+                  runsAnalyzed: 0
+              };
+
+          const diagnostics = {
+
+              schemaVersion: '1.0.0',
+
+              generatedAt:
+                  new Date().toISOString(),
 
               execution: {
 
-                  event:
+                  repository:
+                      process.env.GITHUB_REPOSITORY ?? null,
+
+                  runId:
+                      process.env.GITHUB_RUN_ID ?? null,
+
+                  eventName:
                       process.env.GITHUB_EVENT_NAME ?? null,
 
                   workflow:
                       process.env.GITHUB_WORKFLOW ?? null,
 
-                  executionType:
-                      process.env.EXECUTION_TYPE ?? null,
-
-                  browser:
-                      process.env.BROWSER ?? null,
-
-                  environment:
-                      process.env.ENVIRONMENT ?? null,
-
-                  testEnvironment:
-                      process.env.TEST_ENV ?? null,
-
-                  executionMode:
-                      process.env.EXECUTION_MODE ?? null,
-
-                  executedTag:
-                      process.env.EXECUTED_TAG ?? null,
-
-                  historySnapshotValidated:
-                      process.env.QA_HISTORY_SNAPSHOT_VALIDATED ?? null,
-
-                  officialEligible:
-                      process.env.OFFICIAL_REPORTING_ELIGIBLE ?? null,
-
-                  historicalRetentionEligible:
-                      process.env.HISTORICAL_RETENTION_ELIGIBLE ?? null
+                  ref:
+                      process.env.GITHUB_REF ?? null
               },
 
+              currentConfiguration:
+
+                  current?.configuration ?? null,
+
+              configurationError,
+
               originalHistory: {
+
+                  exists: original.exists,
 
                   valid: original.valid,
 
                   runs: original.runs.length,
 
-                  reason: original.reason ?? null,
-
-                  stability:
-                      calculateTestStabilityIndex(
-                          original.runs
-                      )
+                  reason: original.reason
               },
 
               segmentedHistory: {
 
-                  valid: segmented.valid,
-
                   available: segmented.available,
 
-                  records:
-                      segmented.records?.length ?? 0,
+                  valid: segmented.valid,
+
+                  records: segmented.records.length,
 
                   excludedLegacyRecords:
-                      segmented.excludedLegacyRecords ?? 0,
+                      segmented.excludedLegacyRecords,
 
-                  reason:
-                      segmented.reason ?? null
+                  reason: segmented.reason
               },
+
+              historicalConfigurations,
 
               compatibleHistory: {
 
                   available: compatible.available,
 
-                  runs: compatible.runs?.length ?? 0,
+                  runs: compatible.runs.length,
 
-                  reason: compatible.reason ?? null,
+                  reason: compatible.reason
+              },
 
-                  stability: compatible.available
-                      ? calculateTestStabilityIndex(
-                          compatible.runs
+              testStabilityIndex: stability,
+
+              bootstrap: {
+
+                  policyEnabled:
+
+                      config.policy
+                          ?.allowHistoryBootstrapForBranchValidation
+                          === true,
+
+                  snapshotValidated:
+
+                      process.env.QA_HISTORY_SNAPSHOT_VALIDATED
+                          === 'true',
+
+                  branchEligible:
+
+                      isBootstrapBranch(
+
+                          process.env,
+
+                          config
                       )
-                      : null
               }
+          };
 
-          }, null, 2));
+          fs.writeFileSync(
+
+              'historical-compatibility-diagnostics.json',
+
+              JSON.stringify(diagnostics, null, 2) + '\n',
+
+              'utf8'
+          );
+
+          console.log(
+
+              JSON.stringify(diagnostics, null, 2)
+          );
 
           NODE
 
@@ -1044,6 +1139,23 @@ jobs:
           echo "Enforcement exit code: $ENFORCEMENT_EXIT_CODE"
 
           exit "$ENFORCEMENT_EXIT_CODE"
+
+      # ---------- Quality Gate Diagnostic Artifacts ----------
+
+      - name: 📦 Upload Quality Gate Diagnostics
+        id: upload_quality_gate_diagnostics
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-gate-diagnostics-attempt-${{ github.run_attempt }}
+          path: |
+            historical-compatibility-diagnostics.json
+            quality-gates.json
+            quality-gates.md
+            quality-gate-enforcement.json
+            quality-gate-enforcement.md
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: 📦 Upload Quality Gate Reports
         id: upload_quality_gate_reports
