@@ -774,6 +774,8 @@
     border-radius: 8px;
 
     padding: 6px 10px;
+
+    overflow-wrap: anywhere;
 }
 
 #official-execution-summary {
@@ -784,4 +786,25 @@
 #refresh-multi-suite {
 
     margin-bottom: 12px;
+}
+
+
+/* ==================================================
+   Multi-Suite Dashboard Responsive Layout
+================================================== */
+
+@media (max-width: 600px) {
+
+    #refresh-multi-suite {
+
+        width: 100%;
+    }
+}
+
+@media (max-width: 480px) {
+
+    .multi-suite-card .execution-context-grid {
+
+        grid-template-columns: 1fr;
+    }
 }
