@@ -213,7 +213,7 @@ jobs:
                 fetch-depth: 0
                 persist-credentials: false
 
-            # ---------- Trusted Release Source Validation ----------
+                        # ---------- Trusted Release Source Validation ----------
 
             - name: 🔒 Verify Trusted Release Source
               id: release_source_validation
@@ -1693,8 +1693,8 @@ jobs:
                     echo "|---|---|"
                     echo "| Trusted Execution | ${TRUSTED_EXECUTION:-false} |"
                     echo "| Trusted Release Source | ${TRUSTED_RELEASE_SOURCE:-false} |"
-                    echo "| Release Ancestry Status | ${RELEASE_ANCESTRY_STATUS:-false} |"
-                    echo "| Trusted Main SHA | ${TRUSTED_MAIN_SHA:-false} |"
+                    echo "| Release Ancestry Status | ${RELEASE_ANCESTRY_STATUS:-UNKNOWN} |"
+                    echo "| Trusted Main SHA | ${TRUSTED_MAIN_SHA:-N/A} |"
                     echo "| Official Eligible | ${OFFICIAL_ELIGIBLE:-false} |"
                     echo "| Publication Eligible | ${PUBLICATION_ELIGIBLE:-false} |"
                     echo "| Historical Retention Eligible | ${HISTORY_ELIGIBLE:-false} |"
