@@ -1,5 +1,4 @@
-// Shared route for tests that do not require
-// official multi-suite dashboard results.
+// Shared Multi-Suite Dashboard Route Fixture
 
 async function mockUnavailableMultiSuiteDashboard(page) {
 
