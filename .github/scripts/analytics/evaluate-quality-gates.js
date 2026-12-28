@@ -30,6 +30,11 @@ const GATE_JSON_PATH = path.join(
     'quality-gates.json'
 );
 
+const GATE_EVALUATION_JSON_PATH = path.join(
+    ROOT_DIR,
+    'quality-gate-evaluation.json'
+);
+
 const GATE_MD_PATH = path.join(
     ROOT_DIR,
     'quality-gates.md'
@@ -237,6 +242,8 @@ function main() {
     // ---------- Save Quality Gate Outputs ----------
 
     writeJson(GATE_JSON_PATH, gates);
+
+    writeJson(GATE_EVALUATION_JSON_PATH, gates);
 
     fs.writeFileSync(
         GATE_MD_PATH,
