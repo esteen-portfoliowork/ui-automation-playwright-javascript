@@ -4686,3 +4686,308 @@ test(
         );
     }
 );
+
+// ---------- Publication Security Diagnostics ----------
+
+test(
+    'PSC-099: publication security diagnostic upload exists',
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(OFFICIAL_WORKFLOW);
+
+        const job = getRequiredWorkflowJob(
+            workflow,
+            'publish-official-reports'
+        );
+
+        const steps = job.steps.filter(
+            step => step.id === 'upload_publication_security'
+        );
+
+        assert.equal(steps.length, 1);
+
+        assert.equal(
+            steps[0].uses,
+            'actions/upload-artifact@v4'
+        );
+    }
+);
+
+test(
+    'PSC-100: security diagnostics run immediately after security validation',
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(OFFICIAL_WORKFLOW);
+
+        const job = getRequiredWorkflowJob(
+            workflow,
+            'publish-official-reports'
+        );
+
+        const securityIndex = job.steps.findIndex(
+            step => step.id === 'publication_security'
+        );
+
+        const diagnosticsIndex = job.steps.findIndex(
+            step => step.id === 'upload_publication_security'
+        );
+
+        const inspectionIndex = job.steps.findIndex(
+            step => step.id === 'inspect_pages_artifact'
+        );
+
+        assert.ok(securityIndex >= 0);
+
+        assert.equal(
+            diagnosticsIndex,
+            securityIndex + 1
+        );
+
+        assert.ok(
+            inspectionIndex > diagnosticsIndex
+        );
+    }
+);
+
+test(
+    'PSC-101: security diagnostics remain available after security failure',
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(OFFICIAL_WORKFLOW);
+
+        const job = getRequiredWorkflowJob(
+            workflow,
+            'publish-official-reports'
+        );
+
+        const step = job.steps.find(
+            entry => entry.id === 'upload_publication_security'
+        );
+
+        assert.ok(step);
+
+        const actualCondition = String(step.if)
+            .replace(/^\s*\$\{\{\s*/, '')
+            .replace(/\s*\}\}\s*$/, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+        assert.equal(
+            actualCondition,
+            "!cancelled() && " +
+            "hashFiles('official-reporting-results/publication-security.json') != ''"
+        );
+
+        assert.equal(
+            step['continue-on-error'],
+            true
+        );
+    }
+);
+
+test(
+    'PSC-102: security diagnostic upload uses restricted file scope',
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(OFFICIAL_WORKFLOW);
+
+        const job = getRequiredWorkflowJob(
+            workflow,
+            'publish-official-reports'
+        );
+
+        const step = job.steps.find(
+            entry => entry.id === 'upload_publication_security'
+        );
+
+        assert.ok(step);
+
+        assert.equal(
+            step.with.path,
+            'official-reporting-results/publication-security.json'
+        );
+
+        assert.equal(
+            step.with.name,
+            'publication-security-attempt-${{ github.run_attempt }}'
+        );
+
+        assert.equal(
+            step.with['if-no-files-found'],
+            'warn'
+        );
+    }
+);
+
+test(
+    'PSC-103: security diagnostic retention is limited to seven days',
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(OFFICIAL_WORKFLOW);
+
+        const job = getRequiredWorkflowJob(
+            workflow,
+            'publish-official-reports'
+        );
+
+        const step = job.steps.find(
+            entry => entry.id === 'upload_publication_security'
+        );
+
+        assert.ok(step);
+
+        assert.equal(
+            step.with['retention-days'],
+            7
+        );
+    }
+);
+
+// ---------- Publication Security Summary ----------
+
+test(
+    'PSC-104: publication security summary runs after failure',
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(OFFICIAL_WORKFLOW);
+
+        const job = getRequiredWorkflowJob(
+            workflow,
+            'publish-official-reports'
+        );
+
+        const step = job.steps.find(
+            entry => entry.id === 'publication_security_summary'
+        );
+
+        assert.ok(step);
+
+        assert.equal(
+            step.if,
+            '${{ !cancelled() }}'
+        );
+
+        assert.match(
+            step.run,
+            /Security Status: PASSED/
+        );
+
+        assert.match(
+            step.run,
+            /Security Status: FAILED/
+        );
+
+        assert.match(
+            step.run,
+            /Security Status: NOT COMPLETED/
+        );
+
+        assert.match(
+            step.run,
+            /previously published website remains unchanged/
+        );
+    }
+);
+
+test(
+    'PSC-105: publication security summary exposes diagnostic status and link',
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(OFFICIAL_WORKFLOW);
+
+        const job = getRequiredWorkflowJob(
+            workflow,
+            'publish-official-reports'
+        );
+
+        const step = job.steps.find(
+            entry => entry.id === 'publication_security_summary'
+        );
+
+        assert.ok(step);
+
+        assert.equal(
+            step.env.SECURITY_OUTCOME,
+            '${{ steps.publication_security.outcome }}'
+        );
+
+        assert.equal(
+            step.env.DIAGNOSTICS_OUTCOME,
+            '${{ steps.upload_publication_security.outcome }}'
+        );
+
+        assert.equal(
+            step.env.DIAGNOSTICS_ARTIFACT_URL,
+            '${{ steps.upload_publication_security.outputs.artifact-url }}'
+        );
+
+        assert.match(
+            step.run,
+            /Download Publication Security Diagnostics/
+        );
+
+        assert.match(
+            step.run,
+            /Artifact retention: 7 days/
+        );
+
+        assert.doesNotMatch(
+            step.run,
+            /\bcat\s+[^\n]*publication-security\.json/
+        );
+    }
+);
+
+test(
+    'PSC-106: unified publication summary includes security diagnostics',
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(OFFICIAL_WORKFLOW);
+
+        const job = getRequiredWorkflowJob(
+            workflow,
+            'publish-official-reports'
+        );
+
+        const step = job.steps.find(
+            entry => entry.name?.includes(
+                'Generate Unified Publication Summary'
+            )
+        );
+
+        assert.ok(step);
+
+        assert.equal(
+            step.env.SECURITY_DIAGNOSTICS_OUTCOME,
+            '${{ steps.upload_publication_security.outcome }}'
+        );
+
+        assert.equal(
+            step.env.SECURITY_DIAGNOSTICS_ARTIFACT_URL,
+            '${{ steps.upload_publication_security.outputs.artifact-url }}'
+        );
+
+        assert.match(
+            step.run,
+            /Security Diagnostics Upload/
+        );
+
+        assert.match(
+            step.run,
+            /Download Publication Security Diagnostics/
+        );
+
+        assert.match(
+            step.run,
+            /Security diagnostic artifact retention: 7 days/
+        );
+    }
+);
