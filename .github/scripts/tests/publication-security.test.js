@@ -4300,7 +4300,9 @@ test(
 
             "steps.publication_evidence_validation.outcome == 'success' &&",
 
-            "steps.archive_integrity_validation.outcome == 'success' }}"
+            "steps.archive_integrity_validation.outcome == 'success' &&",
+
+            "steps.publication_security.outcome == 'success' }}"
 
         ].join(' ');
 
@@ -4342,7 +4344,7 @@ test(
 
                 expectedCondition,
 
-                `${id} must require successful evidence and archive integrity validation.`
+                `${id} must require successful evidence, archive integrity, and publication security validation.`
             );
         }
     }
@@ -4384,7 +4386,11 @@ test(
 
             "${{ success() &&",
 
+            "steps.publication_evidence_validation.outcome == 'success' &&",
+
             "steps.archive_integrity_validation.outcome == 'success' &&",
+
+            "steps.publication_security.outcome == 'success' &&",
 
             "steps.deployment.outcome == 'success' }}"
 
@@ -4403,8 +4409,10 @@ test(
 
             expectedCondition,
 
-            'Historical persistence must require successful archive validation and deployment.'
+            'Historical persistence must require successful evidence, archive integrity, publication security validation, and deployment.'
         );
+
+        // ---------- Restricted Historical File Staging ----------
 
         assert.match(
 
@@ -4428,6 +4436,8 @@ test(
 
             /archives\//
         );
+
+        // ---------- Prevent Unauthorized Force Pushes ----------
 
         const normalizedScript = step.run.replace(
 
