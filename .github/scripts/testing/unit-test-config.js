@@ -205,6 +205,17 @@ const UNIT_TEST_SUITES = [
         ]
     },
 
+    // ---------- Publication Security ----------
+
+    {
+        name: 'Publication Security',
+
+        files: [
+
+            '.github/scripts/tests/publication-security.test.js'
+        ]
+    },
+
 ];
 
 // ---------- Excluded Test Directories ----------
