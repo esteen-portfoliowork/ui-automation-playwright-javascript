@@ -45,6 +45,13 @@ function createConfig() {
 
         trustedBranch: 'main',
 
+        releaseSource: {
+
+            requireTrustedBranchAncestry: true,
+
+            allowUnmergedCommits: false
+        },
+
         allowedEvents: [
             'schedule',
             'push'
@@ -212,6 +219,19 @@ const REUSABLE_WORKFLOW = path.join(
     'workflows',
 
     'reusable-official-suite.yml'
+);
+
+// ---------- Publication Security Configuration ----------
+
+const PUBLICATION_SECURITY_CONFIG = path.join(
+
+    ROOT_DIR,
+
+    '.github',
+
+    'config',
+
+    'publication-security.json'
 );
 
 // ---------- Load Workflow Configuration ----------
@@ -636,6 +656,242 @@ function runSuiteArtifactScanner(t, files) {
     );
 
     return result;
+}
+
+// ---------- Execute Git Command ----------
+
+function runGit(root, args) {
+
+    const result = spawnSync(
+
+        'git',
+
+        args,
+
+        {
+
+            cwd: root,
+
+            encoding: 'utf8',
+
+            timeout: 10000,
+
+            env: {
+
+                ...process.env,
+
+                GIT_TERMINAL_PROMPT: '0',
+
+                GIT_CONFIG_NOSYSTEM: '1',
+
+                GIT_CONFIG_GLOBAL: path.join(
+                    root,
+                    'nonexistent-gitconfig'
+                )
+            }
+        }
+    );
+
+    assert.ifError(result.error);
+
+    assert.equal(
+        result.signal,
+        null
+    );
+
+    return result;
+}
+
+// ---------- Execute Successful Git Command ----------
+
+function requireGitSuccess(root, args) {
+
+    const result = runGit(root, args);
+
+    assert.equal(
+
+        result.status,
+
+        0,
+
+        result.stderr
+    );
+
+    return result.stdout.trim();
+}
+
+// ---------- Create Synthetic Git History ----------
+
+function createGitHistory(t) {
+
+    const root = createWorkspace(t);
+
+    // ---------- Initialize Temporary Repository ----------
+
+    requireGitSuccess(root, [
+
+        'init',
+
+        '-b',
+
+        'main'
+    ]);
+
+    requireGitSuccess(root, [
+
+        'config',
+
+        'user.name',
+
+        'QA Security Test'
+    ]);
+
+    requireGitSuccess(root, [
+
+        'config',
+
+        'user.email',
+
+        'qa-security@example.invalid'
+    ]);
+
+    requireGitSuccess(root, [
+
+        'config',
+
+        'commit.gpgsign',
+
+        'false'
+    ]);
+
+    // ---------- Create Initial Main Commit ----------
+
+    writeFile(
+
+        root,
+
+        'report.txt',
+
+        'Initial reporting content'
+    );
+
+    requireGitSuccess(root, [
+
+        'add',
+
+        'report.txt'
+    ]);
+
+    requireGitSuccess(root, [
+
+        'commit',
+
+        '-m',
+
+        'Initial main commit'
+    ]);
+
+    const initialMainSha = requireGitSuccess(
+
+        root,
+
+        ['rev-parse', 'HEAD']
+    );
+
+    // ---------- Create Unmerged Feature Branch ----------
+
+    requireGitSuccess(root, [
+
+        'checkout',
+
+        '-b',
+
+        'feature/untrusted-release'
+    ]);
+
+    writeFile(
+
+        root,
+
+        'feature.txt',
+
+        'Unmerged feature content'
+    );
+
+    requireGitSuccess(root, [
+
+        'add',
+
+        'feature.txt'
+    ]);
+
+    requireGitSuccess(root, [
+
+        'commit',
+
+        '-m',
+
+        'Unmerged feature commit'
+    ]);
+
+    const untrustedSha = requireGitSuccess(
+
+        root,
+
+        ['rev-parse', 'HEAD']
+    );
+
+    // ---------- Advance Trusted Main ----------
+
+    requireGitSuccess(root, [
+
+        'checkout',
+
+        'main'
+    ]);
+
+    writeFile(
+
+        root,
+
+        'report.txt',
+
+        'Updated trusted reporting content'
+    );
+
+    requireGitSuccess(root, [
+
+        'add',
+
+        'report.txt'
+    ]);
+
+    requireGitSuccess(root, [
+
+        'commit',
+
+        '-m',
+
+        'Trusted main update'
+    ]);
+
+    const trustedMainSha = requireGitSuccess(
+
+        root,
+
+        ['rev-parse', 'HEAD']
+    );
+
+    return {
+
+        root,
+
+        initialMainSha,
+
+        untrustedSha,
+
+        trustedMainSha
+    };
 }
 
 // ==========================================
@@ -2895,6 +3151,539 @@ test(
             job.steps[uploadIndex].if,
 
             /steps\.aggregation_identity_validation\.outcome\s*==\s*'success'/
+        );
+    }
+);
+
+// ==========================================
+// TRUSTED RELEASE SOURCE AND COMMIT ANCESTRY
+// ==========================================
+
+test(
+
+    'PSC-063: trusted release source policy is enabled',
+
+    () => {
+
+        const config = JSON.parse(
+
+            fs.readFileSync(
+
+                PUBLICATION_SECURITY_CONFIG,
+
+                'utf8'
+            )
+        );
+
+        assert.equal(
+
+            config.enabled,
+
+            true
+        );
+
+        assert.equal(
+
+            config.trustedBranch,
+
+            'main'
+        );
+
+        assert.equal(
+
+            config.releaseSource
+                .requireTrustedBranchAncestry,
+
+            true
+        );
+
+        assert.equal(
+
+            config.releaseSource
+                .allowUnmergedCommits,
+
+            false
+        );
+    }
+);
+
+test(
+
+    'PSC-064: official source checkout retrieves complete Git history',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const job =
+            getRequiredWorkflowJob(
+
+                workflow,
+
+                'validate-execution'
+            );
+
+        const checkout = job.steps.find(
+
+            step =>
+
+                step.uses?.startsWith(
+                    'actions/checkout@'
+                )
+        );
+
+        assert.ok(
+
+            checkout,
+
+            'Official source checkout is missing.'
+        );
+
+        assert.equal(
+
+            checkout.with.ref,
+
+            '${{ github.sha }}'
+        );
+
+        assert.equal(
+
+            checkout.with['fetch-depth'],
+
+            0
+        );
+
+        assert.equal(
+
+            checkout.with['persist-credentials'],
+
+            false
+        );
+    }
+);
+
+test(
+
+    'PSC-065: ancestry validation runs before execution context generation',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const job =
+            getRequiredWorkflowJob(
+
+                workflow,
+
+                'validate-execution'
+            );
+
+        const authorizationIndex =
+            job.steps.findIndex(
+
+                step =>
+
+                    step.id ===
+                        'trusted_execution'
+            );
+
+        const checkoutIndex =
+            job.steps.findIndex(
+
+                step =>
+
+                    step.uses?.startsWith(
+                        'actions/checkout@'
+                    )
+            );
+
+        const ancestryIndex =
+            job.steps.findIndex(
+
+                step =>
+
+                    step.id ===
+                        'release_source_validation'
+            );
+
+        const contextIndex =
+            job.steps.findIndex(
+
+                step =>
+
+                    step.id ===
+                        'execution_context'
+            );
+
+        assert.ok(authorizationIndex >= 0);
+
+        assert.ok(
+
+            checkoutIndex > authorizationIndex,
+
+            'Checkout must follow trusted execution authorization.'
+        );
+
+        assert.ok(
+
+            ancestryIndex > checkoutIndex,
+
+            'Ancestry validation must follow checkout.'
+        );
+
+        assert.ok(
+
+            contextIndex > ancestryIndex,
+
+            'Ancestry validation must precede context generation.'
+        );
+    }
+);
+
+test(
+
+    'PSC-066: ancestry validation cannot be bypassed',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const job =
+            getRequiredWorkflowJob(
+
+                workflow,
+
+                'validate-execution'
+            );
+
+        const validation = job.steps.find(
+
+            step =>
+
+                step.id ===
+                    'release_source_validation'
+        );
+
+        assert.ok(
+
+            validation,
+
+            'Release source validation is missing.'
+        );
+
+        assert.ok(
+
+            validation['continue-on-error'] === undefined ||
+
+            validation['continue-on-error'] === false,
+
+            'Release source validation must not ignore failures.'
+        );
+
+        assert.equal(
+
+            validation.if,
+
+            undefined
+        );
+
+        assert.match(
+
+            validation.run,
+
+            /set -euo pipefail/
+        );
+
+        assert.match(
+
+            validation.run,
+
+            /git merge-base --is-ancestor/
+        );
+
+        assert.match(
+
+            validation.run,
+
+            /git rev-parse --is-shallow-repository/
+        );
+
+        assert.match(
+
+            validation.run,
+
+            /requireTrustedBranchAncestry == true/
+        );
+
+        assert.match(
+
+            validation.run,
+
+            /allowUnmergedCommits == false/
+        );
+
+        assert.match(
+
+            validation.run,
+
+            /exit 1/
+        );
+
+        assert.doesNotMatch(
+
+            validation.run,
+
+            /git merge-base[^\n]*\|\|\s*true/
+        );
+    }
+);
+
+test(
+
+    'PSC-067: trusted release source outputs are exposed',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const job =
+            getRequiredWorkflowJob(
+
+                workflow,
+
+                'validate-execution'
+            );
+
+        assert.equal(
+
+            job.outputs.trusted_release_source,
+
+            '${{ steps.release_source_validation.outputs.authorized }}'
+        );
+
+        assert.equal(
+
+            job.outputs.release_ancestry_status,
+
+            '${{ steps.release_source_validation.outputs.ancestry_status }}'
+        );
+
+        assert.equal(
+
+            job.outputs.trusted_main_sha,
+
+            '${{ steps.release_source_validation.outputs.trusted_main_sha }}'
+        );
+    }
+);
+
+test(
+
+    'PSC-068: all downstream jobs require release source authorization',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const requiredJobs = [
+
+            'official-end-to-end',
+
+            'official-reporting-integration',
+
+            'official-reporting-portal',
+
+            'aggregate-official-results',
+
+            'retain-official-history',
+
+            'publish-official-reports'
+        ];
+
+        for (const jobId of requiredJobs) {
+
+            const job =
+                getRequiredWorkflowJob(
+
+                    workflow,
+
+                    jobId
+                );
+
+            assert.match(
+
+                job.if,
+
+                /needs\.validate-execution\.outputs\.trusted_release_source\s*==\s*'true'/,
+
+                `${jobId} must require trusted release source authorization.`
+            );
+
+            assert.match(
+
+                job.if,
+
+                /needs\.validate-execution\.result\s*==\s*'success'/,
+
+                `${jobId} must require successful execution validation.`
+            );
+        }
+    }
+);
+
+test(
+
+    'PSC-069: Git accepts release commit in trusted main history',
+
+    t => {
+
+        const history =
+            createGitHistory(t);
+
+        const result = runGit(
+
+            history.root,
+
+            [
+
+                'merge-base',
+
+                '--is-ancestor',
+
+                history.trustedMainSha,
+
+                history.trustedMainSha
+            ]
+        );
+
+        assert.equal(
+
+            result.status,
+
+            0,
+
+            result.stderr
+        );
+    }
+);
+
+test(
+
+    'PSC-070: Git rejects release commit outside trusted main history',
+
+    t => {
+
+        const history =
+            createGitHistory(t);
+
+        const result = runGit(
+
+            history.root,
+
+            [
+
+                'merge-base',
+
+                '--is-ancestor',
+
+                history.untrustedSha,
+
+                history.trustedMainSha
+            ]
+        );
+
+        assert.equal(
+
+            result.status,
+
+            1
+        );
+    }
+);
+
+test(
+
+    'PSC-071: Git accepts older release commit in trusted main history',
+
+    t => {
+
+        const history =
+            createGitHistory(t);
+
+        const result = runGit(
+
+            history.root,
+
+            [
+
+                'merge-base',
+
+                '--is-ancestor',
+
+                history.initialMainSha,
+
+                history.trustedMainSha
+            ]
+        );
+
+        assert.equal(
+
+            result.status,
+
+            0,
+
+            result.stderr
+        );
+    }
+);
+
+test(
+
+    'PSC-072: Git rejects unavailable release commit',
+
+    t => {
+
+        const history =
+            createGitHistory(t);
+
+        const result = runGit(
+
+            history.root,
+
+            [
+
+                'merge-base',
+
+                '--is-ancestor',
+
+                'f'.repeat(40),
+
+                history.trustedMainSha
+            ]
+        );
+
+        assert.ok(
+
+            Number.isInteger(result.status) &&
+
+            result.status > 1,
+
+            'An unavailable commit must produce a Git validation error.'
         );
     }
 );

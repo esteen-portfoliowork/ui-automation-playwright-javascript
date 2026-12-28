@@ -144,6 +144,79 @@ Publication security tests PSC-051 through PSC-062 verify trusted execution rest
 
 Static workflow regression tests supplement runtime execution identity validation and repository-level access controls.
 
+### 5.5 Trusted Release Source and Commit Ancestry
+
+Stable release tags are authorized for official reporting only when their source commits belong to the trusted main branch history.
+
+A valid release tag name alone is insufficient to establish publication authorization.
+
+The official reporting workflow performs trusted release source validation before executing repository scripts, generating official execution context, uploading official reporting artifacts, or persisting historical records.
+
+The validation process verifies:
+
+- Publication security policy availability.
+- Mandatory trusted branch ancestry enforcement.
+- Exact checked-out source revision.
+- Complete Git commit history.
+- Authorized execution event.
+- Stable release tag format.
+- Release tag and triggering commit consistency.
+- Availability of the trusted main reference.
+- Release commit ancestry within trusted main history.
+
+Release ancestry is validated using:
+
+```bash
+git merge-base --is-ancestor "$RELEASE_SHA" "$TRUSTED_MAIN_SHA"
+```
+
+Only a successful ancestry validation authorizes release-tag execution.
+
+Scheduled executions from the trusted main branch remain authorized without requiring release-tag ancestry validation.
+
+### 5.6 Release Source Authorization
+
+Successful trusted release source validation exposes the following workflow outputs:
+
+| Output | Purpose |
+| --- | --- |
+| trusted_release_source | Indicates successful source authorization |
+| release_ancestry_status | Indicates VERIFIED or NOT_APPLICABLE |
+| trusted_main_sha | Identifies the trusted main commit used for release ancestry validation |
+
+Official suite execution, results aggregation, historical retention, and unified GitHub Pages publication require successful trusted release source authorization.
+
+### 5.7 Release Source Failure Handling
+
+The reporting pipeline must reject:
+
+- Release tags pointing to unmerged feature branch commits.
+- Release tags that do not match the triggering source revision.
+- Missing or unavailable trusted main history.
+- Incomplete Git history.
+- Disabled or invalid release source security policies.
+- Git ancestry validation errors.
+
+Unauthorized release sources must not produce official publication evidence or modify persistent historical reporting records.
+
+### 5.8 Release Source Regression Protection
+
+Publication security tests PSC-063 through PSC-072 verify trusted release source configuration, complete source history, validation ordering, mandatory authorization outputs, downstream job guards, and Git ancestry behavior.
+
+Git ancestry tests use isolated temporary repositories and synthetic commits.
+
+These tests do not create production release tags, modify the framework repository history, or push changes to remote repositories.
+
+### 5.9 Repository-Level Release Protection
+
+Commit ancestry validation supplements repository-level access controls.
+
+The trusted main branch must be protected against unauthorized changes.
+
+Release tag creation, modification, and deletion should be restricted through appropriate repository rulesets.
+
+Commit ancestry validation does not independently prove that a commit received the required code review or that the workflow definition itself has not been modified by an authorized repository contributor.
+
 ## 6. Repository and Execution Identity
 
 Official reporting evidence must be associated with the authorized execution identity.
@@ -495,6 +568,7 @@ The suite uses the native Node.js test framework, synthetic security fixtures, t
 | PSC-029–037 | Allure attachment security | 9 |
 | PSC-038–040 | Official suite artifact security | 3 |
 | PSC-041–050 | Workflow permission security | 10 |
+| PSC-063–072 | Trusted release source and commit ancestry | 10 |
 | **Total planned through Step 9** | | **50** |
 
 ### 17.2 Workflow Permission Regression Tests
@@ -634,7 +708,7 @@ This document is maintained incrementally during implementation of the publicati
 | Minimum workflow permissions | Step 9 |
 | Permission regression testing | Step 9 |
 | Untrusted artifact prevention | Pending final integration |
-| Release source authorization | Pending final integration |
+| Release source authorization | Step 11 — Implemented and verified |
 | Historical archive integrity enforcement | Pending final integration |
 | Final Pages security validation | Pending final integration |
 | Publication security diagnostics | Pending final integration |
