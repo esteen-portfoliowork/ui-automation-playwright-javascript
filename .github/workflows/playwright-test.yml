@@ -139,11 +139,11 @@ jobs:
           elif [ "${{ github.event_name }}" = "pull_request" ]; then
             echo "EXECUTED_TAG=PR Validation (All Tests)" >> $GITHUB_ENV
             echo "BROWSER=chromium" >> $GITHUB_ENV
-            echo "ENVIRONMENT=N/A" >> $GITHUB_ENV
+            echo "ENVIRONMENT=$TEST_ENV" >> "$GITHUB_ENV"
           else
             echo "EXECUTED_TAG=Push Validation (All Tests)" >> $GITHUB_ENV
             echo "BROWSER=chromium" >> $GITHUB_ENV
-            echo "ENVIRONMENT=N/A" >> $GITHUB_ENV
+            echo "ENVIRONMENT=$TEST_ENV" >> "$GITHUB_ENV"
           fi
 
       - name: 🧾 Capture Pull Request Details
@@ -628,9 +628,26 @@ jobs:
 
       - name: 🚦 Evaluate Configurable Quality Gates
         id: quality_gates
-        if: always()
+        if: ${{ !cancelled() }}
+        shell: bash
         run: |
+          set -euo pipefail
+
           node .github/scripts/analytics/evaluate-quality-gates.js
+
+          echo "========== Quality Gate Evaluation Files =========="
+
+          for file in \
+            quality-gates.json \
+            quality-gates.md \
+            quality-gate-evaluation.json
+          do
+            if [[ -f "$file" ]]; then
+              echo "Available: $file"
+            else
+              echo "::warning::Missing evaluation file: $file"
+            fi
+          done
 
       - name: 🧪 Validate Quality Gate Evaluator
         if: always()
@@ -660,11 +677,23 @@ jobs:
 
       # ---------- Compatible Historical Data Diagnostics ----------
 
+      - name: 📦 Upload Historical Compatibility Diagnostics
+        id: upload_historical_compatibility
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: historical-compatibility-${{ github.run_number }}-attempt-${{ github.run_attempt }}
+          path: historical-compatibility-diagnostics.json
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: 🔍 Inspect Compatible Historical Data
         if: ${{ !cancelled() }}
         shell: bash
         run: |
-          node <<'NODE'
+          set -euo pipefail
+
+          node <<'NODE' | tee historical-compatibility-diagnostics.json
 
           const {
               readHistoricalData,
@@ -871,12 +900,51 @@ jobs:
       
       - name: 🔐 Enforce Quality Gates
         id: enforce_quality_gates
-        if: always()
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           set -euo pipefail
-          node .github/scripts/analytics/enforce-quality-gates.js
-          node -e "const r = require('./quality-gate-enforcement.json'); console.log('status=' + r.status)" >> "$GITHUB_OUTPUT"
+
+          ENFORCEMENT_EXIT_CODE=0
+
+          node .github/scripts/analytics/enforce-quality-gates.js \
+            || ENFORCEMENT_EXIT_CODE=$?
+
+          if [[ ! -f quality-gate-enforcement.json ]]; then
+            echo "::error::Quality Gate enforcement report is missing."
+            exit 1
+          fi
+
+          node <<'NODE'
+          const fs = require('node:fs');
+
+          const report = JSON.parse(
+              fs.readFileSync(
+                  'quality-gate-enforcement.json',
+                  'utf8'
+              )
+          );
+
+          if (typeof report.status !== 'string' ||
+              !/^[A-Z_]+$/.test(report.status)) {
+              throw new Error(
+                  'Invalid Quality Gate enforcement status.'
+              );
+          }
+
+          fs.appendFileSync(
+              process.env.GITHUB_OUTPUT,
+              `status=${report.status}\n`
+          );
+
+          console.log(
+              `Quality Gate status: ${report.status}`
+          );
+          NODE
+
+          echo "Enforcement exit code: $ENFORCEMENT_EXIT_CODE"
+
+          exit "$ENFORCEMENT_EXIT_CODE"
 
       - name: 🔒 Enforce Release Governance
         if: github.event_name != 'pull_request' && steps.enforce_quality_gates.outputs.status != 'WARNING'
@@ -1013,6 +1081,9 @@ jobs:
             release-recommendations.json
             quality-gates.json
             quality-gates.md
+            quality-gate-evaluation.json
+            quality-gate-enforcement.json
+            quality-gate-enforcement.md
             quality-scoring-dashboard.md
             quality-scoring-dashboard.json
             application-health-dashboard.md
@@ -1026,6 +1097,7 @@ jobs:
             historical-test-trend.md
             risk-analysis.json
             historical-trend.json
+            historical-compatibility-diagnostics.json
             application-health.json
           if-no-files-found: warn
           retention-days: 7
@@ -1709,13 +1781,15 @@ jobs:
             }
 
       - name: 📦 Upload Quality Gate Reports
-        if: always()
+        id: upload_quality_gate_reports
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: pr-quality-gate-reports-${{ github.run_number }}
           path: |
             quality-gates.json
             quality-gates.md
+            quality-gate-evaluation.json
             quality-gate-enforcement.json
             quality-gate-enforcement.md
           if-no-files-found: warn
@@ -1746,9 +1820,11 @@ jobs:
             application-health.json
             risk-analysis.json
             historical-trend.json
+            historical-compatibility-diagnostics.json
             release-readiness.json
             release-recommendations.json
             quality-gates.json
+            quality-gate-evaluation.json
             quality-gate-enforcement.json
             release-governance.json
             release-governance-enforcement.json
