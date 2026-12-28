@@ -340,3 +340,18 @@ workflow and GitHub Pages publication.
 
 Scheduled and release-tag workflow executions are
 required to verify actual publication behavior.
+
+## Publication Security Validation
+
+Publication evidence validity does not
+automatically authorize public deployment.
+
+A separate security validation step verifies
+trusted execution identity, sensitive content,
+attachment restrictions, and public asset
+integrity.
+
+Valid reporting evidence containing sensitive
+information must not be published.
+
+See [Publication Security](publication-security.md).

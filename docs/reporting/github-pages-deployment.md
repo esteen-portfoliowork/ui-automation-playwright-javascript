@@ -233,3 +233,18 @@ For the complete validation and failure handling
 contract, see:
 
 [Unified Publication Validation](publication-validation.md)
+
+## Publication Security
+
+The official GitHub Pages deployment requires
+successful publication evidence validation,
+website structure validation, and publication
+security validation.
+
+Security validation is performed before the
+Pages artifact is uploaded.
+
+Untrusted executions and reports containing
+prohibited sensitive information are rejected.
+
+See [Publication Security](publication-security.md).

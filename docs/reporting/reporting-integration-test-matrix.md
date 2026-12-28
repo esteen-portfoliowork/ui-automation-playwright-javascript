@@ -88,3 +88,12 @@ upload when their reporting evidence is valid and safe.
 
 Security validation failures prevent artifact upload
 and cause official suite enforcement to fail.
+
+## Publication Security Coverage
+
+| Test IDs | Coverage |
+| --- | --- |
+| PSC-001 to PSC-028 | Publication security unit validation |
+| PDO-010 to PDO-014 | Deployment security regression |
+| PSI-001 to PSI-007 | Unified report security integration |
+| PSI-009 | Rejected publication preservation |

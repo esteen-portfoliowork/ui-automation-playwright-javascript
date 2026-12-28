@@ -168,3 +168,18 @@ corresponding stable latest report.
 
 Historical reports are not deployed through an
 independent workflow.
+
+## Historical Archive Security
+
+Historical archive integrity is verified using
+SHA-256 file inventories.
+
+Existing retained archives must not be
+modified or partially deleted.
+
+Archive removal is permitted only through
+the authorized retention policy.
+
+All retained archives are subject to the same
+public reporting security requirements as
+the latest execution.
