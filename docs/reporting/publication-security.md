@@ -847,3 +847,72 @@ Future changes to the reporting pipeline must:
 Security validation must not be disabled solely to resolve workflow failures.
 
 Any proposed security exception must be reviewed, justified, and documented before implementation.
+
+## Repository Access Controls
+
+Repository-level security controls complement the
+automated publication security validation process.
+
+### GitHub Actions Permissions
+
+- Default workflow permissions are read-only.
+- Write permissions are explicitly assigned to authorized jobs.
+- Automated pull request creation and approval are disabled
+  unless explicitly required.
+- External contributor workflow execution requires approval.
+
+### GitHub Pages Deployment
+
+- GitHub Actions is the authoritative deployment source.
+- The github-pages environment restricts deployment
+  to the main branch and approved release-tag patterns.
+- Published reports must contain public-safe information only.
+- Independent branch-based Pages deployment is prohibited.
+
+### Branch and Tag Protection
+
+The repository security policy requires protection for:
+
+- main
+- qa-reporting-history
+- qa-allure-history
+- Official release tags matching v*
+
+The main branch requires pull request-based changes
+and applicable validation checks.
+
+Historical reporting branches prohibit force pushes
+and unauthorized deletion while permitting legitimate
+automated historical persistence.
+
+Existing release tags must not be modified or deleted
+without authorization.
+
+### Code Ownership
+
+The .github/CODEOWNERS file identifies responsible
+owners for security-sensitive workflows, reporting
+utilities, configuration, tests, and documentation.
+
+### Repository Security Verification
+
+Repository access controls must be verified directly
+in GitHub settings.
+
+Local regression tests verify repository-controlled
+configuration but do not independently confirm live
+GitHub ruleset enforcement.
+
+### Repository Security Features
+
+Where supported, the repository enables:
+
+- Dependency graph
+- Dependabot alerts
+- Dependabot security updates
+- Secret scanning
+- Secret scanning push protection
+
+Repository security settings must be reviewed whenever
+deployment permissions, reporting workflows, or
+historical storage mechanisms change.

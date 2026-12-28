@@ -5001,3 +5001,112 @@ test(
         );
     }
 );
+
+// ==========================================
+// REPOSITORY CODE OWNERSHIP
+// ==========================================
+
+test(
+    'PSC-107: repository defines CODEOWNERS',
+
+    () => {
+
+        const file = path.join(
+            ROOT_DIR,
+            '.github',
+            'CODEOWNERS'
+        );
+
+        assert.ok(
+            fs.existsSync(file),
+            'Repository CODEOWNERS file is missing.'
+        );
+
+        assert.ok(
+            fs.statSync(file).isFile()
+        );
+    }
+);
+
+test(
+    'PSC-108: security-sensitive files have designated owners',
+
+    () => {
+
+        const content = fs.readFileSync(
+            path.join(ROOT_DIR, '.github', 'CODEOWNERS'),
+            'utf8'
+        );
+
+        const requiredPaths = [
+            '/.github/workflows/',
+            '/.github/config/',
+            '/.github/scripts/reporting/',
+            '/.github/scripts/core/',
+            '/.github/scripts/tests/publication-security.test.js'
+        ];
+
+        const entries = content
+            .split(/\r?\n/)
+            .map(line => line.trim())
+            .filter(line =>
+                line && !line.startsWith('#')
+            )
+            .map(line => line.split(/\s+/));
+
+        for (const requiredPath of requiredPaths) {
+
+            assert.ok(
+                entries.some(([pattern, ...owners]) =>
+                    pattern === requiredPath &&
+                    owners.some(owner => owner.startsWith('@'))
+                ),
+                `Missing code ownership: ${requiredPath}`
+            );
+        }
+    }
+);
+
+test(
+    'PSC-109: CODEOWNERS configuration has a designated owner',
+
+    () => {
+
+        const content = fs.readFileSync(
+            path.join(ROOT_DIR, '.github', 'CODEOWNERS'),
+            'utf8'
+        );
+
+        assert.match(
+            content,
+            /^\/\.github\/CODEOWNERS[ \t]+@\S+/m
+        );
+    }
+);
+
+test(
+    'PSC-110: official publication uses the protected Pages environment',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const job = getRequiredWorkflowJob(
+            workflow,
+            'publish-official-reports'
+        );
+
+        const environment =
+            typeof job.environment === 'string'
+                ? job.environment
+                : job.environment?.name;
+
+        assert.equal(
+            environment,
+            'github-pages'
+        );
+    }
+);
