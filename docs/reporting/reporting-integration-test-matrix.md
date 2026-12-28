@@ -68,3 +68,23 @@ The initial test inventory represents planned implementation and must not be tre
 | PDO-009 | Publication validation ordering | pages-deployment-ownership.test.js |
 | DRP-004 | Failed suite visibility | detailed-reports.spec.js |
 | DRP-005 | Missing metric availability handling | detailed-reports.spec.js |
+
+## Reusable Official Suite Security Coverage
+
+| Test ID | Validation |
+| --- | --- |
+| PDO-017 | Allure attachment validation ordering |
+| PDO-018 | Suite artifact security validation ordering |
+| PDO-019 | Mandatory artifact security upload guards |
+| PDO-020 | Security validation failure enforcement |
+| PDO-021 | Official checkout credential protection |
+| PDO-022 | Final suite security enforcement |
+
+Official suite artifacts must pass security validation
+before upload.
+
+Failed QA executions remain eligible for artifact
+upload when their reporting evidence is valid and safe.
+
+Security validation failures prevent artifact upload
+and cause official suite enforcement to fail.

@@ -21,6 +21,9 @@ const WORKFLOW_DIRECTORY = path.join(
 const AUTHORITATIVE_WORKFLOW =
     'official-reporting.yml';
 
+const REUSABLE_SUITE_WORKFLOW =
+    'reusable-official-suite.yml';
+
 // ---------- Workflow Utilities ----------
 
 function readWorkflows() {
@@ -127,6 +130,77 @@ function getPublicationStep(stepId) {
 
         `Publication step is missing: ${stepId}`
 
+    );
+
+    return step;
+}
+
+// ---------- Reusable Official Suite Utilities ----------
+
+function getReusableSuiteWorkflow() {
+
+    return fs.readFileSync(
+
+        path.join(
+
+            WORKFLOW_DIRECTORY,
+
+            REUSABLE_SUITE_WORKFLOW
+        ),
+
+        'utf8'
+    );
+}
+
+function getReusableSuiteSteps() {
+
+    const workflow =
+        getReusableSuiteWorkflow();
+
+    return workflow.split(
+        /(?=^ {12}- name:)/m
+    ).filter(step =>
+        /^ {12}- name:/m.test(step)
+    );
+}
+
+function getReusableSuiteStep(stepId) {
+
+    const step =
+        getReusableSuiteSteps().find(content =>
+
+            content.split(/\r?\n/).some(line =>
+
+                line.trim() === `id: ${stepId}`
+            )
+        );
+
+    assert.ok(
+
+        step,
+
+        `Reusable suite step is missing: ${stepId}`
+    );
+
+    return step;
+}
+
+function getReusableSuiteStepByName(name) {
+
+    const step =
+        getReusableSuiteSteps().find(content =>
+
+            content.split(/\r?\n/).some(line =>
+
+                line.trim() === `- name: ${name}`
+            )
+        );
+
+    assert.ok(
+
+        step,
+
+        `Reusable suite step is missing: ${name}`
     );
 
     return step;
@@ -802,6 +876,379 @@ test(
 
             'Publication summary must distinguish test and publication outcomes.'
 
+        );
+    }
+);
+
+// ---------- Reusable Suite Publication Security ----------
+
+test(
+
+    'PDO-017: Allure attachment validation precedes report generation',
+
+    () => {
+
+        const step =
+            getReusableSuiteStep(
+                'detailed_report'
+            );
+
+        const validation = step.indexOf(
+            'Public Attachment Validation'
+        );
+
+        const validationCommand = step.indexOf(
+            'node - "$ALLURE_RESULTS"'
+        );
+
+        const generation = step.indexOf(
+            'npx --no-install allure generate'
+        );
+
+        assert.ok(
+
+            validation >= 0,
+
+            'Allure attachment validation section is missing.'
+        );
+
+        assert.ok(
+
+            validationCommand > validation,
+
+            'Allure attachment validation command is missing.'
+        );
+
+        assert.ok(
+
+            generation > validationCommand,
+
+            'Allure report generation must follow attachment validation.'
+        );
+
+        assert.match(
+
+            step,
+
+            /set -euo pipefail/,
+
+            'Detailed report generation must stop on command failure.'
+        );
+
+        assert.ok(
+
+            step.includes(
+                'Unapproved Allure attachment metadata detected.'
+            ),
+
+            'Allure attachment metadata protection is missing.'
+        );
+    }
+);
+
+test(
+
+    'PDO-018: suite artifact security validation precedes artifact upload',
+
+    () => {
+
+        const workflow =
+            getReusableSuiteWorkflow();
+
+        const securityStep =
+            getReusableSuiteStep(
+                'suite_artifact_security'
+            );
+
+        const uploadStep =
+            getReusableSuiteStep(
+                'upload_suite_results'
+            );
+
+        const securityIndex =
+            workflow.indexOf(securityStep);
+
+        const uploadIndex =
+            workflow.indexOf(uploadStep);
+
+        assert.ok(
+
+            securityIndex >= 0,
+
+            'Suite artifact security validation is missing.'
+        );
+
+        assert.ok(
+
+            uploadIndex > securityIndex,
+
+            'Suite artifact upload must follow security validation.'
+        );
+
+        assert.match(
+
+            securityStep,
+
+            /detectSensitiveContent/,
+
+            'Suite artifact security must inspect sensitive content.'
+        );
+
+        assert.match(
+
+            uploadStep,
+
+            /^\s*uses:\s*actions\/upload-artifact@/m,
+
+            'Official suite artifact upload action is missing.'
+        );
+    }
+);
+
+test(
+
+    'PDO-019: artifact upload requires successful security validation',
+
+    () => {
+
+        const step =
+            getReusableSuiteStep(
+                'upload_suite_results'
+            );
+
+        const conditionMatch = step.match(
+            /^ {14}if:\s*>-\s*\r?\n([\s\S]*?)(?=^ {14}\w[\w-]*:)/m
+        );
+
+        assert.ok(
+
+            conditionMatch,
+
+            'Official suite artifact upload condition is missing.'
+        );
+
+        const condition =
+            conditionMatch[1]
+                .replace(/\s+/g, ' ')
+                .trim();
+
+        const expectedCondition = [
+
+            "${{ !cancelled() &&",
+
+            "steps.suite_artifact_security.outcome == 'success' &&",
+
+            "steps.detailed_report.outcome == 'success' &&",
+
+            "(",
+
+            "steps.suite_execution.outcome == 'success' ||",
+
+            "steps.suite_execution.outcome == 'failure'",
+
+            ") }}"
+
+        ].join(' ');
+
+        assert.equal(
+
+            condition,
+
+            expectedCondition,
+
+            'Artifact upload must require valid and secure reporting evidence.'
+        );
+    }
+);
+
+test(
+
+    'PDO-020: artifact security validation cannot ignore failures',
+
+    () => {
+
+        const step =
+            getReusableSuiteStep(
+                'suite_artifact_security'
+            );
+
+        assert.doesNotMatch(
+
+            step,
+
+            /^\s*continue-on-error:\s*(?!false\s*$).+/m,
+
+            'Suite artifact security validation must not ignore failures.'
+        );
+
+        assert.match(
+
+            step,
+
+            /set -euo pipefail/,
+
+            'Security validation must stop on command failure.'
+        );
+
+        assert.match(
+
+            step,
+
+            /process\.exitCode\s*=\s*1\s*;/,
+
+            'Security validation must return a failing exit code.'
+        );
+
+        assert.doesNotMatch(
+
+            step,
+
+            /\|\|\s*(?:true|exit\s+0)\b/,
+
+            'Security validation must not suppress command failures.'
+        );
+
+        assert.match(
+
+            step,
+
+            /steps\.detailed_report\.outcome\s*==\s*'success'/,
+
+            'Artifact security validation requires a successfully generated report.'
+        );
+    }
+);
+
+test(
+
+    'PDO-021: official source and history checkouts do not persist credentials',
+
+    () => {
+
+        const sourceCheckout =
+            getReusableSuiteStepByName(
+                '📥 Checkout Official Source'
+            );
+
+        const historyCheckout =
+            getReusableSuiteStepByName(
+                '📥 Checkout Persistent Allure History'
+            );
+
+        for (const step of [
+
+            sourceCheckout,
+
+            historyCheckout
+
+        ]) {
+
+            assert.match(
+
+                step,
+
+                /^\s*uses:\s*actions\/checkout@/m,
+
+                'Official checkout action is missing.'
+            );
+
+            assert.match(
+
+                step,
+
+                /^\s*persist-credentials:\s*false\s*$/m,
+
+                'Official checkout must not persist repository credentials.'
+            );
+        }
+
+        assert.match(
+
+            sourceCheckout,
+
+            /^\s*ref:\s*\$\{\{\s*inputs\.commit-sha\s*\}\}\s*$/m,
+
+            'Official source checkout must use the authorized commit.'
+        );
+
+        assert.match(
+
+            historyCheckout,
+
+            /^\s*ref:\s*qa-allure-history\s*$/m,
+
+            'Allure history checkout must use the authorized history branch.'
+        );
+    }
+);
+
+test(
+
+    'PDO-022: final suite enforcement checks security outcome',
+
+    () => {
+
+        const step =
+            getReusableSuiteStepByName(
+                '🔒 Enforce Official Suite Status'
+            );
+
+        assert.match(
+
+            step,
+
+            /^\s*SECURITY_OUTCOME:\s*\$\{\{\s*steps\.suite_artifact_security\.outcome\s*\}\}\s*$/m,
+
+            'Final enforcement must receive the security validation outcome.'
+        );
+
+        const securityCheck = step.indexOf(
+            'if [[ "$SECURITY_OUTCOME" != "success" ]]; then'
+        );
+
+        const uploadCheck = step.indexOf(
+            'if [[ "$UPLOAD_OUTCOME" != "success" ]]; then'
+        );
+
+        const executionCheck = step.indexOf(
+            'if [[ "$TEST_OUTCOME" != "success" ]]; then'
+        );
+
+        assert.ok(
+
+            securityCheck >= 0,
+
+            'Final suite enforcement must reject unsuccessful security validation.'
+        );
+
+        assert.ok(
+
+            uploadCheck > securityCheck,
+
+            'Security enforcement must precede artifact availability enforcement.'
+        );
+
+        assert.ok(
+
+            executionCheck > uploadCheck,
+
+            'Artifact availability enforcement must precede test outcome enforcement.'
+        );
+
+        const securityBlock = step.slice(
+
+            securityCheck,
+
+            uploadCheck
+        );
+
+        assert.match(
+
+            securityBlock,
+
+            /\bexit\s+1\b/,
+
+            'Unsuccessful security validation must fail the official suite.'
         );
     }
 );
