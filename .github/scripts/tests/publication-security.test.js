@@ -8,6 +8,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
+const YAML = require('yaml');
+
 const {
 
     validateSecurityConfig,
@@ -179,12 +181,27 @@ function writeFile(root, relativePath, content) {
     return target;
 }
 
-// ---------- Reusable Workflow Security Fixtures ----------
+// ---------- Workflow Security Fixtures ----------
 
 const ROOT_DIR = path.resolve(
     __dirname,
     '../../..'
 );
+
+// ---------- Official Reporting Workflow ----------
+
+const OFFICIAL_WORKFLOW = path.join(
+
+    ROOT_DIR,
+
+    '.github',
+
+    'workflows',
+
+    'official-reporting.yml'
+);
+
+// ---------- Reusable Official QA Suite Workflow ----------
 
 const REUSABLE_WORKFLOW = path.join(
 
@@ -196,6 +213,191 @@ const REUSABLE_WORKFLOW = path.join(
 
     'reusable-official-suite.yml'
 );
+
+// ---------- Load Workflow Configuration ----------
+
+function loadWorkflowConfiguration(workflowPath) {
+
+    assert.ok(
+
+        fs.existsSync(workflowPath),
+
+        `Workflow file is missing: ${workflowPath}`
+    );
+
+    const content = fs.readFileSync(
+
+        workflowPath,
+
+        'utf8'
+    );
+
+    const workflow = YAML.parse(content);
+
+    assert.ok(
+
+        workflow &&
+
+        typeof workflow === 'object' &&
+
+        !Array.isArray(workflow),
+
+        `Invalid workflow configuration: ${workflowPath}`
+    );
+
+    assert.ok(
+
+        workflow.jobs &&
+
+        typeof workflow.jobs === 'object' &&
+
+        !Array.isArray(workflow.jobs),
+
+        `Workflow jobs are unavailable: ${workflowPath}`
+    );
+
+    return workflow;
+}
+
+// ---------- Resolve Required Workflow Job ----------
+
+function getRequiredWorkflowJob(workflow, jobId) {
+
+    assert.ok(
+
+        Object.hasOwn(workflow.jobs, jobId),
+
+        `Required workflow job is missing: ${jobId}`
+    );
+
+    const job = workflow.jobs[jobId];
+
+    assert.ok(
+
+        job &&
+
+        typeof job === 'object' &&
+
+        !Array.isArray(job),
+
+        `Invalid workflow job: ${jobId}`
+    );
+
+    return job;
+}
+
+// ---------- Validate Exact Workflow Permissions ----------
+
+function assertExactPermissions(
+    actual,
+    expected,
+    scope
+) {
+
+    assert.ok(
+
+        actual &&
+
+        typeof actual === 'object' &&
+
+        !Array.isArray(actual),
+
+        `${scope} must explicitly define permissions.`
+    );
+
+    assert.deepEqual(
+
+        actual,
+
+        expected,
+
+        `${scope} contains missing or unauthorized permissions.`
+    );
+}
+
+// ---------- Validate Official Job Permissions ----------
+
+function assertOfficialJobPermissions(
+    jobId,
+    expected
+) {
+
+    const workflow =
+        loadWorkflowConfiguration(
+            OFFICIAL_WORKFLOW
+        );
+
+    const job =
+        getRequiredWorkflowJob(
+            workflow,
+            jobId
+        );
+
+    assertExactPermissions(
+
+        job.permissions,
+
+        expected,
+
+        `Official workflow job: ${jobId}`
+    );
+}
+
+// ---------- Validate Restricted Permission Scope ----------
+
+function assertNoUnrestrictedPermissions(
+    permissions,
+    scope
+) {
+
+    // Undefined job permissions inherit workflow permissions.
+
+    if (permissions === undefined) {
+        return;
+    }
+
+    assert.notEqual(
+
+        permissions,
+
+        'write-all',
+
+        `${scope} must not grant write-all permissions.`
+    );
+
+    assert.notEqual(
+
+        permissions,
+
+        'read-all',
+
+        `${scope} must not grant read-all permissions.`
+    );
+
+    assert.ok(
+
+        permissions &&
+
+        typeof permissions === 'object' &&
+
+        !Array.isArray(permissions),
+
+        `${scope} must use an explicit permission mapping.`
+    );
+
+    for (
+        const [permission, access]
+        of Object.entries(permissions)
+    ) {
+
+        assert.ok(
+
+            ['read', 'write', 'none'].includes(access),
+
+            `${scope} contains an invalid permission: ${permission}`
+        );
+    }
+}
 
 // ---------- Extract Actual Workflow Scanner ----------
 
@@ -1812,6 +2014,887 @@ test(
             result.stdout,
 
             /Official suite artifact security validation passed/
+        );
+    }
+);
+
+// ==========================================
+// WORKFLOW PERMISSION SECURITY
+// ==========================================
+
+test(
+
+    'PSC-041: official workflow defaults to read-only permissions',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        assertExactPermissions(
+
+            workflow.permissions,
+
+            {
+                contents: 'read'
+            },
+
+            'Official reporting workflow'
+        );
+    }
+);
+
+test(
+
+    'PSC-042: execution validation uses read-only permissions',
+
+    () => {
+
+        assertOfficialJobPermissions(
+
+            'validate-execution',
+
+            {
+                contents: 'read'
+            }
+        );
+    }
+);
+
+test(
+
+    'PSC-043: official End-to-End job uses read-only permissions',
+
+    () => {
+
+        assertOfficialJobPermissions(
+
+            'official-end-to-end',
+
+            {
+                contents: 'read'
+            }
+        );
+    }
+);
+
+test(
+
+    'PSC-044: official Reporting Integration job uses read-only permissions',
+
+    () => {
+
+        assertOfficialJobPermissions(
+
+            'official-reporting-integration',
+
+            {
+                contents: 'read'
+            }
+        );
+    }
+);
+
+test(
+
+    'PSC-045: official Reporting Portal job uses read-only permissions',
+
+    () => {
+
+        assertOfficialJobPermissions(
+
+            'official-reporting-portal',
+
+            {
+                contents: 'read'
+            }
+        );
+    }
+);
+
+test(
+
+    'PSC-046: aggregation job uses read-only permissions',
+
+    () => {
+
+        assertOfficialJobPermissions(
+
+            'aggregate-official-results',
+
+            {
+                contents: 'read'
+            }
+        );
+    }
+);
+
+test(
+
+    'PSC-047: historical retention uses only authorized permissions',
+
+    () => {
+
+        assertOfficialJobPermissions(
+
+            'retain-official-history',
+
+            {
+                contents: 'write'
+            }
+        );
+    }
+);
+
+test(
+
+    'PSC-048: publication job uses only authorized permissions',
+
+    () => {
+
+        assertOfficialJobPermissions(
+
+            'publish-official-reports',
+
+            {
+                contents: 'write',
+
+                actions: 'read',
+
+                pages: 'write',
+
+                'id-token': 'write'
+            }
+        );
+    }
+);
+
+test(
+
+    'PSC-049: reusable official suite uses read-only permissions',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                REUSABLE_WORKFLOW
+            );
+
+        // ---------- Workflow Permission Boundary ----------
+
+        assertExactPermissions(
+
+            workflow.permissions,
+
+            {
+                contents: 'read'
+            },
+
+            'Reusable official QA suite workflow'
+        );
+
+        // ---------- Required Execution Job ----------
+
+        getRequiredWorkflowJob(
+
+            workflow,
+
+            'execute-suite'
+        );
+
+        // ---------- Prevent Job-Level Escalation ----------
+
+        for (
+            const [jobId, job]
+            of Object.entries(workflow.jobs)
+        ) {
+
+            if (job.permissions === undefined) {
+
+                // Inherits workflow-level contents: read.
+
+                continue;
+            }
+
+            assertExactPermissions(
+
+                job.permissions,
+
+                {
+                    contents: 'read'
+                },
+
+                `Reusable workflow job: ${jobId}`
+            );
+        }
+    }
+);
+
+test(
+
+    'PSC-050: reporting workflows prohibit unrestricted and unauthorized permissions',
+
+    () => {
+
+        const official =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const reusable =
+            loadWorkflowConfiguration(
+                REUSABLE_WORKFLOW
+            );
+
+        // ---------- Authorized Official Write Jobs ----------
+
+        const authorizedWritePermissions = {
+
+            'retain-official-history': {
+
+                contents: 'write'
+            },
+
+            'publish-official-reports': {
+
+                contents: 'write',
+
+                actions: 'read',
+
+                pages: 'write',
+
+                'id-token': 'write'
+            }
+        };
+
+        // ---------- Validate Both Workflows ----------
+
+        for (const [name, workflow] of [
+
+            ['Official reporting', official],
+
+            ['Reusable official suite', reusable]
+        ]) {
+
+            assertNoUnrestrictedPermissions(
+
+                workflow.permissions,
+
+                `${name} workflow`
+            );
+
+            assertExactPermissions(
+
+                workflow.permissions,
+
+                {
+                    contents: 'read'
+                },
+
+                `${name} workflow`
+            );
+
+            // ---------- Validate Every Job ----------
+
+            for (
+                const [jobId, job]
+                of Object.entries(workflow.jobs)
+            ) {
+
+                const scope =
+                    `${name} job: ${jobId}`;
+
+                assertNoUnrestrictedPermissions(
+
+                    job.permissions,
+
+                    scope
+                );
+
+                const effectivePermissions =
+                    job.permissions === undefined
+
+                        ? workflow.permissions
+
+                        : job.permissions;
+
+                const isAuthorizedWriteJob =
+
+                    name === 'Official reporting' &&
+
+                    Object.hasOwn(
+                        authorizedWritePermissions,
+                        jobId
+                    );
+
+                const expectedPermissions =
+
+                    isAuthorizedWriteJob
+
+                        ? authorizedWritePermissions[jobId]
+
+                        : {
+                            contents: 'read'
+                        };
+
+                assertExactPermissions(
+
+                    effectivePermissions,
+
+                    expectedPermissions,
+
+                    scope
+                );
+            }
+        }
+    }
+);
+
+// ==========================================
+// TRUSTED EXECUTION AND ARTIFACT ISOLATION
+// ==========================================
+
+test(
+
+    'PSC-051: official workflow permits only schedule and push triggers',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        assert.deepEqual(
+
+            Object.keys(workflow.on).sort(),
+
+            ['push', 'schedule']
+        );
+    }
+);
+
+test(
+
+    'PSC-052: official push trigger is restricted to release tags',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        assert.deepEqual(
+
+            workflow.on.push,
+
+            {
+                tags: ['v*']
+            }
+        );
+    }
+);
+
+test(
+
+    'PSC-053: execution validation requires trusted repository and workflow identity',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const job =
+            getRequiredWorkflowJob(
+                workflow,
+                'validate-execution'
+            );
+
+        const condition = job.if;
+
+        assert.match(
+
+            condition,
+
+            /github\.repository\s*==\s*'esteen-portfoliowork\/ui-automation-playwright-javascript'/
+        );
+
+        assert.match(
+
+            condition,
+
+            /github\.workflow_ref\s*==/
+        );
+
+        assert.match(
+
+            condition,
+
+            /github\.ref\s*==\s*'refs\/heads\/main'/
+        );
+
+        assert.match(
+
+            condition,
+
+            /github\.event\.deleted\s*!=\s*true/
+        );
+    }
+);
+
+test(
+
+    'PSC-054: runtime authorization runs before source checkout',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const job =
+            getRequiredWorkflowJob(
+                workflow,
+                'validate-execution'
+            );
+
+        const authorizationIndex =
+            job.steps.findIndex(
+
+                step =>
+                    step.id === 'trusted_execution'
+            );
+
+        const checkoutIndex =
+            job.steps.findIndex(
+
+                step =>
+                    step.uses?.startsWith(
+                        'actions/checkout@'
+                    )
+            );
+
+        assert.ok(
+
+            authorizationIndex >= 0,
+
+            'Trusted execution authorization is missing.'
+        );
+
+        assert.ok(
+
+            checkoutIndex >= 0,
+
+            'Source checkout is missing.'
+        );
+
+        assert.ok(
+
+            authorizationIndex < checkoutIndex,
+
+            'Authorization must run before checkout.'
+        );
+
+        const authorization =
+            job.steps[authorizationIndex];
+
+        assert.notEqual(
+
+            authorization['continue-on-error'],
+
+            true
+        );
+
+        assert.equal(
+
+            authorization.if,
+
+            undefined,
+
+            'Authorization must not be conditionally bypassed.'
+        );
+    }
+);
+
+test(
+
+    'PSC-055: trusted execution authorization output is exposed',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const job =
+            getRequiredWorkflowJob(
+                workflow,
+                'validate-execution'
+            );
+
+        assert.equal(
+
+            job.outputs.trusted_execution,
+
+            '${{ steps.trusted_execution.outputs.authorized }}'
+        );
+    }
+);
+
+test(
+
+    'PSC-056: all official suite jobs require trusted execution',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const suiteJobs = [
+
+            'official-end-to-end',
+
+            'official-reporting-integration',
+
+            'official-reporting-portal'
+        ];
+
+        for (const jobId of suiteJobs) {
+
+            const job =
+                getRequiredWorkflowJob(
+                    workflow,
+                    jobId
+                );
+
+            assert.match(
+
+                job.if,
+
+                /needs\.validate-execution\.outputs\.trusted_execution\s*==\s*'true'/,
+
+                `${jobId} must require trusted execution.`
+            );
+        }
+    }
+);
+
+test(
+
+    'PSC-057: aggregation requires trusted execution',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const job =
+            getRequiredWorkflowJob(
+                workflow,
+                'aggregate-official-results'
+            );
+
+        assert.match(
+
+            job.if,
+
+            /needs\.validate-execution\.outputs\.trusted_execution\s*==\s*'true'/
+        );
+    }
+);
+
+test(
+
+    'PSC-058: historical retention requires trusted execution',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const job =
+            getRequiredWorkflowJob(
+                workflow,
+                'retain-official-history'
+            );
+
+        assert.match(
+
+            job.if,
+
+            /needs\.validate-execution\.outputs\.trusted_execution\s*==\s*'true'/
+        );
+    }
+);
+
+test(
+
+    'PSC-059: publication requires trusted execution',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const job =
+            getRequiredWorkflowJob(
+                workflow,
+                'publish-official-reports'
+            );
+
+        assert.match(
+
+            job.if,
+
+            /needs\.validate-execution\.outputs\.trusted_execution\s*==\s*'true'/
+        );
+    }
+);
+
+test(
+
+    'PSC-060: official downloads prohibit cross-run artifact retrieval',
+
+    () => {
+
+        const workflows = [
+
+            OFFICIAL_WORKFLOW,
+
+            REUSABLE_WORKFLOW
+        ];
+
+        for (const workflowPath of workflows) {
+
+            const workflow =
+                loadWorkflowConfiguration(workflowPath);
+
+            let downloadCount = 0;
+
+            for (
+                const [jobId, job]
+                of Object.entries(workflow.jobs)
+            ) {
+
+                for (const step of job.steps ?? []) {
+
+                    if (
+                        !step.uses?.startsWith(
+                            'actions/download-artifact@'
+                        )
+                    ) {
+                        continue;
+                    }
+
+                    downloadCount++;
+
+                    const inputs = step.with ?? {};
+
+                    for (const input of [
+
+                        'github-token',
+
+                        'repository',
+
+                        'run-id',
+
+                        'artifact-ids'
+                    ]) {
+
+                        assert.equal(
+
+                            Object.hasOwn(inputs, input),
+
+                            false,
+
+                            `${workflowPath}: ${jobId}: unauthorized artifact download input ${input}`
+                        );
+                    }
+                }
+            }
+
+            assert.ok(
+
+                downloadCount > 0,
+
+                `Official artifact download steps are missing: ${workflowPath}`
+            );
+        }
+    }
+);
+
+test(
+
+    'PSC-061: official artifact downloads require current-attempt names',
+
+    () => {
+
+        const workflows = [
+
+            OFFICIAL_WORKFLOW,
+
+            REUSABLE_WORKFLOW
+        ];
+
+        const attemptSuffix =
+            '-attempt-${{ github.run_attempt }}';
+
+        for (const workflowPath of workflows) {
+
+            const workflow =
+                loadWorkflowConfiguration(workflowPath);
+
+            let downloadCount = 0;
+
+            for (
+                const [jobId, job]
+                of Object.entries(workflow.jobs)
+            ) {
+
+                for (const step of job.steps ?? []) {
+
+                    if (
+                        !step.uses?.startsWith(
+                            'actions/download-artifact@'
+                        )
+                    ) {
+                        continue;
+                    }
+
+                    downloadCount++;
+
+                    const inputs = step.with ?? {};
+
+                    const selector =
+                        inputs.name ?? inputs.pattern;
+
+                    assert.equal(
+
+                        typeof selector,
+
+                        'string',
+
+                        `${workflowPath}: ${jobId}: artifact selector is missing.`
+                    );
+
+                    assert.notEqual(
+
+                        Object.hasOwn(inputs, 'name') &&
+                        Object.hasOwn(inputs, 'pattern'),
+
+                        true,
+
+                        `${jobId}: conflicting artifact selectors.`
+                    );
+
+                    assert.ok(
+
+                        selector.startsWith('official-'),
+
+                        `${jobId}: unauthorized artifact prefix.`
+                    );
+
+                    assert.ok(
+
+                        selector.endsWith(attemptSuffix),
+
+                        `${jobId}: artifact selector must use the current run attempt.`
+                    );
+
+                    assert.equal(
+
+                        Object.hasOwn(inputs, 'artifact-ids'),
+
+                        false,
+
+                        `${jobId}: direct artifact ID selection is not authorized.`
+                    );
+                }
+            }
+
+            assert.ok(
+
+                downloadCount > 0,
+
+                `Official artifact download steps are missing: ${workflowPath}`
+            );
+        }
+    }
+);
+
+test(
+
+    'PSC-062: manifest upload requires successful identity validation',
+
+    () => {
+
+        const workflow =
+            loadWorkflowConfiguration(
+                OFFICIAL_WORKFLOW
+            );
+
+        const job =
+            getRequiredWorkflowJob(
+                workflow,
+                'aggregate-official-results'
+            );
+
+        const validationIndex =
+            job.steps.findIndex(
+
+                step =>
+                    step.id ===
+                        'aggregation_identity_validation'
+            );
+
+        const uploadIndex =
+            job.steps.findIndex(
+
+                step =>
+                    step.id === 'upload_manifest'
+            );
+
+        assert.ok(
+
+            validationIndex >= 0,
+
+            'Aggregation identity validation is missing.'
+        );
+
+        assert.ok(
+
+            uploadIndex > validationIndex,
+
+            'Identity validation must precede manifest upload.'
+        );
+
+        assert.notEqual(
+
+            job.steps[validationIndex]['continue-on-error'],
+
+            true
+        );
+
+        assert.match(
+
+            job.steps[uploadIndex].if,
+
+            /steps\.aggregation_identity_validation\.outcome\s*==\s*'success'/
         );
     }
 );
