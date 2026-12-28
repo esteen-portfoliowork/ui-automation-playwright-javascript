@@ -13,6 +13,7 @@ on:
       - 'site/**'
       - 'tests/reporting-portal/**'
       - 'playwright.dashboard.config.js'
+      - '.github/scripts/reporting/generate-multi-suite-dashboard.mjs'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/dashboard-validation.yml'
@@ -29,6 +30,7 @@ on:
       - 'site/**'
       - 'tests/reporting-portal/**'
       - 'playwright.dashboard.config.js'
+      - '.github/scripts/reporting/generate-multi-suite-dashboard.mjs'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/dashboard-validation.yml'
@@ -46,12 +48,13 @@ on:
         default: all
         type: choice
         options:
-          - all
-          - execution
-          - module-health
-          - risk-governance
-          - availability
-          - responsive
+            - all
+            - execution
+            - module-health
+            - risk-governance
+            - availability
+            - responsive
+            - multi-suite
 
       execution_mode:
         description: Browser execution mode
@@ -154,6 +157,10 @@ jobs:
 
             responsive)
               CMD+=(--grep "QA Dashboard - Responsive Layout")
+              ;;
+
+            multi-suite)
+              CMD+=(--grep "MSP-")
               ;;
 
             *)
