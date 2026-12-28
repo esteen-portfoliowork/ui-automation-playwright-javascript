@@ -69,9 +69,23 @@ function resolveCurrentEndToEndExecution({
         !['chromium', 'firefox', 'webkit']
             .includes(browser) ||
 
-        !Number.isInteger(config.workers) ||
+        !Number.isSafeInteger(config.workers) ||
 
-        !Number.isInteger(project.retries)
+        config.workers < 1 ||
+
+        !Number.isSafeInteger(project.retries) ||
+
+        project.retries < 0 ||
+
+        !['headless', 'headed'].includes(
+
+            env.EXECUTION_MODE ?? 'headless'
+        ) ||
+
+        !Number.isFinite(
+
+            Date.parse(results.stats?.startTime)
+        )
     ) {
 
         throw new Error(
@@ -87,11 +101,7 @@ function resolveCurrentEndToEndExecution({
 
         runId: env.GITHUB_RUN_ID,
 
-        generatedAt:
-
-            results.stats?.startTime ??
-
-            new Date().toISOString(),
+        generatedAt: results.stats.startTime,
 
         configuration: {
 
@@ -144,22 +154,10 @@ function resolveStabilityHistoryFromRecords({
         };
     }
 
-    // A verified empty history is a valid
-    // initialization state.
-
-    if (records.length === 0) {
-
-        return {
-
-            available: true,
-
-            runs: [],
-
-            reason: null
-        };
-    }
-
     try {
+
+        // Validate current execution metadata even
+        // when the official historical store is empty.
 
         const current =
             resolveCurrentEndToEndExecution({
@@ -168,6 +166,21 @@ function resolveStabilityHistoryFromRecords({
 
                 env
             });
+
+        // A verified empty historical store is valid,
+        // but only with valid current execution data.
+
+        if (records.length === 0) {
+
+            return {
+
+                available: true,
+
+                runs: [],
+
+                reason: null
+            };
+        }
 
         const runs =
             selectEndToEndStabilityHistory({
