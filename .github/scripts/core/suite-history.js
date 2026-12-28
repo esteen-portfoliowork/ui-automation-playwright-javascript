@@ -484,6 +484,51 @@ function validateSuiteHistoricalRecord(record) {
 
 // ---------- Configuration Compatibility ----------
 
+function resolveComparableProject(record) {
+
+    const configuration = record?.configuration;
+
+    if (!configuration) {
+
+        return undefined;
+    }
+
+    // Preserve explicitly recorded project identities.
+
+    if (
+        configuration.project !== null &&
+        configuration.project !== undefined
+    ) {
+
+        return configuration.project;
+    }
+
+    // Compatibility with legacy official End-to-End
+    // records generated before project metadata
+    // was included in the standardized summary.
+    //
+    // This relies on the approved framework convention
+    // that End-to-End project names match browser names.
+
+    if (
+
+        record.suiteId === 'end-to-end' &&
+
+        configuration.runner === 'playwright' &&
+
+        configuration.project === null &&
+
+        ['chromium', 'firefox', 'webkit']
+            .includes(configuration.browser)
+
+    ) {
+
+        return configuration.browser;
+    }
+
+    return configuration.project;
+}
+
 function areConfigurationsCompatible(
     previous,
     current
@@ -491,9 +536,16 @@ function areConfigurationsCompatible(
 
     if (
 
+        !previous ||
+        !current ||
+
+        !previous.configuration ||
+        !current.configuration ||
+
         previous.suiteId !== current.suiteId ||
 
         previous.repository !== current.repository
+
     ) {
 
         return false;
@@ -506,8 +558,6 @@ function areConfigurationsCompatible(
         'browser',
 
         'environment',
-
-        'project',
 
         'executionMode',
 
@@ -522,11 +572,28 @@ function areConfigurationsCompatible(
         'fixtureBased'
     ];
 
-    return fields.every(field =>
+    const configurationMatches = fields.every(
 
-        previous.configuration?.[field] ===
+        field =>
 
-        current.configuration?.[field]
+            previous.configuration[field] ===
+
+            current.configuration[field]
+    );
+
+    if (!configurationMatches) {
+
+        return false;
+    }
+
+    // Compare project identities after narrowly
+    // scoped legacy End-to-End normalization.
+
+    return (
+
+        resolveComparableProject(previous) ===
+
+        resolveComparableProject(current)
     );
 }
 
@@ -786,6 +853,8 @@ module.exports = {
     createSuiteHistoricalRecord,
 
     validateSuiteHistoricalRecord,
+
+    resolveComparableProject,
 
     areConfigurationsCompatible,
 
