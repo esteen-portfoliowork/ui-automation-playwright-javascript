@@ -68,6 +68,15 @@ jobs:
             trusted_execution:
                 ${{ steps.trusted_execution.outputs.authorized }}
 
+            trusted_release_source:
+                ${{ steps.release_source_validation.outputs.authorized }}
+
+            release_ancestry_status:
+                ${{ steps.release_source_validation.outputs.ancestry_status }}
+
+            trusted_main_sha:
+                ${{ steps.release_source_validation.outputs.trusted_main_sha }}
+
             execution_type:
                 ${{ steps.execution_context.outputs.execution_type }}
 
@@ -201,7 +210,161 @@ jobs:
               uses: actions/checkout@v4
               with:
                 ref: ${{ github.sha }}
+                fetch-depth: 0
                 persist-credentials: false
+
+            # ---------- Trusted Release Source Validation ----------
+
+            - name: 🔒 Verify Trusted Release Source
+              id: release_source_validation
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                CONFIG_FILE=".github/config/publication-security.json"
+
+                # ---------- Validate Security Policy ----------
+
+                if [[ ! -f "$CONFIG_FILE" ]]; then
+
+                    echo "::error::Publication security configuration is missing."
+                    exit 1
+
+                fi
+
+                if ! jq -e '
+                    .enabled == true and
+                    .trustedBranch == "main" and
+                    .releaseSource.requireTrustedBranchAncestry == true and
+                    .releaseSource.allowUnmergedCommits == false
+                ' "$CONFIG_FILE" > /dev/null; then
+
+                    echo "::error::Trusted release source policy is invalid."
+                    exit 1
+
+                fi
+
+                TRUSTED_BRANCH="main"
+
+                # ---------- Verify Checked-Out Revision ----------
+
+                EXPECTED_SHA="$(git rev-parse "${GITHUB_SHA}^{commit}")"
+
+                CHECKED_OUT_SHA="$(git rev-parse HEAD)"
+
+                if [[ "$CHECKED_OUT_SHA" != "$EXPECTED_SHA" ]]; then
+
+                    echo "::error::Checked-out source revision mismatch."
+                    exit 1
+
+                fi
+
+                # ---------- Verify Complete Git History ----------
+
+                if [[ "$(git rev-parse --is-shallow-repository)" != "false" ]]; then
+
+                    echo "::error::Complete Git history is required."
+                    exit 1
+
+                fi
+
+                # ---------- Scheduled Execution ----------
+
+                if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
+
+                    if [[ "$GITHUB_REF" != "refs/heads/${TRUSTED_BRANCH}" ]]; then
+
+                        echo "::error::Scheduled execution is outside the trusted branch."
+                        exit 1
+
+                    fi
+
+                    echo "Scheduled execution originates from trusted main."
+
+                    echo "authorized=true" >> "$GITHUB_OUTPUT"
+
+                    echo "ancestry_status=NOT_APPLICABLE" >> "$GITHUB_OUTPUT"
+
+                    exit 0
+
+                fi
+
+                # ---------- Release Event Validation ----------
+
+                if [[ "$GITHUB_EVENT_NAME" != "push" ||
+                      "$GITHUB_REF_TYPE" != "tag" ]]; then
+
+                    echo "::error::Unauthorized release execution event."
+                    exit 1
+
+                fi
+
+                if [[ ! "$GITHUB_REF" =~ ^refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+
+                    echo "::error::Invalid stable release tag."
+                    exit 1
+
+                fi
+
+                # ---------- Resolve Release Commit ----------
+
+                RELEASE_SHA="$(git rev-parse --verify "${GITHUB_REF}^{commit}")"
+
+                if [[ "$RELEASE_SHA" != "$EXPECTED_SHA" ]]; then
+
+                    echo "::error::Release tag does not match the triggering commit."
+                    exit 1
+
+                fi
+
+                # ---------- Resolve Trusted Main ----------
+
+                TRUSTED_MAIN_REF="refs/remotes/origin/${TRUSTED_BRANCH}"
+
+                if ! git show-ref --verify --quiet "$TRUSTED_MAIN_REF"; then
+
+                    echo "::error::Trusted main history is unavailable."
+                    exit 1
+
+                fi
+
+                TRUSTED_MAIN_SHA="$(git rev-parse --verify "${TRUSTED_MAIN_REF}^{commit}")"
+
+                # ---------- Verify Release Commit Ancestry ----------
+
+                if git merge-base --is-ancestor "$RELEASE_SHA" "$TRUSTED_MAIN_SHA"; then
+
+                    echo "Release commit ancestry verified."
+
+                else
+
+                    ANCESTRY_EXIT_CODE=$?
+
+                    if [[ "$ANCESTRY_EXIT_CODE" -eq 1 ]]; then
+
+                        echo "::error::Release commit is not part of trusted main history."
+
+                    else
+
+                        echo "::error::Release commit ancestry could not be verified."
+
+                    fi
+
+                    exit 1
+
+                fi
+
+                # ---------- Publish Authorization Outputs ----------
+
+                echo "authorized=true" >> "$GITHUB_OUTPUT"
+
+                echo "ancestry_status=VERIFIED" >> "$GITHUB_OUTPUT"
+
+                echo "release_sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
+
+                echo "trusted_main_sha=$TRUSTED_MAIN_SHA" >> "$GITHUB_OUTPUT"
+
+                echo "Trusted release source validation passed."
 
             - name: ⚙️ Setup Node.js
               uses: actions/setup-node@v4
@@ -292,6 +455,9 @@ jobs:
               shell: bash
               env:
                 TRUSTED_EXECUTION: ${{ steps.trusted_execution.outputs.authorized }}
+                TRUSTED_RELEASE_SOURCE: ${{ steps.release_source_validation.outputs.authorized }}
+                RELEASE_ANCESTRY_STATUS: ${{ steps.release_source_validation.outputs.ancestry_status }}
+                TRUSTED_MAIN_SHA: ${{ steps.release_source_validation.outputs.trusted_main_sha }}
                 EXECUTION_TYPE: ${{ steps.execution_context.outputs.execution_type }}
                 OFFICIAL_ELIGIBLE: ${{ steps.execution_context.outputs.official_eligible }}
                 PUBLICATION_ELIGIBLE: ${{ steps.execution_context.outputs.publication_eligible }}
@@ -313,6 +479,9 @@ jobs:
                     echo "| Run Attempt | $GITHUB_RUN_ATTEMPT |"
                     echo "| Execution Type | ${EXECUTION_TYPE:-UNKNOWN} |"
                     echo "| Trusted Execution | ${TRUSTED_EXECUTION:-false} |"
+                    echo "| Trusted Release Source | ${TRUSTED_RELEASE_SOURCE:-false} |"
+                    echo "| Release Ancestry Status | ${RELEASE_ANCESTRY_STATUS:-UNKNOWN} |"
+                    echo "| Trusted Main SHA | ${TRUSTED_MAIN_SHA:-N/A} |"
                     echo "| Official Eligible | ${OFFICIAL_ELIGIBLE:-false} |"
                     echo "| Publication Eligible | ${PUBLICATION_ELIGIBLE:-false} |"
                     echo "| Historical Retention Eligible | ${HISTORY_ELIGIBLE:-false} |"
@@ -344,6 +513,7 @@ jobs:
             ${{
                 needs.validate-execution.result == 'success' &&
                 needs.validate-execution.outputs.trusted_execution == 'true' &&
+                needs.validate-execution.outputs.trusted_release_source == 'true' &&
                 needs.validate-execution.outputs.official_eligible == 'true' &&
                 needs.validate-execution.outputs.publication_eligible == 'true' &&
                 needs.validate-execution.outputs.historical_retention_eligible == 'true'
@@ -380,6 +550,7 @@ jobs:
             ${{
                 needs.validate-execution.result == 'success' &&
                 needs.validate-execution.outputs.trusted_execution == 'true' &&
+                needs.validate-execution.outputs.trusted_release_source == 'true' &&
                 needs.validate-execution.outputs.official_eligible == 'true' &&
                 needs.validate-execution.outputs.publication_eligible == 'true' &&
                 needs.validate-execution.outputs.historical_retention_eligible == 'true'
@@ -416,6 +587,7 @@ jobs:
             ${{
                 needs.validate-execution.result == 'success' &&
                 needs.validate-execution.outputs.trusted_execution == 'true' &&
+                needs.validate-execution.outputs.trusted_release_source == 'true' &&
                 needs.validate-execution.outputs.official_eligible == 'true' &&
                 needs.validate-execution.outputs.publication_eligible == 'true' &&
                 needs.validate-execution.outputs.historical_retention_eligible == 'true'
@@ -460,6 +632,7 @@ jobs:
                 !cancelled() &&
                 needs.validate-execution.result == 'success' &&
                 needs.validate-execution.outputs.trusted_execution == 'true' &&
+                needs.validate-execution.outputs.trusted_release_source == 'true' &&
                 needs.validate-execution.outputs.official_eligible == 'true' &&
                 needs.validate-execution.outputs.publication_eligible == 'true' &&
                 needs.validate-execution.outputs.historical_retention_eligible == 'true'
@@ -864,6 +1037,7 @@ jobs:
                 !cancelled() &&
                 needs.validate-execution.result == 'success' &&
                 needs.validate-execution.outputs.trusted_execution == 'true' &&
+                needs.validate-execution.outputs.trusted_release_source == 'true' &&
                 needs.validate-execution.outputs.official_eligible == 'true' &&
                 needs.validate-execution.outputs.publication_eligible == 'true' &&
                 needs.validate-execution.outputs.historical_retention_eligible == 'true' &&
@@ -1141,6 +1315,7 @@ jobs:
                 vars.QA_PUBLISH_DETAILED_REPORTS == 'true' &&
                 needs.validate-execution.result == 'success' &&
                 needs.validate-execution.outputs.trusted_execution == 'true' &&
+                needs.validate-execution.outputs.trusted_release_source == 'true' &&
                 needs.validate-execution.outputs.official_eligible == 'true' &&
                 needs.validate-execution.outputs.publication_eligible == 'true' &&
                 needs.validate-execution.outputs.historical_retention_eligible == 'true' &&
@@ -1403,6 +1578,9 @@ jobs:
 
                 EXECUTION_TYPE: ${{ needs.validate-execution.outputs.execution_type }}
                 TRUSTED_EXECUTION: ${{ needs.validate-execution.outputs.trusted_execution }}
+                TRUSTED_RELEASE_SOURCE: ${{ needs.validate-execution.outputs.trusted_release_source }}
+                RELEASE_ANCESTRY_STATUS: ${{ needs.validate-execution.outputs.release_ancestry_status }}
+                TRUSTED_MAIN_SHA: ${{ needs.validate-execution.outputs.trusted_main_sha }}
                 RELEASE_TAG: ${{ needs.validate-execution.outputs.release_tag }}
                 OFFICIAL_ELIGIBLE: ${{ needs.validate-execution.outputs.official_eligible }}
                 PUBLICATION_ELIGIBLE: ${{ needs.validate-execution.outputs.publication_eligible }}
@@ -1514,6 +1692,9 @@ jobs:
                     echo "| Policy Information | Value |"
                     echo "|---|---|"
                     echo "| Trusted Execution | ${TRUSTED_EXECUTION:-false} |"
+                    echo "| Trusted Release Source | ${TRUSTED_RELEASE_SOURCE:-false} |"
+                    echo "| Release Ancestry Status | ${RELEASE_ANCESTRY_STATUS:-false} |"
+                    echo "| Trusted Main SHA | ${TRUSTED_MAIN_SHA:-false} |"
                     echo "| Official Eligible | ${OFFICIAL_ELIGIBLE:-false} |"
                     echo "| Publication Eligible | ${PUBLICATION_ELIGIBLE:-false} |"
                     echo "| Historical Retention Eligible | ${HISTORY_ELIGIBLE:-false} |"
