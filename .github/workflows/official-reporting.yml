@@ -1349,6 +1349,7 @@ jobs:
               uses: actions/checkout@v4
               with:
                 ref: ${{ needs.validate-execution.outputs.commit_sha }}
+                fetch-depth: 0
                 persist-credentials: false
 
             - name: 🛡️ Verify Source Revision
@@ -1719,6 +1720,18 @@ jobs:
 
                 git -C "$STORE" push \
                     origin HEAD:refs/heads/qa-allure-history
+
+            # ---------- Multi-Suite Dashboard Verification ----------
+
+            - name: 🛡️ Verify Staged Multi-Suite Dashboard
+              id: verify_multi_suite_dashboard
+              run: node .github/scripts/reporting/generate-multi-suite-dashboard.mjs --check
+
+            # ---------- Official Multi-Suite Dashboard ----------
+
+            - name: 📊 Generate Official Multi-Suite Dashboard
+              id: multi_suite_dashboard
+              run: node .github/scripts/reporting/generate-multi-suite-dashboard.mjs
 
             # ---------- Unified Publication Summary ----------
 
