@@ -2082,7 +2082,7 @@ test(
 
             () => executeRetention(workspace),
 
-            /archive protection|protectExistingArchives/i
+            /Unsafe publication security configuration/i
         );
 
         assert.deepEqual(
