@@ -12,6 +12,12 @@ const {
     identifyDataSource
 } = require('./helpers/data-source');
 
+const {
+
+    mockUnavailableMultiSuiteDashboard
+
+} = require('./helpers/multi-suite-route');
+
 // ==================================================
 // Reporting Portal Data Source and Dashboard Debugging
 // ==================================================
@@ -26,6 +32,10 @@ test.beforeEach(async ({ page }, testInfo) => {
         testInfo,
         DATA_SOURCES.FIXTURE
     );
+
+    // ---------- Independent Multi-Suite Dataset ----------
+
+    await mockUnavailableMultiSuiteDashboard(page);
 
     // ---------- Dashboard Debugging ----------
 

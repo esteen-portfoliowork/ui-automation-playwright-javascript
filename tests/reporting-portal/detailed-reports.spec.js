@@ -1,6 +1,12 @@
 const { test, expect } = require('@playwright/test');
 const { identifyDataSource, DATA_SOURCES } = require('./helpers/data-source');
 
+const {
+
+    mockUnavailableMultiSuiteDashboard
+
+} = require('./helpers/multi-suite-route');
+
 const catalog = {
     schemaVersion: '1.0.0', available: true,
     publicationId: 'qa-framework-123-1', repository: 'example/qa-framework',
@@ -14,8 +20,20 @@ const catalog = {
     }))
 };
 
-test.beforeEach(async ({}, testInfo) => {
-    identifyDataSource(testInfo, DATA_SOURCES.FIXTURE);
+// ---------- Data Source Identification ----------
+
+test.beforeEach(async ({ page }, testInfo) => {
+
+    identifyDataSource(
+
+        testInfo,
+
+        DATA_SOURCES.FIXTURE
+    );
+
+    // ---------- Independent Multi-Suite Dataset ----------
+
+    await mockUnavailableMultiSuiteDashboard(page);
 });
 
 test('DRP-001: three distinct report links show release execution identity', async ({ page }) => {

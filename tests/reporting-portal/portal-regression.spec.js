@@ -14,6 +14,11 @@ const {
     identifyDataSource
 } = require('./helpers/data-source');
 
+const {
+
+    mockUnavailableMultiSuiteDashboard
+
+} = require('./helpers/multi-suite-route');
 
 // ==================================================
 // Reporting Portal Regression Section
@@ -23,14 +28,19 @@ test.describe('Reporting Portal Regression Section', () => {
 
     // ---------- Data Source Identification ----------
 
-    test.beforeEach(async ({}, testInfo) => {
+    test.beforeEach(async ({ page }, testInfo) => {
 
         identifyDataSource(
+
             testInfo,
+
             DATA_SOURCES.FIXTURE
         );
-    });
 
+        // ---------- Independent Multi-Suite Dataset ----------
+
+        await mockUnavailableMultiSuiteDashboard(page);
+    });
 
     // ---------- Shared Dashboard Loading ----------
 
