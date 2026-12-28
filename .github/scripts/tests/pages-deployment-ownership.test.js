@@ -32,11 +32,35 @@ const REQUIRED_PUBLICATION_CONDITION = [
 
     "${{ success() &&",
 
+    "steps.multi_suite_dashboard.outcome == 'success' &&",
+
     "steps.publication_evidence_validation.outcome == 'success' &&",
 
     "steps.archive_integrity_validation.outcome == 'success' &&",
 
+    "steps.verify_multi_suite_dashboard.outcome == 'success' &&",
+
     "steps.publication_security.outcome == 'success' }}"
+
+].join(' ');
+
+const REQUIRED_DEPLOYMENT_CONDITION = [
+
+    "${{ success() &&",
+
+    "steps.multi_suite_dashboard.outcome == 'success' &&",
+
+    "steps.publication_evidence_validation.outcome == 'success' &&",
+
+    "steps.archive_integrity_validation.outcome == 'success' &&",
+
+    "steps.verify_multi_suite_dashboard.outcome == 'success' &&",
+
+    "steps.publication_security.outcome == 'success' &&",
+
+    "steps.superseded_execution_check.outcome == 'success' &&",
+
+    "steps.upload_pages_artifact.outcome == 'success' }}"
 
 ].join(' ');
 
@@ -44,9 +68,13 @@ const REQUIRED_HISTORY_PERSISTENCE_CONDITION = [
 
     "${{ success() &&",
 
+    "steps.multi_suite_dashboard.outcome == 'success' &&",
+
     "steps.publication_evidence_validation.outcome == 'success' &&",
 
     "steps.archive_integrity_validation.outcome == 'success' &&",
+
+    "steps.verify_multi_suite_dashboard.outcome == 'success' &&",
 
     "steps.publication_security.outcome == 'success' &&",
 
@@ -738,9 +766,9 @@ test(
                 'deployment'
             ),
 
-            REQUIRED_PUBLICATION_CONDITION,
+            REQUIRED_DEPLOYMENT_CONDITION,
 
-            'GitHub Pages deployment must require successful evidence, archive integrity, and publication security validation.'
+            'Pages deployment must require successful dashboard generation, dashboard verification, evidence validation, archive integrity, publication security, supersession validation and artifact upload.'
         );
     }
 );
@@ -1751,9 +1779,7 @@ test(
 
             'upload_pages_artifact',
 
-            'upload_publication_recovery',
-
-            'deployment'
+            'upload_publication_recovery'
 
         ]) {
 
@@ -1763,9 +1789,24 @@ test(
 
                 REQUIRED_PUBLICATION_CONDITION,
 
-                `${stepId} must not bypass security validation.`
+                `${stepId} must not bypass mandatory publication validation.`
             );
         }
+
+        // ---------- Deployment Protection ----------
+
+        assert.equal(
+
+            getPublicationStepCondition(
+                'deployment'
+            ),
+
+            REQUIRED_DEPLOYMENT_CONDITION,
+
+            'Deployment must not bypass mandatory publication validation.'
+        );
+
+        // ---------- Historical Persistence Protection ----------
 
         assert.equal(
 
@@ -1773,7 +1814,9 @@ test(
                 'persist_allure_history'
             ),
 
-            REQUIRED_HISTORY_PERSISTENCE_CONDITION
+            REQUIRED_HISTORY_PERSISTENCE_CONDITION,
+
+            'Historical persistence must not bypass mandatory publication validation.'
         );
     }
 );
@@ -1844,79 +1887,251 @@ test(
     }
 );
 
+// ==========================================
+// CENTRALIZED MULTI-SUITE DASHBOARD
+// ==========================================
+
 test(
 
     'PDO-033: official multi-suite generation and verification precede security and Pages upload',
 
     () => {
 
-        const workflow = require('node:fs')
-            .readFileSync(
-
-                require('node:path').resolve(
-
-                    __dirname,
-
-                    '../../workflows/official-reporting.yml'
-
-                ),
-
-                'utf8'
-
+        const archiveIndex =
+            getPublicationStepIndex(
+                'archive_integrity_validation'
             );
 
-        const job = workflow.slice(
+        const generationIndex =
+            getPublicationStepIndex(
+                'multi_suite_dashboard'
+            );
 
-            workflow.indexOf(
-                '    publish-official-reports:'
-            )
+        const evidenceIndex =
+            getPublicationStepIndex(
+                'publication_evidence_validation'
+            );
 
-        );
+        const pagesValidationIndex =
+            getPublicationStepIndex(
+                'unified_pages_validation'
+            );
 
-        const generate = job.search(
+        const verificationIndex =
+            getPublicationStepIndex(
+                'verify_multi_suite_dashboard'
+            );
 
-            /^\s*run:\s*node \.github\/scripts\/reporting\/generate-multi-suite-dashboard\.mjs\s*$/m
+        const securityIndex =
+            getPublicationStepIndex(
+                'publication_security'
+            );
 
-        );
+        const uploadIndex =
+            getPublicationStepIndex(
+                'upload_pages_artifact'
+            );
 
-        const evidence = job.indexOf(
+        const deploymentIndex =
+            getPublicationStepIndex(
+                'deployment'
+            );
 
-            'node .github/scripts/reporting/validate-publication-evidence.js'
+        assert.ok(
 
-        );
+            archiveIndex < generationIndex,
 
-        const verify = job.search(
-
-            /^\s*run:\s*node \.github\/scripts\/reporting\/generate-multi-suite-dashboard\.mjs --check\s*$/m
-
-        );
-
-        const security = job.indexOf(
-
-            'node .github/scripts/reporting/validate-publication-security.js'
-
-        );
-
-        const upload = job.indexOf(
-
-            'uses: actions/upload-pages-artifact@'
-
+            'Dashboard generation must follow archive integrity validation.'
         );
 
         assert.ok(
 
-            generate >= 0 &&
+            generationIndex < evidenceIndex,
 
-            evidence > generate &&
-
-            verify > evidence &&
-
-            security > verify &&
-
-            upload > security
-
+            'Dashboard generation must precede publication evidence validation.'
         );
 
-    }
+        assert.ok(
 
+            evidenceIndex < pagesValidationIndex,
+
+            'Publication evidence validation must precede Pages validation.'
+        );
+
+        assert.ok(
+
+            pagesValidationIndex < verificationIndex,
+
+            'Dashboard verification must follow unified Pages validation.'
+        );
+
+        assert.ok(
+
+            verificationIndex < securityIndex,
+
+            'Dashboard verification must precede publication security validation.'
+        );
+
+        assert.ok(
+
+            securityIndex < uploadIndex,
+
+            'Publication security must precede Pages artifact upload.'
+        );
+
+        assert.ok(
+
+            uploadIndex < deploymentIndex,
+
+            'Pages artifact upload must precede deployment.'
+        );
+    }
+);
+
+test(
+
+    'PDO-034: official multi-suite dashboard generation uses the required command',
+
+    () => {
+
+        const step =
+            getParsedPublicationStep(
+                'multi_suite_dashboard'
+            );
+
+        assert.equal(
+
+            step.run.trim(),
+
+            'node .github/scripts/reporting/generate-multi-suite-dashboard.mjs',
+
+            'Official multi-suite dashboard generation command is incorrect.'
+        );
+
+        assert.ok(
+
+            step['continue-on-error'] === undefined ||
+            step['continue-on-error'] === false,
+
+            'Dashboard generation must not ignore failures.'
+        );
+
+        assert.equal(
+
+            step.if,
+
+            undefined,
+
+            'Dashboard generation must not have a conditional bypass.'
+        );
+    }
+);
+
+test(
+
+    'PDO-035: official multi-suite dashboard verification cannot ignore failures',
+
+    () => {
+
+        const step =
+            getParsedPublicationStep(
+                'verify_multi_suite_dashboard'
+            );
+
+        assert.equal(
+
+            step.run.trim(),
+
+            'node .github/scripts/reporting/generate-multi-suite-dashboard.mjs --check',
+
+            'Dashboard verification must execute in check mode.'
+        );
+
+        assert.ok(
+
+            step['continue-on-error'] === undefined ||
+            step['continue-on-error'] === false,
+
+            'Dashboard verification must not ignore failures.'
+        );
+
+        assert.equal(
+
+            step.if,
+
+            undefined,
+
+            'Dashboard verification must not have a conditional bypass.'
+        );
+    }
+);
+
+test(
+
+    'PDO-036: publication summary identifies multi-suite dashboard failures',
+
+    () => {
+
+        const job =
+            getParsedPublicationJob();
+
+        const summary = job.steps.find(
+
+            step => step.name?.includes(
+                'Generate Unified Publication Summary'
+            )
+        );
+
+        assert.ok(
+
+            summary,
+
+            'Unified publication summary is missing.'
+        );
+
+        assert.equal(
+
+            normalizeWorkflowCondition(summary.if),
+
+            '${{ !cancelled() }}',
+
+            'Publication summary must execute even after dashboard validation failure.'
+        );
+
+        assert.equal(
+
+            summary.env?.MULTI_SUITE_GENERATION_OUTCOME,
+
+            '${{ steps.multi_suite_dashboard.outcome }}',
+
+            'Dashboard generation outcome must be available in the publication summary.'
+        );
+
+        assert.equal(
+
+            summary.env?.MULTI_SUITE_VERIFICATION_OUTCOME,
+
+            '${{ steps.verify_multi_suite_dashboard.outcome }}',
+
+            'Dashboard verification outcome must be available in the publication summary.'
+        );
+
+        assert.match(
+
+            summary.run,
+
+            /BLOCKED BY MULTI-SUITE DASHBOARD GENERATION/,
+
+            'Publication summary must identify dashboard generation failures.'
+        );
+
+        assert.match(
+
+            summary.run,
+
+            /BLOCKED BY MULTI-SUITE DASHBOARD VERIFICATION/,
+
+            'Publication summary must identify dashboard verification failures.'
+        );
+    }
 );
