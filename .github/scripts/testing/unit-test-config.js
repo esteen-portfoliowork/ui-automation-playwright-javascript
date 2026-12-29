@@ -89,6 +89,18 @@ const UNIT_TEST_SUITES = [
         ]
     },
 
+    // ---------- Notification Policy ----------
+
+    {
+        name: 'Notification Policy',
+
+        files: [
+
+            '.github/scripts/tests/slack-notification-policy.test.js'
+
+        ]
+    },
+
     // ---------- Reporting ----------
 
     {

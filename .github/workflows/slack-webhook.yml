@@ -3,12 +3,49 @@ name: Slack Webhook - PR Check or Manual Trigger
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   notify:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Send Slack Message
+
+      # ---------- Slack Notification Eligibility ----------
+
+      - name: 🔐 Check Slack Notification Eligibility
+        id: slack_eligibility
+        if: >-
+          ${{
+            !cancelled() &&
+            github.actor != 'dependabot[bot]' &&
+            github.event_name == 'workflow_dispatch'
+          }}
+        shell: bash
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_GITHUB_ACTIONS_PR_MANUAL_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$SLACK_WEBHOOK_URL" ]]; then
+              echo "eligible=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::Slack webhook URL unavailable."
+          else
+              echo "eligible=true" >> "$GITHUB_OUTPUT"
+              echo "Slack webhook notification is eligible."
+          fi
+
+      # ---------- Slack Webhook Notification ----------
+
+      - name: 📣 Send Slack Message
+        if: >-
+          ${{
+            success() &&
+            github.actor != 'dependabot[bot]' &&
+            github.event_name == 'workflow_dispatch' &&
+            steps.slack_eligibility.outputs.eligible == 'true'
+          }}
         uses: slackapi/slack-github-action@v4
         with:
           webhook: ${{ secrets.SLACK_GITHUB_ACTIONS_PR_MANUAL_WEBHOOK_URL }}
