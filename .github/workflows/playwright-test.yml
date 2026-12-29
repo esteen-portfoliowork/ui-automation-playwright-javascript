@@ -1950,8 +1950,60 @@ jobs:
         run: |
           node .github/scripts/notifications/generate-slack-notification.test.js
 
+      # ---------- Slack Notification Eligibility ----------
+
+      - name: 🔐 Check Slack Notification Eligibility
+        id: slack_eligibility
+        if: >-
+          ${{
+            !cancelled() &&
+            github.actor != 'dependabot[bot]' &&
+            github.event.pull_request.user.login != 'dependabot[bot]' &&
+            steps.reporting_completeness.outcome == 'success' &&
+            steps.notification_data.outcome == 'success' &&
+            steps.generate_slack_payload.outcome == 'success' &&
+            (
+              github.event_name == 'workflow_dispatch' ||
+              (
+                github.event_name == 'pull_request' &&
+                github.event.pull_request.head.repo.full_name == github.repository
+              )
+            )
+          }}
+        shell: bash
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_GITHUB_ACTIONS_PR_MANUAL_SLACK_BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$SLACK_BOT_TOKEN" ]]; then
+              echo "eligible=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::Slack notification credentials unavailable."
+          else
+              echo "eligible=true" >> "$GITHUB_OUTPUT"
+              echo "Slack notification is eligible."
+          fi
+
+      # ---------- Slack Notification ----------
+
       - name: 📣 Publish Slack Notification
-        if: always() && steps.reporting_completeness.outcome == 'success' && steps.notification_data.outcome == 'success' && steps.generate_slack_payload.outcome == 'success' && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
+        if: >-
+          ${{
+            !cancelled() &&
+            github.actor != 'dependabot[bot]' &&
+            github.event.pull_request.user.login != 'dependabot[bot]' &&
+            steps.slack_eligibility.outputs.eligible == 'true' &&
+            steps.reporting_completeness.outcome == 'success' &&
+            steps.notification_data.outcome == 'success' &&
+            steps.generate_slack_payload.outcome == 'success' &&
+            (
+              github.event_name == 'workflow_dispatch' ||
+              (
+                github.event_name == 'pull_request' &&
+                github.event.pull_request.head.repo.full_name == github.repository
+              )
+            )
+          }}
         uses: slackapi/slack-github-action@v4
         with:
           method: chat.postMessage
@@ -1964,7 +2016,18 @@ jobs:
         run: node .github/scripts/notifications/generate-pr-comment.js
 
       - name: 📬 Publish or Update PR Comment
-        if: always() && steps.reporting_completeness.outcome == 'success' && steps.notification_data.outcome == 'success' && steps.generate_pr_comment.outcome == 'success' && github.event_name == 'pull_request' && hashFiles('pr-comment.md') != ''
+        if: >-
+          ${{
+            !cancelled() &&
+            github.event_name == 'pull_request' &&
+            github.actor != 'dependabot[bot]' &&
+            github.event.pull_request.user.login != 'dependabot[bot]' &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            steps.reporting_completeness.outcome == 'success' &&
+            steps.notification_data.outcome == 'success' &&
+            steps.generate_pr_comment.outcome == 'success' &&
+            hashFiles('pr-comment.md') != ''
+          }}
         uses: actions/github-script@v7
         with:
           script: |
