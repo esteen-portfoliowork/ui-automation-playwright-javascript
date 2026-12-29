@@ -26,6 +26,7 @@
     "test:e2e-reporting": "node --test .github/scripts/tests/end-to-end-reporting.test.js .github/scripts/tests/generate-end-to-end-report.test.js",
     "test:detailed-reports": "node --test .github/scripts/tests/detailed-suite-reports.test.js",
     "test:frontend-contract": "node --test .github/scripts/tests/validate-frontend-contract.test.mjs",
+    "test:individual-test-results": "node --test .github/scripts/tests/individual-test-results.test.js",
     "test:integration-reporting": "node --test .github/scripts/tests/reporting-integration-results.test.js .github/scripts/tests/node-test-json-reporter.test.js .github/scripts/tests/generate-reporting-integration-report.test.js",
     "test:maintenance": "node --test .github/scripts/tests/cleanup-generated-reports.test.js",
     "test:multi-suite": "node --test .github/scripts/tests/suite-execution.test.js .github/scripts/tests/multi-suite-manifest.test.js",

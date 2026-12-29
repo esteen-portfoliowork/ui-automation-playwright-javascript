@@ -110,7 +110,8 @@ const UNIT_TEST_SUITES = [
             '.github/scripts/tests/detailed-suite-reports.test.js',
             '.github/scripts/tests/generate-notification-data.test.js',
             '.github/scripts/reporting/generate-dashboard-data.test.js',
-            '.github/scripts/tests/multi-suite-dashboard.test.mjs'
+            '.github/scripts/tests/multi-suite-dashboard.test.mjs',
+            '.github/scripts/tests/individual-test-results.test.js',
         ]
     },
 
