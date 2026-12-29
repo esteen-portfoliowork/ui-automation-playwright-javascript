@@ -1,8 +1,483 @@
 {
     "schemaVersion": "1.0.0",
     "suites": {
-        "end-to-end": {},
-        "reporting-integration": {},
-        "reporting-portal": {}
+        "end-to-end": {
+            "SD-001": {
+                "title": "Login with Valid Credentials",
+                "module": "Authentication"
+            },
+            "SD-002": {
+                "title": "Login with Invalid Credentials",
+                "module": "Authentication"
+            },
+            "SD-003": {
+                "title": "Login with Empty Credentials",
+                "module": "Authentication"
+            },
+            "SD-004": {
+                "title": "Login with Empty Password",
+                "module": "Authentication"
+            },
+            "SD-005": {
+                "title": "Login with Locked Out Credentials",
+                "module": "Authentication"
+            },
+            "SD-006": {
+                "title": "Logout Successfully",
+                "module": "Authentication"
+            },
+            "SD-007": {
+                "title": "View Inventory and Validate Product Information",
+                "module": "Inventory"
+            },
+            "SD-008": {
+                "title": "View Inventory and Validate Product Information",
+                "module": "Inventory"
+            },
+            "SD-009": {
+                "title": "Open Product Details",
+                "module": "Inventory"
+            },
+            "SD-010": {
+                "title": "Validate Product Detail Information",
+                "module": "Inventory"
+            },
+            "SD-011": {
+                "title": "Filter Products by Name (A to Z)",
+                "module": "Filter"
+            },
+            "SD-012": {
+                "title": "Filter Products by Name (Z to A)",
+                "module": "Filter"
+            },
+            "SD-013": {
+                "title": "Filter Products by Price (Low to High)",
+                "module": "Filter"
+            },
+            "SD-014": {
+                "title": "Filter Products by Price (High to Low)",
+                "module": "Filter"
+            },
+            "SD-015": {
+                "title": "Filter Products by Name (A to Z) — Failure Scenario",
+                "module": "Filter"
+            },
+            "SD-016": {
+                "title": "Untagged Test: Filter Products by Price (High to Low)",
+                "module": "Filter"
+            }
+        },
+        "reporting-integration": {
+            "AHI-001": {
+                "title": "First publication creates a persistent archive",
+                "module": "Allure Retention"
+            },
+            "AHI-002": {
+                "title": "Second publication preserves previous reports",
+                "module": "Allure Retention"
+            },
+            "AHI-003": {
+                "title": "Expired scheduled archives are physically removed",
+                "module": "Allure Retention"
+            },
+            "AHI-004": {
+                "title": "Scheduled pruning preserves release archives",
+                "module": "Allure Retention"
+            },
+            "AHI-005": {
+                "title": "Workflow rerun preserves previous archived attempts",
+                "module": "Allure Retention"
+            },
+            "AHI-006": {
+                "title": "Ineligible execution cannot modify historical storage",
+                "module": "Allure Retention"
+            },
+            "AHI-007": {
+                "title": "Missing suite report prevents historical retention",
+                "module": "Allure Retention"
+            },
+            "AHI-008": {
+                "title": "Historical report links resolve to actual HTML files",
+                "module": "Allure Retention"
+            },
+            "AHI-009": {
+                "title": "Latest report links remain unchanged after retention",
+                "module": "Allure Retention"
+            },
+            "AHI-010": {
+                "title": "Disabled retention does not modify persistent storage",
+                "module": "Allure Retention"
+            },
+            "AHI-011": {
+                "title": "Identical execution reuses its existing archive",
+                "module": "Allure Retention"
+            },
+            "AHI-012": {
+                "title": "Modified execution cannot overwrite an existing archive",
+                "module": "Allure Retention"
+            },
+            "AHI-013": {
+                "title": "Distinct authorized runs preserve separate detailed release archives",
+                "module": "Allure Retention"
+            },
+            "AHI-014": {
+                "title": "Unregistered archive prevents historical retention",
+                "module": "Allure Retention"
+            },
+            "AHI-015": {
+                "title": "Missing registered archive prevents historical retention",
+                "module": "Allure Retention"
+            },
+            "AHI-016": {
+                "title": "Rejects symbolic links in existing historical archives",
+                "module": "Allure Retention"
+            },
+            "AHI-017": {
+                "title": "Rejects symbolic links in incoming detailed reports",
+                "module": "Allure Retention"
+            },
+            "AHI-018": {
+                "title": "Historical retention rejects disabled archive protection",
+                "module": "Allure Retention"
+            },
+            "AHI-019": {
+                "title": "Rejects changed metadata for an existing archive",
+                "module": "Allure Retention"
+            },
+            "AHI-020": {
+                "title": "Published historical reports match persistent archives",
+                "module": "Allure Retention"
+            },
+            "AHI-021": {
+                "title": "Valid failed-test evidence remains eligible for historical retention",
+                "module": "Allure Retention"
+            },
+            "AHI-022": {
+                "title": "Missing publication security configuration prevents retention",
+                "module": "Allure Retention"
+            },
+            "AI-001": {
+                "title": "Handles missing risk analysis source",
+                "module": "Reporting Availability"
+            },
+            "AI-002": {
+                "title": "Handles malformed reporting JSON",
+                "module": "Reporting Availability"
+            },
+            "AI-003": {
+                "title": "Missing quality data cannot fabricate metrics",
+                "module": "Reporting Availability"
+            },
+            "AI-004": {
+                "title": "Rejects structurally invalid quality data",
+                "module": "Reporting Availability"
+            },
+            "AI-005": {
+                "title": "Preserves valid zero failure and flaky counts",
+                "module": "Reporting Availability"
+            },
+            "DA-001": {
+                "title": "Actual generated dashboard satisfies frontend contract",
+                "module": "Dashboard Adapter"
+            },
+            "DA-002": {
+                "title": "Generates supported dashboard schema version",
+                "module": "Dashboard Adapter"
+            },
+            "DA-003": {
+                "title": "Exposes all reporting source availability flags",
+                "module": "Dashboard Adapter"
+            },
+            "DA-004": {
+                "title": "Generated metrics satisfy availability contract",
+                "module": "Dashboard Adapter"
+            },
+            "DA-005": {
+                "title": "Generated dashboard preserves governance restrictions",
+                "module": "Dashboard Adapter"
+            },
+            "EC-001": {
+                "title": "Preserves originating workflow identity",
+                "module": "Execution Context"
+            },
+            "EC-002": {
+                "title": "Preserves execution metadata",
+                "module": "Execution Context"
+            },
+            "EC-003": {
+                "title": "Preserves report timestamp provenance",
+                "module": "Execution Context"
+            },
+            "EC-004": {
+                "title": "Notification and dashboard identify the same execution",
+                "module": "Execution Context"
+            },
+            "GI-001": {
+                "title": "Preserves deployment governance restrictions",
+                "module": "Release Governance"
+            },
+            "GI-002": {
+                "title": "Failed execution cannot authorize deployment",
+                "module": "Release Governance"
+            },
+            "GI-003": {
+                "title": "Preserves distinct release assessment objects",
+                "module": "Release Governance"
+            },
+            "GI-004": {
+                "title": "Generated governance source remains available",
+                "module": "Release Governance"
+            },
+            "GI-005": {
+                "title": "Mixed results preserve governance safeguards",
+                "module": "Release Governance"
+            },
+            "MC-006": {
+                "title": "All-skipped execution does not report executed tests",
+                "module": "Metrics Consistency"
+            },
+            "NC-001": {
+                "title": "Notification metrics match actual execution",
+                "module": "Notification Consistency"
+            },
+            "NC-002": {
+                "title": "Dashboard and notification metrics remain consistent",
+                "module": "Notification Consistency"
+            },
+            "NC-003": {
+                "title": "Notification and dashboard preserve repository identity",
+                "module": "Notification Consistency"
+            },
+            "NC-004": {
+                "title": "Notification preserves valid zero failure and flaky counts",
+                "module": "Notification Consistency"
+            },
+            "NC-005": {
+                "title": "Notification and dashboard preserve originating execution ID",
+                "module": "Notification Consistency"
+            },
+            "PSI-001": {
+                "title": "Safe unified website passes security validation",
+                "module": "Publication Security"
+            },
+            "PSI-002": {
+                "title": "Failed test evidence remains publishable",
+                "module": "Publication Security"
+            },
+            "PSI-006": {
+                "title": "Rejects sensitive historical report",
+                "module": "Publication Security"
+            },
+            "PSI-007": {
+                "title": "Detects modified retained archive",
+                "module": "Publication Security"
+            },
+            "PSI-009": {
+                "title": "Rejected staging validation preserves existing website",
+                "module": "Publication Security"
+            },
+            "QI-001": {
+                "title": "Preserves Test Execution Quality Score",
+                "module": "Quality Intelligence"
+            },
+            "QI-002": {
+                "title": "Preserves Module Health Score",
+                "module": "Quality Intelligence"
+            },
+            "QI-003": {
+                "title": "Preserves Release Quality Score",
+                "module": "Quality Intelligence"
+            },
+            "QI-004": {
+                "title": "Unavailable historical stability remains unavailable",
+                "module": "Quality Intelligence"
+            },
+            "QI-005": {
+                "title": "Preserves Module Risk Score",
+                "module": "Quality Intelligence"
+            },
+            "PG-001": {
+                "title": "Generates all required reporting artifacts",
+                "module": "Report Generation"
+            },
+            "PG-002": {
+                "title": "Executes reporting generators in configured order",
+                "module": "Report Generation"
+            },
+            "PG-003": {
+                "title": "Generates valid analytics structure",
+                "module": "Report Generation"
+            },
+            "PG-004": {
+                "title": "Failed application tests still generate valid reporting artifacts",
+                "module": "Report Generation"
+            },
+            "SA-001": {
+                "title": "New workspace contains no previous generated artifacts",
+                "module": "Artifact Isolation"
+            },
+            "SA-002": {
+                "title": "Consecutive executions remain isolated",
+                "module": "Artifact Isolation"
+            },
+            "SA-003": {
+                "title": "Missing quality source removes previous quality score",
+                "module": "Artifact Isolation"
+            },
+            "WS-001": {
+                "title": "Required reporting configuration exists",
+                "module": "Workspace"
+            },
+            "WS-002": {
+                "title": "Copies required configuration into isolated workspace",
+                "module": "Workspace"
+            },
+            "WS-003": {
+                "title": "Copied configuration matches repository configuration",
+                "module": "Workspace"
+            },
+            "WS-004": {
+                "title": "Workspace does not contain stale reporting artifacts",
+                "module": "Workspace"
+            },
+            "WS-005": {
+                "title": "Creates independent integration workspaces",
+                "module": "Workspace"
+            }
+        },
+        "reporting-portal": {
+            "DRP-001": {
+                "title": "Three distinct report links show release execution identity",
+                "module": "Detailed Reports"
+            },
+            "DRP-002": {
+                "title": "Missing catalog does not render report links",
+                "module": "Detailed Reports"
+            },
+            "DRP-003": {
+                "title": "Invalid URL is rejected instead of rendering unsafe links",
+                "module": "Detailed Reports"
+            },
+            "DRP-004": {
+                "title": "Displays historical report navigation",
+                "module": "Detailed Reports"
+            },
+            "DRP-005": {
+                "title": "Handles unavailable historical reports",
+                "module": "Detailed Reports"
+            },
+            "DRP-006": {
+                "title": "Handles malformed historical catalogs",
+                "module": "Detailed Reports"
+            },
+            "DRP-007": {
+                "title": "Handles empty historical report catalogs",
+                "module": "Detailed Reports"
+            },
+            "DRP-008": {
+                "title": "Rejects unsupported historical catalog versions",
+                "module": "Detailed Reports"
+            },
+            "DRP-009": {
+                "title": "Latest reports remain available when historical reports are unavailable",
+                "module": "Detailed Reports"
+            },
+            "DRP-010": {
+                "title": "Valid failed test evidence remains visible",
+                "module": "Detailed Reports"
+            },
+            "DRP-011": {
+                "title": "Missing test counts are not displayed as zero",
+                "module": "Detailed Reports"
+            },
+            "MSP-001": {
+                "title": "Overall summary displays weighted pass rate and failed status",
+                "module": "Multi-Suite Dashboard"
+            },
+            "MSP-002": {
+                "title": "Independent suites show correct runner, status and rate",
+                "module": "Multi-Suite Dashboard"
+            },
+            "MSP-003": {
+                "title": "Release type, version, completion date and attempt are displayed",
+                "module": "Multi-Suite Dashboard"
+            },
+            "MSP-004": {
+                "title": "Scheduled execution identifies reachable stable release tag",
+                "module": "Multi-Suite Dashboard"
+            },
+            "MSP-005": {
+                "title": "Missing suite does not fabricate aggregate or zero metrics",
+                "module": "Multi-Suite Dashboard"
+            },
+            "MSP-006": {
+                "title": "Absent dataset does not hide existing application analytics",
+                "module": "Multi-Suite Dashboard"
+            },
+            "MSP-007": {
+                "title": "Malformed dataset renders unavailable without browser error",
+                "module": "Multi-Suite Dashboard"
+            },
+            "MSP-008": {
+                "title": "Refresh clears stale official values if request fails",
+                "module": "Multi-Suite Dashboard"
+            },
+            "MSP-009": {
+                "title": "Suite card cannot show counts from another execution",
+                "module": "Multi-Suite Dashboard"
+            },
+            "MSP-010": {
+                "title": "Application analytics and unified totals remain separate",
+                "module": "Multi-Suite Dashboard"
+            },
+            "MSP-011": {
+                "title": "Official suite results stay visible when legacy analytics fails",
+                "module": "Multi-Suite Dashboard"
+            },
+            "MSP-012": {
+                "title": "Scheduled version unavailable is not fabricated",
+                "module": "Multi-Suite Dashboard"
+            },
+            "RPD-001": {
+                "title": "Displays unavailable portal results",
+                "module": "Portal Regression"
+            },
+            "RPD-002": {
+                "title": "Displays independent portal metrics",
+                "module": "Portal Regression"
+            },
+            "RAP-001": {
+                "title": "Displays archived release versions",
+                "module": "Release Archives"
+            },
+            "RAP-002": {
+                "title": "Displays all three suite results",
+                "module": "Release Archives"
+            },
+            "RAP-003": {
+                "title": "Changes archived release selection",
+                "module": "Release Archives"
+            },
+            "RAP-004": {
+                "title": "Handles empty release history",
+                "module": "Release Archives"
+            },
+            "RAP-005": {
+                "title": "Handles unavailable archive dataset",
+                "module": "Release Archives"
+            },
+            "RAP-006": {
+                "title": "Handles malformed archive dataset",
+                "module": "Release Archives"
+            },
+            "RAP-007": {
+                "title": "Preserves unsupported metric display",
+                "module": "Release Archives"
+            },
+            "RAP-008": {
+                "title": "Preserves original workflow link",
+                "module": "Release Archives"
+            }
+        }
     }
 }
