@@ -1,5 +1,3 @@
-// import { initializeDetailedReports } from './dashboard/detailed-reports.js';
-
 'use strict';
 
 // ==================================================
@@ -91,6 +89,12 @@ import {
     initializeHistoricalReports
 
 } from './dashboard/detailed-reports.js';
+
+import {
+
+    initializeMultiSuiteDashboard
+
+} from './dashboard/multi-suite-dashboard.js';
 
 // ==================================================
 // 5. Dashboard Configuration
@@ -461,8 +465,6 @@ function renderDashboard(data) {
             ['portal-regression-content']
         )
     );
-
-
 	
     // ---------- Release Analysis ----------
 
@@ -481,25 +483,6 @@ function renderDashboard(data) {
                 'recommendation-reasons',
                 'recommendation-actions'
             ]
-        )
-    );
-
-    // ---------- Reporting Portal Regression ----------
-
-    results.push(
-
-        safeRender(
-
-            'Reporting Portal Regression',
-
-            () => renderPortalRegression(
-
-                $('portal-regression-content'),
-
-                data.reportingSuites?.reportingPortal ?? null
-            ),
-
-            ['portal-regression-content']
         )
     );
 
@@ -1151,39 +1134,60 @@ async function loadDashboard() {
 }
 
 // ==================================================
-// 13. Initialize Dashboard
+// 13. Initialize Application Analytics Dashboard
 // ==================================================
 
 function initializeDashboard() {
 
     // Connect retry action.
+
     const retryButton = $('dashboard-retry');
 
     retryButton?.addEventListener(
+
         'click',
+
         loadDashboard
     );
 
+
     // Connect refresh action.
+
     const refreshButton = $('reload-dashboard');
 
     refreshButton?.addEventListener(
+
         'click',
+
         loadDashboard
     );
 
+
     // Perform initial dashboard loading.
+
     loadDashboard();
 }
 
+if (document.readyState === 'loading') {
 
-// Initialize the reporting portal.
-document.addEventListener(
-    'DOMContentLoaded',
-    initializeDashboard
-);
+    document.addEventListener(
 
-// ---------- Initialize Release Archives ----------
+        'DOMContentLoaded',
+
+        initializeDashboard,
+
+        { once: true }
+    );
+
+} else {
+
+    initializeDashboard();
+}
+
+
+// ==================================================
+// 14. Initialize Release Archives
+// ==================================================
 
 if (document.readyState === 'loading') {
 
@@ -1201,10 +1205,75 @@ if (document.readyState === 'loading') {
     initializeReleaseArchives();
 }
 
-// Detailed report links are independent of dashboard analytics availability.
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initializeDetailedReports, { once: true });
-} else {
+
+// ==================================================
+// 15. Initialize Detailed and Historical Reports
+// ==================================================
+
+// Report links are independent of dashboard
+// analytics availability.
+
+function initializeReportNavigation() {
+
     initializeDetailedReports();
-	initializeHistoricalReports();
+
+    initializeHistoricalReports();
+}
+
+if (document.readyState === 'loading') {
+
+    document.addEventListener(
+
+        'DOMContentLoaded',
+
+        initializeReportNavigation,
+
+        { once: true }
+    );
+
+} else {
+
+    initializeReportNavigation();
+}
+
+
+// ==================================================
+// 16. Initialize Official Multi-Suite Dashboard
+// ==================================================
+
+function initializeOfficialSuiteResults() {
+
+    const refreshButton =
+        $('refresh-multi-suite');
+
+
+    // Connect official results refresh action.
+
+    refreshButton?.addEventListener(
+
+        'click',
+
+        initializeMultiSuiteDashboard
+    );
+
+
+    // Perform initial official results loading.
+
+    initializeMultiSuiteDashboard();
+}
+
+if (document.readyState === 'loading') {
+
+    document.addEventListener(
+
+        'DOMContentLoaded',
+
+        initializeOfficialSuiteResults,
+
+        { once: true }
+    );
+
+} else {
+
+    initializeOfficialSuiteResults();
 }

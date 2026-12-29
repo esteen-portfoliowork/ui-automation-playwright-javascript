@@ -115,3 +115,30 @@ See [source mapping](reporting-source-mapping.md) and [architecture](dashboard-a
 ## Unified suite summary contract (Ticket 08)
 
 The application dashboard contract described above remains unchanged. Official standardized suite reports now expose a versioned `commonSummary` and the official multi-suite manifest retains validated summaries at `suites[].standardizedReport.commonSummary`. See [Unified Test Suite Reporting Data Contract](unified-suite-reporting-contract.md) for fields, supported metrics, availability and versioning. Future aggregation may map these summaries into the dashboard's additive `reportingSuites` section; this ticket does not publish them into `site/data/dashboard.json`. Do not mix portal fixture values or Node.js metrics into the existing application quality metrics.
+
+## Multi-Suite Dashboard Data Contract
+
+Dataset: data/multi-suite-dashboard.json
+
+The dataset contains:
+
+- Schema version
+- Publication availability
+- Official execution identity
+- Execution type
+- Release or reachable stable version
+- Execution completion timestamp
+- Overall execution metrics
+- Independent suite summaries
+
+The overall pass rate uses the total successful
+tests divided by the total test inventory across
+all required suites.
+
+Playwright flaky tests are included in the
+successful test count.
+
+Unsupported runner-specific metrics remain null.
+
+Overall metrics are unavailable when any required
+suite is missing, malformed, or incompatible.

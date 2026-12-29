@@ -117,3 +117,23 @@ Dashboard regression tests use controlled reporting fixtures and are isolated fr
 - [Reporting Source Mapping](reporting-source-mapping.md)
 - [Local Reporting Generation](local-reporting-generation.md)
 - [Dashboard Troubleshooting](dashboard-troubleshooting.md)
+
+## Official Multi-Suite Execution Overview
+
+The Official Results section displays the latest
+published scheduled or release-tag execution.
+
+Users can review:
+
+- Overall test execution status
+- Total, passed, failed and skipped tests
+- Weighted pass rate
+- Independent suite results
+- Official execution date and version
+- Workflow run and attempt identifiers
+
+Select Refresh official results to reload the
+official reporting dataset.
+
+Application analytics remain independently accessible
+through the Application Analytics section.

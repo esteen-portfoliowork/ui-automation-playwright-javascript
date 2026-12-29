@@ -19,7 +19,8 @@
             </div>
             <nav class="navigation">
                 <a href="#overview">Overview</a>
-                <a href="#dashboard">Dashboard</a>
+                <a href="#official-execution-summary">Official Results</a>
+                <a href="#dashboard">Application Analytics</a>
                 <a href="#portal-regression-section">Portal Regression</a>
                 <a href="#allure">Detailed Reports</a>
                 <a href="#history">History</a>
@@ -32,15 +33,31 @@
                 <h2>Quality Visibility Across Every Test Execution</h2>
                 <p> Centralized test reporting, quality analytics, historical trends, and detailed Allure reports. </p>
                 <div class="hero-actions">
-                    <a href="#dashboard" class="primary-button"> View QA Dashboard </a>
+                    <a href="#official-execution-summary" class="primary-button">View QA Dashboard</a>
                     <a href="#allure" class="secondary-button"> Explore Detailed Reports </a>
+                </div>
+            </section>
+            <!-- ==================================================
+                Official Multi-Suite Execution Summary
+            ================================================== -->
+            <section id="official-execution-summary" class="section" aria-labelledby="multi-suite-heading">
+                <h2 id="multi-suite-heading">Official Multi-Suite QA Results</h2>
+                <p class="muted">
+                    Results from the latest published
+                    scheduled or release-tag execution.
+                </p>
+                <button id="refresh-multi-suite" type="button" class="dashboard-button">
+                    Refresh official results
+                </button>
+                <div id="multi-suite-content" aria-live="polite" data-state="loading">
+                    <p>Loading official suite results…</p>
                 </div>
             </section>
             <section id="dashboard" class="section">
                 <div class="section-heading">
                     <div>
                         <p class="eyebrow">QUALITY INTELLIGENCE</p>
-                        <h2>Execution Overview</h2>
+                        <h2>End-to-End Application Analytics</h2>
                     </div>
                 </div>
                 <!-- Dashboard availability and loading state -->

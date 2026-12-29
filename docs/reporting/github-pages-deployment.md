@@ -248,3 +248,20 @@ Untrusted executions and reports containing
 prohibited sensitive information are rejected.
 
 See [Publication Security](publication-security.md).
+
+## Multi-Suite Dashboard Publication
+
+The multi-suite dashboard dataset is generated
+after official report site preparation.
+
+The dataset is verified against the official
+manifest before publication security validation
+and GitHub Pages artifact upload.
+
+Scheduled execution version information is resolved
+from stable release tags reachable from the verified
+source commit.
+
+Missing or inconsistent required suite evidence
+prevents deployment and preserves the previously
+published website.

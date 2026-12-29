@@ -1932,3 +1932,22 @@ Public detailed evidence requires explicit opt-in and a sensitivity review.
 The report links show the last successful publication; historical release
 summaries remain separate from historical Allure HTML. Legacy official
 analytics dashboard generation is not introduced by this ticket.
+### Centralized Multi-Suite QA Dashboard
+
+The QA Reporting Portal provides centralized
+official execution visibility across:
+
+- End-to-End automation
+- Reporting Integration validation
+- Reporting Portal regression
+
+Each suite maintains independent execution
+metrics, status and pass rate.
+
+The dashboard provides an overall execution
+summary without mixing application analytics
+with framework validation metrics.
+
+Documentation:
+
+- [Centralized Multi-Suite Dashboard](docs/reporting/multi-suite-dashboard.md)

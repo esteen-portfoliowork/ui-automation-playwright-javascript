@@ -37,6 +37,70 @@ const REPOSITORY = 'example/qa-framework';
 
 const SHA = 'a'.repeat(40);
 
+// ---------- Mandatory Publication Conditions ----------
+
+const REQUIRED_PUBLICATION_GUARDS = Object.freeze([
+
+    'success()',
+
+    "steps.multi_suite_dashboard.outcome == 'success'",
+
+    "steps.publication_evidence_validation.outcome == 'success'",
+
+    "steps.archive_integrity_validation.outcome == 'success'",
+
+    "steps.verify_multi_suite_dashboard.outcome == 'success'",
+
+    "steps.publication_security.outcome == 'success'"
+
+]);
+
+function getExpectedPublicationCondition(stepId) {
+
+    const conditions = [
+        ...REQUIRED_PUBLICATION_GUARDS
+    ];
+
+    switch (stepId) {
+
+        case 'upload_pages_artifact':
+
+        case 'upload_publication_recovery':
+
+            break;
+
+        case 'deployment':
+
+            conditions.push(
+
+                "steps.superseded_execution_check.outcome == 'success'",
+
+                "steps.upload_pages_artifact.outcome == 'success'"
+            );
+
+            break;
+
+        case 'persist_allure_history':
+
+            conditions.push(
+
+                "steps.deployment.outcome == 'success'"
+            );
+
+            break;
+
+        default:
+
+            throw new Error(
+                `Unsupported publication step: ${stepId}`
+            );
+    }
+
+    return '${{ ' +
+        conditions.join(' && ') +
+        ' }}';
+}
+
 // ---------- Security Configuration Fixture ----------
 
 function createConfig() {
@@ -4294,23 +4358,12 @@ test(
                 'publish-official-reports'
             );
 
-        const expectedCondition = [
-
-            "${{ success() &&",
-
-            "steps.publication_evidence_validation.outcome == 'success' &&",
-
-            "steps.archive_integrity_validation.outcome == 'success' &&",
-
-            "steps.publication_security.outcome == 'success' }}"
-
-        ].join(' ');
-
         for (const id of [
 
             'upload_pages_artifact',
 
             'deployment'
+
         ]) {
 
             const step = job.steps.find(
@@ -4342,9 +4395,9 @@ test(
 
                 condition,
 
-                expectedCondition,
+                getExpectedPublicationCondition(id),
 
-                `${id} must require successful evidence, archive integrity, and publication security validation.`
+                `${id} must require all mandatory publication validations.`
             );
         }
     }
@@ -4382,19 +4435,10 @@ test(
             'Historical persistence step is missing.'
         );
 
-        const expectedCondition = [
-
-            "${{ success() &&",
-
-            "steps.publication_evidence_validation.outcome == 'success' &&",
-
-            "steps.archive_integrity_validation.outcome == 'success' &&",
-
-            "steps.publication_security.outcome == 'success' &&",
-
-            "steps.deployment.outcome == 'success' }}"
-
-        ].join(' ');
+        const expectedCondition =
+            getExpectedPublicationCondition(
+                'persist_allure_history'
+            );
 
         assert.equal(
 
@@ -4602,53 +4646,60 @@ const SECURITY_PROTECTED_STEPS = [
 for (const entry of SECURITY_PROTECTED_STEPS) {
 
     test(
+
         `${entry.testId}: ${entry.description}`,
+
         () => {
 
             const workflow =
-                loadWorkflowConfiguration(OFFICIAL_WORKFLOW);
+                loadWorkflowConfiguration(
+                    OFFICIAL_WORKFLOW
+                );
 
-            const job = getRequiredWorkflowJob(
-                workflow,
-                'publish-official-reports'
-            );
+            const job =
+                getRequiredWorkflowJob(
+
+                    workflow,
+
+                    'publish-official-reports'
+                );
 
             const step = job.steps.find(
+
                 item => item.id === entry.stepId
             );
 
             assert.ok(
+
                 step,
+
                 `Missing workflow step: ${entry.stepId}`
             );
 
-            const expectedConditions = [
+            assert.equal(
 
-                'success()',
+                typeof step.if,
 
-                "steps.publication_evidence_validation.outcome == 'success'",
+                'string',
 
-                "steps.archive_integrity_validation.outcome == 'success'",
+                'Publication condition is missing.'
+            );
 
-                "steps.publication_security.outcome == 'success'"
-            ];
+            const actualCondition = step.if
 
-            if (entry.stepId === 'persist_allure_history') {
-
-                expectedConditions.push(
-                    "steps.deployment.outcome == 'success'"
-                );
-            }
-
-            const actualCondition = String(step.if)
-                .replace(/^\s*\$\{\{\s*/, '')
-                .replace(/\s*\}\}\s*$/, '')
                 .replace(/\s+/g, ' ')
+
                 .trim();
 
             assert.equal(
+
                 actualCondition,
-                expectedConditions.join(' && ')
+
+                getExpectedPublicationCondition(
+                    entry.stepId
+                ),
+
+                `${entry.stepId} must require all mandatory publication validations.`
             );
         }
     );
@@ -5107,6 +5158,114 @@ test(
         assert.equal(
             environment,
             'github-pages'
+        );
+    }
+);
+
+// ==========================================
+// MULTI-SUITE DASHBOARD PUBLICATION SECURITY
+// ==========================================
+
+test(
+
+    'PSC-111: safe multi-suite dashboard data is permitted',
+
+    t => {
+
+        const stage = createWorkspace(t);
+
+        writeFile(
+
+            stage,
+
+            'data/multi-suite-dashboard.json',
+
+            JSON.stringify({
+
+                schemaVersion: '1.0.0',
+
+                available: true,
+
+                overall: {
+
+                    total: 35,
+
+                    passed: 30,
+
+                    failed: 1
+
+                }
+            })
+        );
+
+        const result =
+            inspectPublicationFiles({ stage });
+
+        assert.equal(
+
+            result.valid,
+
+            true
+        );
+
+        assert.equal(
+
+            result.scannedFiles,
+
+            1
+        );
+    }
+);
+
+test(
+
+    'PSC-112: sensitive information in multi-suite dashboard data blocks publication',
+
+    t => {
+
+        const stage = createWorkspace(t);
+
+        const syntheticToken =
+            'ghp_' + 'A'.repeat(36);
+
+        writeFile(
+
+            stage,
+
+            'data/multi-suite-dashboard.json',
+
+            JSON.stringify({
+
+                schemaVersion: '1.0.0',
+
+                available: true,
+
+                accessToken: syntheticToken
+
+            })
+        );
+
+        const result =
+            inspectPublicationFiles({ stage });
+
+        assert.equal(
+
+            result.valid,
+
+            false,
+
+            'Sensitive dashboard data must block publication.'
+        );
+
+        assert.ok(
+
+            result.findings.some(
+
+                finding =>
+                    finding.rule === 'GITHUB_TOKEN'
+            ),
+
+            'The security scanner must detect the synthetic GitHub token.'
         );
     }
 );

@@ -29,6 +29,7 @@
     "test:integration-reporting": "node --test .github/scripts/tests/reporting-integration-results.test.js .github/scripts/tests/node-test-json-reporter.test.js .github/scripts/tests/generate-reporting-integration-report.test.js",
     "test:maintenance": "node --test .github/scripts/tests/cleanup-generated-reports.test.js",
     "test:multi-suite": "node --test .github/scripts/tests/suite-execution.test.js .github/scripts/tests/multi-suite-manifest.test.js",
+    "test:multi-suite-dashboard": "node --test .github/scripts/tests/multi-suite-dashboard.test.mjs",
     "test:official-execution": "node --test .github/scripts/tests/execution-context.test.js .github/scripts/tests/generate-official-execution.test.js",
     "test:official:e2e": "node .github/scripts/testing/run-official-suite.js end-to-end",
     "test:official:integration": "node .github/scripts/testing/run-official-suite.js reporting-integration",

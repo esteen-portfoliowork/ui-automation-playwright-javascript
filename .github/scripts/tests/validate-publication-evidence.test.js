@@ -252,3 +252,61 @@ test('PVE-024: failed Reporting Portal tests remain publishable', t => {
     const f = fixture(t, { failedSuite: 'reporting-portal' });
     assert.equal(validatePublicationEvidence(f).testStatus, 'FAILED');
 });
+// ---------- Multi-Suite Dashboard Isolation ----------
+
+test(
+
+    'PVE-025: multi-suite dashboard cannot replace required application dashboard evidence',
+
+    t => {
+
+        const f = fixture(t);
+
+        const applicationDashboard = path.join(
+
+            f.stage,
+
+            'data',
+
+            'dashboard.json'
+        );
+
+        const multiSuiteDashboard = path.join(
+
+            f.stage,
+
+            'data',
+
+            'multi-suite-dashboard.json'
+        );
+
+        // A separate multi-suite dataset exists.
+
+        put(
+
+            multiSuiteDashboard,
+
+            {
+
+                schemaVersion: '1.0.0',
+
+                available: false,
+
+                reason: 'Fixture dashboard.'
+
+            }
+        );
+
+        // Required application dashboard evidence
+        // is deliberately removed.
+
+        fs.rmSync(applicationDashboard);
+
+        assert.throws(
+
+            () => validatePublicationEvidence(f),
+
+            'The multi-suite dashboard must not replace required application dashboard evidence.'
+        );
+    }
+);
