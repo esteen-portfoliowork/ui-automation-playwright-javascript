@@ -39,6 +39,32 @@ const {
     '../core/reporting-integration-results'
 );
 
+// ---------- Individual Test Result Utilities ----------
+
+const {
+
+    writeIndividualTestResults
+
+} = require(
+    '../reporting/individual-test-results'
+);
+
+const {
+
+    readPlaywrightIndividualResults
+
+} = require(
+    '../reporting/playwright-individual-results'
+);
+
+const {
+
+    extractNodeTests
+
+} = require(
+    '../reporting/node-individual-results'
+);
+
 // ---------- Repository Paths ----------
 
 const ROOT_DIR = path.resolve(
@@ -477,6 +503,150 @@ function verifyWorkflowIdentity(context) {
     }
 }
 
+// ---------- Individual Result Execution Identity ----------
+
+function createIndividualResultIdentity(context) {
+
+    return {
+
+        publicationId:
+            context.publicationId,
+
+        repository:
+            context.repository,
+
+        runId:
+            String(context.runId),
+
+        runAttempt:
+            String(context.runAttempt),
+
+        commitSha:
+            context.commitSha,
+
+        executionType:
+            context.executionType,
+
+        releaseTag:
+            context.releaseTag ?? null
+    };
+}
+
+// ---------- Individual Result Count Reconciliation ----------
+
+function validateIndividualResultCounts({
+    tests,
+    metrics,
+    runner
+}) {
+
+    if (
+
+        !Array.isArray(tests) ||
+
+        !metrics ||
+
+        typeof metrics !== 'object'
+    ) {
+
+        throw new Error(
+            'Individual result reconciliation data is unavailable.'
+        );
+    }
+
+    const counts = {
+
+        total: tests.length,
+
+        passed: 0,
+
+        failed: 0,
+
+        flaky: 0,
+
+        skipped: 0,
+
+        cancelled: 0,
+
+        todo: 0
+    };
+
+    for (const test of tests) {
+
+        const key =
+            test.status.toLowerCase();
+
+        if (
+
+            key === 'total' ||
+
+            !Object.hasOwn(counts, key)
+        ) {
+
+            throw new Error(
+                'Unsupported individual test status.'
+            );
+        }
+
+        counts[key]++;
+    }
+
+    const requiredFields = [
+
+        'total',
+
+        'passed',
+
+        'failed',
+
+        'skipped'
+    ];
+
+    if (runner === 'PLAYWRIGHT') {
+
+        requiredFields.push('flaky');
+
+    } else if (runner === 'NODE_TEST') {
+
+        requiredFields.push(
+
+            'cancelled',
+
+            'todo'
+        );
+
+    } else {
+
+        throw new Error(
+            `Unsupported individual result runner: ${runner}`
+        );
+    }
+
+    for (const field of requiredFields) {
+
+        if (
+
+            !Number.isSafeInteger(metrics[field]) ||
+
+            metrics[field] < 0 ||
+
+            counts[field] !== metrics[field]
+        ) {
+
+            throw new Error(
+
+                `Individual result count mismatch: ${field}. ` +
+
+                `Expected ${metrics[field]}, ` +
+
+                `received ${counts[field]}.`
+            );
+        }
+    }
+
+    return true;
+}
+
 // ---------- Run Individual Suite ----------
 
 async function runOfficialSuite(suiteId) {
@@ -550,6 +720,12 @@ async function runOfficialSuite(suiteId) {
     let status = SUITE_STATUS.ERROR;
 
     let reportAvailable = false;
+
+    // ---------- Individual Test Result State ----------
+
+    let individualTests = null;
+
+    let individualRunner = null;
 
     try {
 
@@ -645,6 +821,8 @@ async function runOfficialSuite(suiteId) {
 
         } else {
 
+            // ---------- Playwright Status Classification ----------
+
             status = determineSuiteStatus({
 
                 exitCode,
@@ -653,6 +831,24 @@ async function runOfficialSuite(suiteId) {
 
                 executionError: error
             });
+
+            // ---------- Individual Playwright Results ----------
+
+            if (
+
+                status === SUITE_STATUS.PASSED ||
+
+                status === SUITE_STATUS.FAILED
+            ) {
+
+                individualRunner =
+                    'PLAYWRIGHT';
+
+                individualTests =
+                    readPlaywrightIndividualResults(
+                        reportFile
+                    );
+            }
         }
 
         if (
@@ -662,6 +858,59 @@ async function runOfficialSuite(suiteId) {
 
             error =
                 'Suite process and reporting results are inconsistent.';
+        }
+
+        // ---------- Generate Individual Test Results ----------
+
+        if (
+
+            status === SUITE_STATUS.PASSED ||
+
+            status === SUITE_STATUS.FAILED
+        ) {
+
+            if (
+
+                !individualRunner ||
+
+                !Array.isArray(individualTests)
+            ) {
+
+                throw new Error(
+                    'Required individual test results are unavailable.'
+                );
+            }
+
+            // ---------- Reconcile Official Suite Metrics ----------
+
+            validateIndividualResultCounts({
+
+                tests: individualTests,
+
+                metrics,
+
+                runner: individualRunner
+            });
+
+            // ---------- Generate Normalized Artifact ----------
+
+            writeIndividualTestResults({
+
+                suiteDirectory:
+                    outputDirectory,
+
+                suiteId:
+                    suite.id,
+
+                runner:
+                    individualRunner,
+
+                identity:
+                    createIndividualResultIdentity(context),
+
+                tests:
+                    individualTests
+            });
         }
 
     } catch (executionError) {
@@ -779,6 +1028,10 @@ module.exports = {
     executeProcess,
 
     verifyWorkflowIdentity,
+
+    createIndividualResultIdentity,
+
+    validateIndividualResultCounts,
 
     runOfficialSuite
 };
