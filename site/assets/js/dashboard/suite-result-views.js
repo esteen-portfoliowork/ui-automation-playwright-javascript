@@ -440,6 +440,18 @@ function createSelect(labelText, values) {
     const select =
         document.createElement('select');
 
+    // ---------- Accessible Dropdown Label ----------
+
+    select.setAttribute(
+
+        'aria-label',
+
+        labelText
+
+    );
+
+    // ---------- Dropdown Options ----------
+
     for (const value of values) {
 
         const option = element(
@@ -1055,6 +1067,8 @@ export async function initializeSuiteResultViews() {
         return;
     }
 
+    // ---------- Loading State ----------
+
     container.dataset.state = 'loading';
 
     container.replaceChildren(
@@ -1071,6 +1085,8 @@ export async function initializeSuiteResultViews() {
 
     );
 
+    // ---------- Request Timeout ----------
+
     const controller = new AbortController();
 
     const timeout = setTimeout(
@@ -1083,6 +1099,8 @@ export async function initializeSuiteResultViews() {
 
     try {
 
+        // ---------- Retrieve Official Datasets ----------
+
         const [resultsResponse, dashboardResponse] =
 
             await Promise.all([
@@ -1091,7 +1109,10 @@ export async function initializeSuiteResultViews() {
 
                     'data/suite-result-views.json',
 
-                    { cache: 'no-store' }
+                    {
+                        cache: 'no-store',
+                        signal: controller.signal
+                    }
 
                 ),
 
@@ -1099,11 +1120,16 @@ export async function initializeSuiteResultViews() {
 
                     'data/multi-suite-dashboard.json',
 
-                    { cache: 'no-store', signal: controller.signal }
+                    {
+                        cache: 'no-store',
+                        signal: controller.signal
+                    }
 
                 )
 
             ]);
+
+        // ---------- Validate HTTP Responses ----------
 
         if (
 
@@ -1118,6 +1144,8 @@ export async function initializeSuiteResultViews() {
             );
         }
 
+        // ---------- Parse Reporting Datasets ----------
+
         const [data, dashboard] =
 
             await Promise.all([
@@ -1127,6 +1155,8 @@ export async function initializeSuiteResultViews() {
                 dashboardResponse.json()
 
             ]);
+
+        // ---------- Validate Publication Identity ----------
 
         if (
 
@@ -1149,6 +1179,8 @@ export async function initializeSuiteResultViews() {
             );
         }
 
+        // ---------- Render Official Results ----------
+
         renderSuiteResultViews(
 
             container,
@@ -1159,6 +1191,12 @@ export async function initializeSuiteResultViews() {
 
     } catch {
 
+        // ---------- Cancel Remaining Requests ----------
+
+        controller.abort();
+
+        // ---------- Render Unavailable State ----------
+
         renderSuiteResultViews(
 
             container,
@@ -1168,6 +1206,8 @@ export async function initializeSuiteResultViews() {
         );
 
     } finally {
+
+        // ---------- Release Timeout Resources ----------
 
         clearTimeout(timeout);
     }
