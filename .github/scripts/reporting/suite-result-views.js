@@ -2,6 +2,11 @@
 
 const { isDeepStrictEqual } = require('node:util');
 
+const {
+    extractTestCaseIds,
+    validateIndividualTest
+} = require('./individual-test-results');
+
 // ---------- Supported Suites ----------
 
 const SUITES = Object.freeze([
@@ -24,6 +29,13 @@ const SUITES = Object.freeze([
         runner: 'playwright'
     }
 ]);
+
+// ---------- Individual Result Runner Mapping ----------
+
+const INDIVIDUAL_RESULT_RUNNERS = Object.freeze({
+    'playwright': 'PLAYWRIGHT',
+    'node:test': 'NODE_TEST'
+});
 
 const SUPPORTED_STATUSES = new Set([
 
@@ -80,24 +92,13 @@ function validateIdentity(actual, expected) {
 
 function extractTestCaseId(value) {
 
-    if (typeof value !== 'string') {
-        return null;
-    }
-
-    const match = value.match(
-
-        /^([A-Z][A-Z0-9]{1,11}-\d{3,6})(?=[:\s]|$)/
-
-    );
-
-    return match
-        ? match[1]
-        : null;
+    return extractTestCaseIds(value)[0] || null;
 }
 
 function getPublicMetadata({
     suiteId,
     testCaseId,
+    testCaseIds = testCaseId ? [testCaseId] : [],
     catalog,
     index
 }) {
@@ -105,24 +106,45 @@ function getPublicMetadata({
     const entries =
         catalog?.suites?.[suiteId] || {};
 
-    const entry = testCaseId &&
-        Object.hasOwn(entries, testCaseId)
+    // ---------- Approved Public Test IDs ----------
 
-        ? entries[testCaseId]
+    const approvedIds = testCaseIds.filter(id => {
 
-        : null;
+        if (!Object.hasOwn(entries, id)) {
 
-    if (
-        entry &&
-        typeof entry.title === 'string' &&
-        entry.title.trim() &&
-        typeof entry.module === 'string' &&
-        entry.module.trim()
-    ) {
+            return false;
+        }
+
+        const entry = entries[id];
+
+        return Boolean(
+
+            entry &&
+
+            typeof entry.title === 'string' &&
+
+            entry.title.trim() &&
+
+            typeof entry.module === 'string' &&
+
+            entry.module.trim()
+        );
+    });
+
+    // ---------- Approved Public Metadata ----------
+
+    const primaryId =
+        approvedIds[0] || null;
+
+    if (primaryId) {
+
+        const entry = entries[primaryId];
 
         return {
 
-            testCaseId,
+            testCaseId: primaryId,
+
+            testCaseIds: approvedIds,
 
             title: entry.title,
 
@@ -130,9 +152,13 @@ function getPublicMetadata({
         };
     }
 
+    // ---------- Unreviewed Test Metadata ----------
+
     return {
 
         testCaseId: null,
+
+        testCaseIds: [],
 
         title: `Test case ${index + 1}`,
 
@@ -193,55 +219,41 @@ function projectTestResult({
     index
 }) {
 
-    if (
-        !record ||
-        typeof record !== 'object'
-    ) {
+    // ---------- Resolve Artifact Runner ----------
+
+    const artifactRunner =
+        INDIVIDUAL_RESULT_RUNNERS[suite.runner];
+
+    if (!artifactRunner) {
 
         throw new Error(
-            'Invalid individual test result.'
+            `Unsupported suite runner: ${suite.runner}`
         );
     }
 
-    const status =
-        normalizeStatus(record.status);
+    // ---------- Validate Normalized Result ----------
 
-    if (
-        suite.runner === 'node:test' &&
-        status === 'FLAKY'
-    ) {
-
-        throw new Error(
-            'Unsupported Node.js flaky status.'
-        );
-    }
-
-    if (
-        suite.runner === 'playwright' &&
-        ['CANCELLED', 'TODO'].includes(status)
-    ) {
-
-        throw new Error(
-            'Unsupported Playwright test status.'
-        );
-    }
-
-    const testCaseId = extractTestCaseId(
-
-        record.testCaseId || record.title
-
+    const normalized = validateIndividualTest(
+        record,
+        artifactRunner
     );
+
+    // ---------- Approved Public Metadata ----------
 
     const metadata = getPublicMetadata({
 
         suiteId: suite.id,
 
-        testCaseId,
+        testCaseId: normalized.testCaseId,
+
+        testCaseIds: normalized.testCaseIds,
 
         catalog,
 
         index
     });
+
+    // ---------- Public Result Projection ----------
 
     return {
 
@@ -250,13 +262,14 @@ function projectTestResult({
 
         ...metadata,
 
-        status,
+        status:
+            normalized.status,
 
         durationMs:
-            normalizeDuration(record.durationMs),
+            normalized.durationMs,
 
         failureClassification:
-            status === 'FAILED'
+            normalized.status === 'FAILED'
                 ? 'TEST_FAILURE'
                 : null
     };
@@ -382,6 +395,51 @@ function buildSuiteResultViews({
     publicCatalog
 }) {
 
+    // ---------- Public Metadata Catalog Validation ----------
+
+    if (
+
+        publicCatalog?.schemaVersion !== '1.0.0' ||
+
+        !publicCatalog.suites ||
+
+        typeof publicCatalog.suites !== 'object' ||
+
+        Array.isArray(publicCatalog.suites)
+    ) {
+
+        throw new Error(
+            'Invalid public test metadata catalog.'
+        );
+    }
+
+    for (const suite of SUITES) {
+
+        const entries =
+            publicCatalog.suites[suite.id];
+
+        if (
+
+            !Object.hasOwn(
+                publicCatalog.suites,
+                suite.id
+            ) ||
+
+            !entries ||
+
+            typeof entries !== 'object' ||
+
+            Array.isArray(entries)
+        ) {
+
+            throw new Error(
+                `Invalid public metadata suite: ${suite.id}`
+            );
+        }
+    }
+
+    // ---------- Existing Identity Validation ----------
+
     validateIdentity(
         dashboard.identity,
         identity
@@ -444,10 +502,19 @@ function buildSuiteResultViews({
             identity
         );
 
+        // ---------- Individual Suite Evidence Validation ----------
+
         if (
-            source.runner !== suite.runner ||
+
+            source.schemaVersion !== '1.0.0' ||
+
+            source.runner !==
+                INDIVIDUAL_RESULT_RUNNERS[suite.runner] ||
+
             summary.available !== true ||
+
             !Array.isArray(source.tests) ||
+
             !['PASSED', 'FAILED'].includes(summary.status)
         ) {
 
@@ -602,6 +669,8 @@ module.exports = {
 
     SUITES,
 
+    INDIVIDUAL_RESULT_RUNNERS,
+
     validateIdentity,
 
     extractTestCaseId,
@@ -623,5 +692,4 @@ module.exports = {
     buildSuiteResultViews,
 
     verifySuiteResultViews
-
 };
