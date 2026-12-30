@@ -589,19 +589,24 @@ test('SRV-015: excludes sensitive raw test fields', () => {
 
 test('SRV-016: rejects unsupported runner statuses', () => {
 
-    assert.throws(() => projectTestResult({
+    assert.throws(
 
-        suite: SUITES[1],
+        () => projectTestResult({
 
-        record: createTestRecord(
-            ['SVI-001'],
-            'FLAKY'
-        ),
+            suite: SUITES[1],
 
-        catalog: createPublicCatalog(),
+            record: createTestRecord(
+                ['SVI-001'],
+                'FLAKY'
+            ),
 
-        index: 0
-    }));
+            catalog: createPublicCatalog(),
+
+            index: 0
+        }),
+
+        /Unsupported Node\.js test status/
+    );
 });
 
 // ---------- Test Aggregation ----------
@@ -1282,5 +1287,409 @@ test('SRV-047: rejects cancelled official test execution', () => {
 
         /Cancelled test execution cannot be published/
 
+    );
+});
+
+// ==========================================
+// ADDITIONAL EXECUTION IDENTITY VALIDATION
+// ==========================================
+
+test('SRV-048: rejects missing execution identity field', () => {
+
+    const identity = {
+        ...IDENTITY
+    };
+
+    delete identity.commitSha;
+
+    assert.throws(
+
+        () => validateIdentity(
+            identity,
+            IDENTITY
+        ),
+
+        /Suite result identity mismatch: commitSha/
+    );
+});
+
+test('SRV-049: rejects stale detailed report identity', () => {
+
+    const fixture = createFixture();
+
+    fixture.detailedReports.runAttempt =
+        '2';
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Suite result identity mismatch: runAttempt/
+    );
+});
+
+// ==========================================
+// PUBLIC METADATA CONTRACT VALIDATION
+// ==========================================
+
+test('SRV-050: rejects unsupported public catalog schema', () => {
+
+    const fixture = createFixture();
+
+    fixture.publicCatalog.schemaVersion =
+        '99.0.0';
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Invalid public test metadata catalog/
+    );
+});
+
+// ==========================================
+// OFFICIAL EVIDENCE AVAILABILITY VALIDATION
+// ==========================================
+
+test('SRV-051: rejects duplicate detailed report evidence', () => {
+
+    const fixture = createFixture();
+
+    fixture.detailedReports.reports[2] = {
+
+        ...fixture.detailedReports.reports[0]
+    };
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Required detailed report unavailable/
+    );
+});
+
+test('SRV-052: rejects duplicate dashboard suite evidence', () => {
+
+    const fixture = createFixture();
+
+    fixture.dashboard.suites[2] = {
+
+        ...fixture.dashboard.suites[0]
+    };
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Missing or duplicate suite/
+    );
+});
+
+test('SRV-053: rejects unavailable official dashboard', () => {
+
+    const fixture = createFixture();
+
+    fixture.dashboard.available =
+        false;
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Required official suite evidence is unavailable/
+    );
+});
+
+test('SRV-054: rejects unavailable official suite summary', () => {
+
+    const fixture = createFixture();
+
+    fixture.dashboard.suites[0].available =
+        false;
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Invalid suite evidence: end-to-end/
+    );
+});
+
+test('SRV-055: rejects incorrect dashboard suite runner', () => {
+
+    const fixture = createFixture();
+
+    fixture.dashboard.suites[0].runner =
+        'node:test';
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Invalid suite evidence: end-to-end/
+    );
+});
+
+// ==========================================
+// RUNNER-SPECIFIC METRIC VALIDATION
+// ==========================================
+
+test('SRV-056: includes flaky tests in suite pass rate', () => {
+
+    const fixture = createFixture();
+
+    fixture.suiteResults[0].tests[0].status =
+        'FLAKY';
+
+    const summary =
+        fixture.dashboard.suites[0];
+
+    summary.metrics.passed = 1;
+
+    summary.metrics.flaky = 1;
+
+    summary.metrics.passRate = 100;
+
+    const result =
+        buildSuiteResultViews(fixture);
+
+    const suite =
+        result.suites[0];
+
+    assert.equal(suite.metrics.total, 2);
+
+    assert.equal(suite.metrics.passed, 1);
+
+    assert.equal(suite.metrics.flaky, 1);
+
+    assert.equal(suite.metrics.failed, 0);
+
+    assert.equal(suite.metrics.passRate, 100);
+
+    assert.equal(suite.status, 'PASSED');
+
+    assert.equal(suite.tests[0].status, 'FLAKY');
+
+    assert.equal(
+        suite.tests[0].failureClassification,
+        null
+    );
+});
+
+test('SRV-057: includes skipped tests in total test count', () => {
+
+    const fixture = createFixture();
+
+    fixture.suiteResults[0].tests[0].status =
+        'SKIPPED';
+
+    const summary =
+        fixture.dashboard.suites[0];
+
+    summary.metrics.passed = 1;
+
+    summary.metrics.skipped = 1;
+
+    summary.metrics.passRate = 50;
+
+    const result =
+        buildSuiteResultViews(fixture);
+
+    const suite =
+        result.suites[0];
+
+    assert.equal(suite.metrics.total, 2);
+
+    assert.equal(suite.metrics.passed, 1);
+
+    assert.equal(suite.metrics.skipped, 1);
+
+    assert.equal(suite.metrics.failed, 0);
+
+    assert.equal(suite.metrics.passRate, 50);
+
+    assert.equal(suite.status, 'PASSED');
+
+    assert.equal(suite.tests[0].status, 'SKIPPED');
+});
+
+test('SRV-058: preserves Node.js TODO test evidence', () => {
+
+    const fixture = createFixture();
+
+    // ---------- Individual Test Evidence ----------
+
+    fixture.suiteResults[1].tests.push(
+
+        createTestRecord(
+            [],
+            'TODO',
+            0
+        )
+    );
+
+    // ---------- Official Suite Summary ----------
+
+    const summary =
+        fixture.dashboard.suites[1];
+
+    summary.metrics.total = 2;
+
+    summary.metrics.passed = 1;
+
+    summary.metrics.todo = 1;
+
+    summary.metrics.passRate = 50;
+
+    // ---------- Detailed Report Evidence ----------
+
+    fixture.detailedReports.reports[1].total =
+        2;
+
+    // ---------- Generate Dataset ----------
+
+    const result =
+        buildSuiteResultViews(fixture);
+
+    const suite =
+        result.suites[1];
+
+    assert.equal(suite.metrics.total, 2);
+
+    assert.equal(suite.metrics.passed, 1);
+
+    assert.equal(suite.metrics.todo, 1);
+
+    assert.equal(suite.metrics.cancelled, 0);
+
+    assert.equal(suite.metrics.flaky, null);
+
+    assert.equal(suite.metrics.passRate, 50);
+
+    assert.equal(suite.tests[1].status, 'TODO');
+
+    assert.equal(suite.tests[1].durationMs, 0);
+});
+
+// ==========================================
+// DETERMINISTIC DATASET GENERATION
+// ==========================================
+
+test('SRV-059: generates deterministic suite result views', () => {
+
+    const fixture = createFixture();
+
+    const first =
+        buildSuiteResultViews(fixture);
+
+    const second =
+        buildSuiteResultViews(
+            structuredClone(fixture)
+        );
+
+    assert.deepStrictEqual(
+
+        first,
+
+        second
+    );
+
+    assert.equal(
+
+        JSON.stringify(first),
+
+        JSON.stringify(second)
+    );
+});
+
+// ==========================================
+// COMPLETE PUBLIC DATASET PRIVACY VALIDATION
+// ==========================================
+
+test('SRV-060: excludes private evidence from complete dataset', () => {
+
+    const fixture = createFixture();
+
+    const privateMarker =
+        'SYNTHETIC_PRIVATE_EVIDENCE_060';
+
+    const record =
+        fixture.suiteResults[0].tests[0];
+
+    // ---------- Synthetic Private Evidence ----------
+
+    record.title =
+        `${privateMarker}_TITLE`;
+
+    record.error =
+        `${privateMarker}_ERROR`;
+
+    record.stack =
+        `${privateMarker}_STACK`;
+
+    record.stdout =
+        `${privateMarker}_STDOUT`;
+
+    record.stderr =
+        `${privateMarker}_STDERR`;
+
+    record.attachments = [
+
+        `${privateMarker}_ATTACHMENT`
+    ];
+
+    // ---------- Generate Public Dataset ----------
+
+    const result =
+        buildSuiteResultViews(fixture);
+
+    const serialized =
+        JSON.stringify(result);
+
+    // ---------- Verify Privacy ----------
+
+    assert.equal(
+
+        serialized.includes(privateMarker),
+
+        false
+    );
+
+    const publishedTest =
+        result.suites[0].tests[0];
+
+    for (const field of [
+
+        'error',
+        'stack',
+        'stdout',
+        'stderr',
+        'attachments'
+
+    ]) {
+
+        assert.equal(
+
+            Object.hasOwn(
+                publishedTest,
+                field
+            ),
+
+            false
+        );
+    }
+
+    assert.equal(
+
+        publishedTest.title,
+
+        'Login with Valid Credentials'
+    );
+
+    assert.equal(
+
+        publishedTest.testCaseId,
+
+        'SD-001'
     );
 });

@@ -243,3 +243,53 @@ security scanning.
 
 All mandatory publication validation steps must
 succeed before GitHub Pages deployment.
+
+## Dedicated Suite Result Views Unit Validation
+
+The dedicated suite result views unit test suite
+validates the generation and verification of public
+individual test result datasets.
+
+Test file:
+
+.github/scripts/tests/suite-result-views.test.js
+
+### Test Coverage
+
+The suite contains SRV-001 through SRV-060.
+
+Coverage includes:
+
+- Test case ID extraction and normalization.
+- Multiple approved test case IDs.
+- Execution identity validation.
+- Public metadata allowlisting.
+- Sensitive test evidence exclusion.
+- Runner-specific status validation.
+- Test duration validation.
+- Individual result aggregation.
+- Official suite metric reconciliation.
+- Flaky and skipped test pass rate calculation.
+- Node.js TODO metric preservation.
+- Unsupported runner metrics.
+- Detailed report URL safety.
+- Detailed report evidence consistency.
+- Missing and duplicate suite evidence.
+- Unsupported dataset schemas.
+- Cancelled execution protection.
+- Deterministic dataset generation.
+- Staged dataset verification.
+
+### Local Execution
+
+    npm run test:suite-result-views
+
+Alternatively:
+
+    node --test .github/scripts/tests/suite-result-views.test.js
+
+The test file is registered in the centralized
+Local Unit Validation configuration.
+
+These unit tests are not included in the public
+official test case catalog.
