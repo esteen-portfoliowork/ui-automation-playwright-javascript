@@ -26,11 +26,17 @@ const REQUIRED_WEBSITE_FILES = [
 
     'index.html',
 
+    // ---------- Stylesheets ----------
+
     'assets/css/styles.css',
     'assets/css/dashboard.css',
 
+    // ---------- Frontend Application ----------
+
     'assets/js/package.json',
     'assets/js/app.js',
+
+    // ---------- Dashboard Modules ----------
 
     'assets/js/dashboard/data-utils.js',
     'assets/js/dashboard/dashboard-state.js',
@@ -42,9 +48,23 @@ const REQUIRED_WEBSITE_FILES = [
     'assets/js/dashboard/release-archives.js',
     'assets/js/dashboard/detailed-reports.js',
 
+    // ---------- Centralized Multi-Suite Dashboard ----------
+
+    'assets/js/dashboard/multi-suite-contract.js',
+    'assets/js/dashboard/multi-suite-dashboard.js',
+
+    // ---------- Dedicated Suite Result Views ----------
+
+    'assets/js/dashboard/suite-result-views.js',
+
+    // ---------- Published Reporting Datasets ----------
+
     'data/dashboard.json',
     'data/release-archives.json',
-    'data/detailed-reports.json'
+    'data/detailed-reports.json',
+    'data/multi-suite-dashboard.json',
+    'data/suite-result-views.json'
+
 ];
 
 // ---------- JSON Utilities ----------
