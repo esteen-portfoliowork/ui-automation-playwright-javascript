@@ -179,8 +179,9 @@ const UNIT_TEST_SUITES = [
         name: 'Unified Multi-Suite Reporting',
 
         files: [
-            '.github/scripts/tests/suite-execution.test.js',
-            '.github/scripts/tests/multi-suite-manifest.test.js'
+            '.github/scripts/tests/multi-suite-manifest.test.js',
+            '.github/scripts/tests/run-official-suite.test.js',
+            '.github/scripts/tests/suite-execution.test.js'
         ]
     },
 
@@ -273,5 +274,12 @@ const UNIT_TEST_TIMEOUT_MS = 120000;
 module.exports = {
     UNIT_TEST_SUITES,
     EXCLUDED_TEST_DIRECTORIES,
-    UNIT_TEST_TIMEOUT_MS
+    UNIT_TEST_TIMEOUT_MS,
+    discoverIntegrationTests,
+    buildSuiteCommand,
+    executeProcess,
+    verifyWorkflowIdentity,
+    createIndividualResultIdentity,
+    validateIndividualResultCounts,
+    runOfficialSuite
 };
