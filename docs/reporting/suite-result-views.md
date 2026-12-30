@@ -219,3 +219,27 @@ Run the publication validation unit tests:
 
 These tests are also included in the centralized
 Local Unit Validation suite.
+
+### Publication Structure Regression Coverage
+
+Dedicated suite result views are protected by the
+existing unified Pages publication validator.
+
+Required publication components include:
+
+- assets/js/dashboard/multi-suite-contract.js
+- assets/js/dashboard/multi-suite-dashboard.js
+- assets/js/dashboard/suite-result-views.js
+- data/multi-suite-dashboard.json
+- data/suite-result-views.json
+
+UPV-019 through UPV-032 verify mandatory file
+registration, file availability, nonempty content,
+regular file requirements, and symbolic link safety.
+
+Publication structure validation does not replace
+official dataset content verification or publication
+security scanning.
+
+All mandatory publication validation steps must
+succeed before GitHub Pages deployment.
