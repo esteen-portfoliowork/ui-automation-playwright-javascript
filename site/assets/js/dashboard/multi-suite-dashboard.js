@@ -21,29 +21,172 @@ function stats(items) {
     return list;
 }
 
+// ---------- Individual Suite Summary Card ----------
+
 function suiteCard(definition, row) {
-    const card = element('article', null, 'feature-card multi-suite-card');
-    card.dataset.suiteId = definition.id;
-    const heading = element('h3', definition.title);
-    card.append(heading, element('p', definition.runner, 'muted'));
-    if (!row.available) {
-        card.append(element('p', 'Suite results unavailable.', 'empty-state'));
+
+    const card = element(
+
+        'article',
+
+        null,
+
+        'feature-card multi-suite-card'
+    );
+
+    card.dataset.suiteId =
+        definition.id;
+
+    // ---------- Suite Heading ----------
+
+    const heading = element(
+
+        'h3',
+
+        definition.title
+    );
+
+    card.append(
+
+        heading,
+
+        element(
+            'p',
+            definition.runner,
+            'muted'
+        )
+    );
+
+    // ---------- Dedicated Suite Navigation ----------
+
+    const actions = element(
+
+        'div',
+
+        null,
+
+        'multi-suite-card-actions'
+    );
+
+    const resultsLink = element(
+
+        'a',
+
+        'View Test Results',
+
+        'dashboard-button'
+    );
+
+    resultsLink.href =
+        `#suite-${definition.id}`;
+
+    resultsLink.setAttribute(
+
+        'aria-label',
+
+        `View Test Results for ${definition.title}`
+    );
+
+    actions.append(resultsLink);
+
+    // ---------- Unavailable Suite Results ----------
+
+    if (!row?.available) {
+
+        card.append(
+
+            element(
+
+                'p',
+
+                'Suite results unavailable.',
+
+                'empty-state'
+            ),
+
+            actions
+        );
+
         return card;
     }
+
+    // ---------- Suite Execution Status ----------
+
     const m = row.metrics;
-    card.append(element('p', row.status, 'multi-suite-status'));
+
+    card.append(
+
+        element(
+
+            'p',
+
+            row.status,
+
+            'multi-suite-status'
+        )
+    );
+
+    // ---------- Common Suite Metrics ----------
+
     const items = [
-        ['Total tests', format(m.total)], ['Executed', format(m.executed)],
-        ['Passed', format(m.passed)], ['Failed', format(m.failed)],
-        ['Skipped', format(m.skipped)], ['Pass rate', rate(m.passRate)]
+
+        ['Total tests', format(m.total)],
+
+        ['Executed', format(m.executed)],
+
+        ['Passed', format(m.passed)],
+
+        ['Failed', format(m.failed)],
+
+        ['Skipped', format(m.skipped)],
+
+        ['Pass rate', rate(m.passRate)]
     ];
-    if (definition.runner === 'playwright') items.push(['Flaky', format(m.flaky)]);
-    else items.push(['Cancelled', format(m.cancelled)], ['Todo', format(m.todo)]);
-    items.push(['Duration', (row.durationMs / 1000).toFixed(2) + 's']);
-    card.append(stats(items));
+
+    // ---------- Runner-Specific Metrics ----------
+
+    if (definition.runner === 'playwright') {
+
+        items.push(
+
+            ['Flaky', format(m.flaky)]
+        );
+
+    } else {
+
+        items.push(
+
+            ['Cancelled', format(m.cancelled)],
+
+            ['Todo', format(m.todo)]
+        );
+    }
+
+    // ---------- Execution Duration ----------
+
+    items.push([
+
+        'Duration',
+
+        row.durationMs == null
+
+            ? 'N/A'
+
+            : (row.durationMs / 1000)
+                .toFixed(2) + 's'
+    ]);
+
+    // ---------- Render Metrics and Navigation ----------
+
+    card.append(
+
+        stats(items),
+
+        actions
+    );
+
     return card;
 }
-
 export function renderMultiSuiteDashboard(container, rawData) {
     if (!container) return;
     const data = readMultiSuiteDashboard(rawData);
