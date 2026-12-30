@@ -1011,24 +1011,34 @@
     overflow-wrap: anywhere;
 }
 
-.suite-view-metrics dt {
+.suite-view-metric {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 0.5rem;
+}
+
+.suite-view-metric span {
 
     font-size: 0.85rem;
 
     color: var(--muted);
+
+    overflow-wrap: anywhere;
 }
 
-.suite-view-metrics dd {
-
-    margin: 0.5rem 0 0;
+.suite-view-metric strong {
 
     font-size: 1.25rem;
 
     font-weight: 600;
 
     font-variant-numeric: tabular-nums;
-}
 
+    overflow-wrap: anywhere;
+}
 
 /* ---------- Suite-Specific Filters ---------- */
 
@@ -1350,4 +1360,56 @@ tr[data-test-status="TODO"] td:first-child {
 
         grid-template-columns: minmax(0, 1fr);
     }
+}
+
+/* ---------- Dedicated Suite Execution Status ---------- */
+
+.suite-view-status {
+
+    display: inline-block;
+
+    padding: 0.5rem 0.75rem;
+
+    border: 1px solid var(--border);
+
+    border-radius: 8px;
+
+    font-size: 0.875rem;
+
+    font-weight: 700;
+
+    overflow-wrap: anywhere;
+}
+
+.suite-view-status[data-status="PASSED"] {
+
+    color: #166534;
+
+    background: #dcfce7;
+
+    border-color: #86efac;
+}
+
+.suite-view-status[data-status="FAILED"] {
+
+    color: #b91c1c;
+
+    background: #fee2e2;
+
+    border-color: #fca5a5;
+}
+
+/* ---------- Dedicated Suite Filter Labels ---------- */
+
+.suite-result-filters label {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 0.375rem;
+
+    margin: 0;
+
+    min-width: 0;
 }

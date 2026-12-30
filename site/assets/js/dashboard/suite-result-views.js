@@ -210,6 +210,36 @@ function validSuite(suite, suiteId) {
             return false;
         }
 
+        // ---------- Validate Public Test Case IDs ----------
+
+        const testIdPattern =
+            /^[A-Z][A-Z0-9]{1,11}-\d{3,6}$/;
+
+        if (
+
+            !Array.isArray(test.testCaseIds) ||
+
+            !test.testCaseIds.every(
+
+                id =>
+
+                    typeof id === 'string' &&
+
+                    testIdPattern.test(id)
+
+            ) ||
+
+            new Set(test.testCaseIds).size !==
+                test.testCaseIds.length ||
+
+            test.testCaseId !==
+                (test.testCaseIds[0] ?? null)
+
+        ) {
+
+            return false;
+        }
+
         ids.add(test.resultId);
 
         counts[test.status.toLowerCase()]++;
@@ -304,6 +334,12 @@ export function filterTests(tests, filters = {}) {
         const searchable = [
 
             test.testCaseId,
+
+            ...(Array.isArray(test.testCaseIds)
+
+                ? test.testCaseIds
+
+                : []),
 
             test.title,
 
@@ -445,6 +481,24 @@ function createResultTable() {
 
     );
 
+    wrapper.tabIndex = 0;
+
+    wrapper.setAttribute(
+
+        'role',
+
+        'region'
+
+    );
+
+    wrapper.setAttribute(
+
+        'aria-label',
+
+        'Scrollable individual test results'
+
+    );
+
     const table = element(
 
         'table',
@@ -517,9 +571,19 @@ function renderRows(body, tests) {
 
                 : '—';
 
+        const testIds =
+
+            Array.isArray(test.testCaseIds) &&
+
+            test.testCaseIds.length > 0
+
+                ? test.testCaseIds.join(', ')
+
+                : test.testCaseId || 'N/A';
+
         for (const value of [
 
-            test.testCaseId || 'N/A',
+            testIds,
 
             test.title,
 
@@ -705,7 +769,9 @@ function renderSuiteView(definition, suite) {
 
         'button',
 
-        'Reset filters'
+        'Reset filters',
+
+        'dashboard-button'
 
     );
 
@@ -842,6 +908,16 @@ function renderSuiteView(definition, suite) {
 
     // ---------- Detailed Evidence Link ----------
 
+    const actions = element(
+
+        'div',
+
+        undefined,
+
+        'suite-result-actions'
+
+    );
+
     const expectedUrl =
 
         `reports/${definition.id}/index.html`;
@@ -868,11 +944,11 @@ function renderSuiteView(definition, suite) {
 
         link.rel = 'noopener noreferrer';
 
-        section.append(link);
+        actions.append(link);
 
     } else {
 
-        section.append(
+        actions.append(
 
             element(
 
@@ -886,6 +962,8 @@ function renderSuiteView(definition, suite) {
 
         );
     }
+
+    section.append(actions);
 
     refresh();
 
@@ -979,6 +1057,30 @@ export async function initializeSuiteResultViews() {
 
     container.dataset.state = 'loading';
 
+    container.replaceChildren(
+
+        element(
+
+            'p',
+
+            'Loading individual test suite results…',
+
+            'muted'
+
+        )
+
+    );
+
+    const controller = new AbortController();
+
+    const timeout = setTimeout(
+
+        () => controller.abort(),
+
+        15000
+
+    );
+
     try {
 
         const [resultsResponse, dashboardResponse] =
@@ -997,7 +1099,7 @@ export async function initializeSuiteResultViews() {
 
                     'data/multi-suite-dashboard.json',
 
-                    { cache: 'no-store' }
+                    { cache: 'no-store', signal: controller.signal }
 
                 )
 
@@ -1064,5 +1166,9 @@ export async function initializeSuiteResultViews() {
             null
 
         );
+
+    } finally {
+
+        clearTimeout(timeout);
     }
 }
