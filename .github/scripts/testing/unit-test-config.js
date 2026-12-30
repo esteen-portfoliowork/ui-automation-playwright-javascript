@@ -275,12 +275,5 @@ const UNIT_TEST_TIMEOUT_MS = 120000;
 module.exports = {
     UNIT_TEST_SUITES,
     EXCLUDED_TEST_DIRECTORIES,
-    UNIT_TEST_TIMEOUT_MS,
-    discoverIntegrationTests,
-    buildSuiteCommand,
-    executeProcess,
-    verifyWorkflowIdentity,
-    createIndividualResultIdentity,
-    validateIndividualResultCounts,
-    runOfficialSuite
+    UNIT_TEST_TIMEOUT_MS
 };
