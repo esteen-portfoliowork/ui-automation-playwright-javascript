@@ -17,6 +17,8 @@ const {
 
     validatePublicationContext,
 
+    createPublicationIdentity,
+
     resolveSuite,
 
     resolveSuiteOutputDirectory,
@@ -507,29 +509,9 @@ function verifyWorkflowIdentity(context) {
 
 function createIndividualResultIdentity(context) {
 
-    return {
-
-        publicationId:
-            context.publicationId,
-
-        repository:
-            context.repository,
-
-        runId:
-            String(context.runId),
-
-        runAttempt:
-            String(context.runAttempt),
-
-        commitSha:
-            context.commitSha,
-
-        executionType:
-            context.executionType,
-
-        releaseTag:
-            context.releaseTag ?? null
-    };
+    return createPublicationIdentity(
+        context
+    );
 }
 
 // ---------- Individual Result Count Reconciliation ----------
@@ -546,13 +528,44 @@ function validateIndividualResultCounts({
 
         !metrics ||
 
-        typeof metrics !== 'object'
+        typeof metrics !== 'object' ||
+
+        Array.isArray(metrics)
     ) {
 
         throw new Error(
             'Individual result reconciliation data is unavailable.'
         );
     }
+
+    // ---------- Supported Runner Statuses ----------
+
+    const runnerStatuses = {
+
+        PLAYWRIGHT: [
+            'PASSED',
+            'FAILED',
+            'FLAKY',
+            'SKIPPED'
+        ],
+
+        NODE_TEST: [
+            'PASSED',
+            'FAILED',
+            'SKIPPED',
+            'CANCELLED',
+            'TODO'
+        ]
+    };
+
+    if (!Object.hasOwn(runnerStatuses, runner)) {
+
+        throw new Error(
+            `Unsupported individual result runner: ${runner}`
+        );
+    }
+
+    // ---------- Initialize Counts ----------
 
     const counts = {
 
@@ -571,16 +584,19 @@ function validateIndividualResultCounts({
         todo: 0
     };
 
-    for (const test of tests) {
+    // ---------- Count Individual Results ----------
 
-        const key =
-            test.status.toLowerCase();
+    for (const test of tests) {
 
         if (
 
-            key === 'total' ||
+            !test ||
 
-            !Object.hasOwn(counts, key)
+            typeof test.status !== 'string' ||
+
+            !runnerStatuses[runner].includes(
+                test.status
+            )
         ) {
 
             throw new Error(
@@ -588,8 +604,13 @@ function validateIndividualResultCounts({
             );
         }
 
+        const key =
+            test.status.toLowerCase();
+
         counts[key]++;
     }
+
+    // ---------- Required Metrics ----------
 
     const requiredFields = [
 
@@ -604,9 +625,11 @@ function validateIndividualResultCounts({
 
     if (runner === 'PLAYWRIGHT') {
 
-        requiredFields.push('flaky');
+        requiredFields.push(
+            'flaky'
+        );
 
-    } else if (runner === 'NODE_TEST') {
+    } else {
 
         requiredFields.push(
 
@@ -614,19 +637,17 @@ function validateIndividualResultCounts({
 
             'todo'
         );
-
-    } else {
-
-        throw new Error(
-            `Unsupported individual result runner: ${runner}`
-        );
     }
+
+    // ---------- Reconcile Official Counts ----------
 
     for (const field of requiredFields) {
 
         if (
 
-            !Number.isSafeInteger(metrics[field]) ||
+            !Number.isSafeInteger(
+                metrics[field]
+            ) ||
 
             metrics[field] < 0 ||
 
@@ -817,6 +838,24 @@ async function runOfficialSuite(suiteId) {
                         ? 'Reporting Integration execution errors were detected.'
 
                         : 'Reporting Integration execution and result status are inconsistent.';
+            }
+
+            // ---------- Individual Node.js Results ----------
+
+            if (
+
+                status === SUITE_STATUS.PASSED ||
+
+                status === SUITE_STATUS.FAILED
+            ) {
+
+                individualRunner =
+                    'NODE_TEST';
+
+                individualTests =
+                    extractNodeTests(
+                        structuredReport.tests
+                    );
             }
 
         } else {

@@ -1,3 +1,5 @@
+// Individual Node.js Test Results Extractor
+
 const {
     createIndividualTestResult
 } = require('./individual-test-results');
@@ -15,13 +17,16 @@ const NODE_STATUS_MAP = Object.freeze({
 // ---------- Resolve Node.js Status ----------
 
 function resolveNodeStatus(status) {
+
     if (typeof status !== 'string') {
+
         throw new Error(
             'Node.js test status is required.'
         );
     }
 
-    const normalizedStatus = status.toLowerCase();
+    const normalizedStatus =
+        status.toLowerCase();
 
     if (
         !Object.hasOwn(
@@ -29,6 +34,7 @@ function resolveNodeStatus(status) {
             normalizedStatus
         )
     ) {
+
         throw new Error(
             `Unsupported Node.js test status: ${status}`
         );
@@ -40,26 +46,74 @@ function resolveNodeStatus(status) {
 // ---------- Extract Individual Node.js Tests ----------
 
 function extractNodeTests(records) {
+
     if (!Array.isArray(records)) {
+
         throw new Error(
             'Invalid Node.js individual test records.'
         );
     }
 
     return records.map(record => {
+
+        // ---------- Validate Individual Record ----------
+
         if (
+
             !record ||
-            typeof record !== 'object'
+
+            typeof record !== 'object' ||
+
+            Array.isArray(record)
         ) {
+
             throw new Error(
                 'Invalid Node.js test record.'
             );
         }
 
+        // ---------- Reject Execution Errors ----------
+
+        if (
+
+            record.executionError === true ||
+
+            record.kind === 'FILE_EXECUTION'
+        ) {
+
+            throw new Error(
+                'Node.js execution error records cannot be published.'
+            );
+        }
+
+        // ---------- Validate Test Name ----------
+
+        if (
+
+            typeof record.name !== 'string' ||
+
+            !record.name.trim()
+        ) {
+
+            throw new Error(
+                'Node.js test name is required.'
+            );
+        }
+
+        // ---------- Normalize Individual Result ----------
+
         return createIndividualTestResult({
-            title: record.name,
-            status: resolveNodeStatus(record.status),
-            durationMs: record.durationMs
+
+            title:
+                record.name,
+
+            status:
+                resolveNodeStatus(
+                    record.status
+                ),
+
+            durationMs:
+                record.durationMs
         });
     });
 }
@@ -67,6 +121,8 @@ function extractNodeTests(records) {
 // ---------- Exports ----------
 
 module.exports = {
+
     resolveNodeStatus,
+
     extractNodeTests
 };

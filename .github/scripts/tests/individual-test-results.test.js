@@ -13,6 +13,7 @@ const {
 } = require('../reporting/playwright-individual-results');
 
 const {
+    resolveNodeStatus,
     extractNodeTests
 } = require('../reporting/node-individual-results');
 
@@ -390,5 +391,300 @@ test('ITR-024: rejects invalid test status', () => {
             durationMs: 100
         }),
         /Unsupported individual test status/
+    );
+});
+
+// ---------- Node.js Structured Reporter Compatibility ----------
+
+test('NIR-001: extracts uppercase Node.js statuses', () => {
+
+    const records = [
+
+        {
+            name: 'AI-001: validates reporting availability',
+            status: 'PASSED',
+            durationMs: 100
+        },
+
+        {
+            name: 'AI-002: validates unavailable reporting',
+            status: 'FAILED',
+            durationMs: 200
+        },
+
+        {
+            name: 'AI-003: validates skipped reporting',
+            status: 'SKIPPED',
+            durationMs: 0
+        },
+
+        {
+            name: 'AI-004: validates TODO reporting',
+            status: 'TODO',
+            durationMs: null
+        }
+    ];
+
+    const results =
+        extractNodeTests(records);
+
+    assert.equal(
+        results.length,
+        4
+    );
+
+    assert.deepEqual(
+
+        results.map(result => result.status),
+
+        [
+            'PASSED',
+            'FAILED',
+            'SKIPPED',
+            'TODO'
+        ]
+    );
+});
+
+test('NIR-002: rejects execution error records', () => {
+
+    assert.throws(
+
+        () => extractNodeTests([{
+
+            name: 'AI-001: execution error',
+
+            status: 'ERROR',
+
+            executionError: true,
+
+            durationMs: 100
+        }]),
+
+        /Node.js execution error records cannot be published/
+    );
+});
+
+test('NIR-003: rejects synthetic file execution failures', () => {
+
+    assert.throws(
+
+        () => extractNodeTests([{
+
+            name: 'example.test.js',
+
+            kind: 'FILE_EXECUTION',
+
+            status: 'FAILED',
+
+            durationMs: 100
+        }]),
+
+        /Node.js execution error records cannot be published/
+    );
+});
+
+test('NIR-004: rejects missing test names', () => {
+
+    assert.throws(
+
+        () => extractNodeTests([{
+
+            status: 'PASSED',
+
+            durationMs: 100
+        }]),
+
+        /Node.js test name is required/
+    );
+});
+
+test('NIR-005: rejects empty test names', () => {
+
+    assert.throws(
+
+        () => extractNodeTests([{
+
+            name: '   ',
+
+            status: 'PASSED',
+
+            durationMs: 100
+        }]),
+
+        /Node.js test name is required/
+    );
+});
+
+test('NIR-006: rejects arrays as individual records', () => {
+
+    assert.throws(
+
+        () => extractNodeTests([
+            []
+        ]),
+
+        /Invalid Node.js test record/
+    );
+});
+
+test('NIR-007: excludes private structured reporter fields', () => {
+
+    const results = extractNodeTests([{
+
+        id: 'test-1',
+
+        name: 'AI-001: validates reporting',
+
+        status: 'FAILED',
+
+        durationMs: 100,
+
+        kind: 'TEST',
+
+        executionError: false,
+
+        file: 'private/example.test.js',
+
+        line: 10,
+
+        column: 5,
+
+        skipReason: 'Private skip reason',
+
+        todoReason: 'Private TODO reason',
+
+        failure: {
+
+            message: 'Private error message',
+
+            stack: 'Private stack trace'
+        }
+    }]);
+
+    const result = results[0];
+
+    for (const field of [
+
+        'file',
+
+        'line',
+
+        'column',
+
+        'failure',
+
+        'stack',
+
+        'skipReason',
+
+        'todoReason',
+
+        'executionError',
+
+        'kind',
+
+        'name'
+    ]) {
+
+        assert.equal(
+
+            Object.hasOwn(result, field),
+
+            false
+        );
+    }
+
+    assert.equal(
+        result.testCaseId,
+        'AI-001'
+    );
+
+    assert.equal(
+        result.status,
+        'FAILED'
+    );
+});
+
+test('NIR-008: preserves multiple test case IDs in one record', () => {
+
+    const results = extractNodeTests([{
+
+        name: 'AI-001 AI-002: validates reporting',
+
+        status: 'PASSED',
+
+        durationMs: 100
+    }]);
+
+    assert.equal(
+        results.length,
+        1
+    );
+
+    assert.equal(
+        results[0].testCaseId,
+        'AI-001'
+    );
+
+    assert.deepEqual(
+
+        results[0].testCaseIds,
+
+        ['AI-001', 'AI-002']
+    );
+});
+
+test('NIR-009: preserves unavailable duration', () => {
+
+    const results = extractNodeTests([{
+
+        name: 'AI-001: validates reporting',
+
+        status: 'PASSED',
+
+        durationMs: null
+    }]);
+
+    assert.equal(
+        results[0].durationMs,
+        null
+    );
+});
+
+test('NIR-010: preserves counted nested Node.js test records', () => {
+
+    const results = extractNodeTests([
+
+        {
+            name: 'AI-001: parent test',
+            status: 'PASSED',
+            kind: 'TEST',
+            nesting: 0,
+            durationMs: 200
+        },
+
+        {
+            name: 'AI-002: nested test',
+            status: 'PASSED',
+            kind: 'TEST',
+            nesting: 1,
+            durationMs: 100
+        }
+    ]);
+
+    assert.equal(
+        results.length,
+        2
+    );
+
+    assert.equal(
+        results[0].testCaseId,
+        'AI-001'
+    );
+
+    assert.equal(
+        results[1].testCaseId,
+        'AI-002'
     );
 });
