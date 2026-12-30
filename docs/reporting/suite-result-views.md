@@ -143,3 +143,39 @@ Publication integration tests are discovered by the
 existing Reporting Integration test runner.
 
 Test IDs: SVGI-001 through SVGI-020.
+
+### Suite Result Views Unit Validation
+
+Test file:
+
+.github/scripts/tests/suite-result-views.test.js
+
+Test coverage:
+
+- Test case ID extraction and normalization
+- Approved public metadata projection
+- Sensitive metadata exclusion
+- Runner-specific status validation
+- Individual test result aggregation
+- Official publication identity validation
+- Suite summary identity reconciliation
+- Suite metric and pass rate reconciliation
+- Execution status reconciliation
+- Detailed report URL and format validation
+- Detailed report status and metric reconciliation
+- Detailed report timestamp validation
+- Reporting schema validation
+- Empty evidence rejection
+- Cancelled execution rejection
+- Staged dataset tamper detection
+
+Test IDs: SRV-001 through SRV-047.
+
+Total unit tests: 47.
+
+Local execution:
+
+npm run test:suite-result-views
+
+These tests are included in the existing centralized
+Local Unit Validation process.

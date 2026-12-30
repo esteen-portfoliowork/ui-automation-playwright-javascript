@@ -10,29 +10,46 @@ function createIdentity(dashboard) {
 
     const execution = dashboard.execution;
 
+    const repository =
+        execution.repository ??
+        'example/qa-framework';
+
+    const runId =
+        String(execution.runId);
+
+    const runAttempt =
+        String(execution.runAttempt);
+
+    const repositoryName =
+        repository.split('/').pop();
+
     return {
 
         publicationId:
             execution.publicationId ??
-            'qa-framework-123-2',
+            `${repositoryName}-${runId}-${runAttempt}`,
 
-        repository:
-            execution.repository ??
-            'example/qa-framework',
+        repository,
 
-        runId: String(execution.runId),
+        runId,
 
-        runAttempt: String(execution.runAttempt),
+        runAttempt,
 
-        commitSha: execution.commitSha,
+        commitSha:
+            execution.commitSha,
 
-        executionType: execution.executionType,
+        executionType:
+            execution.executionType,
 
         releaseTag:
+
             execution.executionType === 'RELEASE_TAG'
+
                 ? execution.releaseTag ??
                     dashboard.version.value
+
                 : null
+
     };
 }
 
@@ -343,29 +360,212 @@ function createSuiteResultViewsData(identity) {
     };
 }
 
-// ---------- Paired Official Reporting Fixtures ----------
+// ---------- Synchronize Official Dashboard Evidence ----------
+
+function synchronizeDashboardEvidence(
+    dashboard,
+    results
+) {
+
+    const identity = results.identity;
+
+    // ---------- Official Execution Identity ----------
+
+    dashboard.execution = {
+
+        ...dashboard.execution,
+
+        ...identity
+
+    };
+
+    // ---------- Individual Suite Summaries ----------
+
+    for (const dedicatedSuite of results.suites) {
+
+        const summary = dashboard.suites.find(
+
+            suite =>
+                suite.suiteId === dedicatedSuite.suiteId
+
+        );
+
+        if (!summary) {
+
+            throw new Error(
+
+                `Missing dashboard fixture suite: ${dedicatedSuite.suiteId}`
+
+            );
+
+        }
+
+        const metrics = dedicatedSuite.metrics;
+
+        summary.execution = {
+
+            ...summary.execution,
+
+            ...identity
+
+        };
+
+        summary.available =
+            dedicatedSuite.available;
+
+        summary.status =
+            dedicatedSuite.status;
+
+        summary.runner =
+            dedicatedSuite.runner;
+
+        summary.metrics = {
+
+            ...summary.metrics,
+
+            ...metrics,
+
+            executed:
+
+                metrics.passed +
+
+                metrics.failed +
+
+                (metrics.flaky ?? 0)
+
+        };
+
+    }
+
+    // ---------- Overall Metrics ----------
+
+    const totals = {
+
+        total: 0,
+
+        executed: 0,
+
+        passed: 0,
+
+        failed: 0,
+
+        skipped: 0,
+
+        playwrightFlaky: 0,
+
+        nodeCancelled: 0,
+
+        nodeTodo: 0
+
+    };
+
+    for (const suite of dashboard.suites) {
+
+        const metrics = suite.metrics;
+
+        totals.total += metrics.total;
+
+        totals.executed += metrics.executed;
+
+        totals.passed += metrics.passed;
+
+        totals.failed += metrics.failed;
+
+        totals.skipped += metrics.skipped;
+
+        totals.playwrightFlaky +=
+            metrics.flaky ?? 0;
+
+        totals.nodeCancelled +=
+            metrics.cancelled ?? 0;
+
+        totals.nodeTodo +=
+            metrics.todo ?? 0;
+
+    }
+
+    const passRate = totals.total > 0
+
+        ? Number((
+
+            (
+                totals.passed +
+                totals.playwrightFlaky
+            ) /
+
+            totals.total * 100
+
+        ).toFixed(2))
+
+        : null;
+
+    dashboard.overall = {
+
+        ...dashboard.overall,
+
+        available: true,
+
+        availableSuites:
+            dashboard.suites.length,
+
+        status:
+
+            dashboard.suites.some(
+
+                suite => suite.status === 'FAILED'
+
+            )
+
+                ? 'FAILED'
+
+                : 'PASSED',
+
+        metrics: {
+
+            ...dashboard.overall?.metrics,
+
+            ...totals,
+
+            passRate
+
+        }
+
+    };
+
+    return dashboard;
+}
+
+/// ---------- Paired Official Reporting Fixtures ----------
 
 function createSuiteResultViewsFixture() {
 
-    const dashboard = createMultiSuiteData();
+    const dashboard =
+        structuredClone(createMultiSuiteData());
 
-    const identity = createIdentity(dashboard);
-
-    // Explicit identity for the current dedicated
-    // result renderer's fixture contract.
-
-    // dashboard.identity = { ...identity };
+    const identity =
+        createIdentity(dashboard);
 
     const results =
         createSuiteResultViewsData(identity);
+
+    synchronizeDashboardEvidence(
+
+        dashboard,
+
+        results
+
+    );
 
     return {
 
         dashboard,
 
         results
+
     };
 }
+
+/// ---------- Exports ----------
 
 module.exports = {
 
@@ -379,5 +579,8 @@ module.exports = {
 
     createSuiteResultViewsData,
 
+    synchronizeDashboardEvidence,
+
     createSuiteResultViewsFixture
+
 };

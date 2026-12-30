@@ -882,8 +882,12 @@ test('SRV-029: preserves valid failed suite evidence', () => {
 
     const fixture = createFixture();
 
+    // ---------- Individual Test Evidence ----------
+
     fixture.suiteResults[0].tests[0].status =
         'FAILED';
+
+    // ---------- Official Suite Summary ----------
 
     fixture.dashboard.suites[0].status =
         'FAILED';
@@ -894,12 +898,37 @@ test('SRV-029: preserves valid failed suite evidence', () => {
     fixture.dashboard.suites[0].metrics.failed =
         1;
 
+    fixture.dashboard.suites[0].metrics.passRate =
+        50;
+
+    // ---------- Detailed Report Evidence ----------
+
+    fixture.detailedReports.reports[0].status =
+        'FAILED';
+
+    fixture.detailedReports.reports[0].failed =
+        1;
+
+    // ---------- Generate Dedicated Views ----------
+
     const result =
         buildSuiteResultViews(fixture);
+
+    // ---------- Validate Published Evidence ----------
 
     assert.equal(
         result.suites[0].status,
         'FAILED'
+    );
+
+    assert.equal(
+        result.suites[0].metrics.total,
+        2
+    );
+
+    assert.equal(
+        result.suites[0].metrics.passed,
+        1
     );
 
     assert.equal(
@@ -910,6 +939,16 @@ test('SRV-029: preserves valid failed suite evidence', () => {
     assert.equal(
         result.suites[0].metrics.passRate,
         50
+    );
+
+    assert.equal(
+        result.suites[0].tests[0].status,
+        'FAILED'
+    );
+
+    assert.equal(
+        result.suites[0].tests[0].failureClassification,
+        'TEST_FAILURE'
     );
 });
 
@@ -955,7 +994,7 @@ test('SRV-031: rejects stale individual suite evidence', () => {
     );
 });
 
-test('SRV-032: rejects unavailable detailed report', () => {
+test('SRV-032: rejects missing detailed report evidence', () => {
 
     const fixture = createFixture();
 
@@ -965,7 +1004,8 @@ test('SRV-032: rejects unavailable detailed report', () => {
 
         () => buildSuiteResultViews(fixture),
 
-        /Required detailed report unavailable/
+        /Required official suite evidence is unavailable/
+
     );
 });
 
@@ -1009,5 +1049,238 @@ test('SRV-034: rejects modified staged dataset', () => {
         }),
 
         /Staged suite result views do not match/
+    );
+});
+
+// ==========================================
+// OFFICIAL PUBLICATION CONTRACT VALIDATION
+// ==========================================
+
+test('SRV-035: rejects stale dashboard execution identity', () => {
+
+    const fixture = createFixture();
+
+    fixture.dashboard.execution.runAttempt =
+        '2';
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Suite result identity mismatch: runAttempt/
+
+    );
+});
+
+test('SRV-036: rejects stale suite summary identity', () => {
+
+    const fixture = createFixture();
+
+    fixture.dashboard.suites[0].execution.runAttempt =
+        '2';
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Suite result identity mismatch: runAttempt/
+
+    );
+});
+
+test('SRV-037: rejects inconsistent suite pass rate', () => {
+
+    const fixture = createFixture();
+
+    fixture.dashboard.suites[0].metrics.passRate =
+        50;
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Suite pass rate mismatch: end-to-end/
+
+    );
+});
+
+test('SRV-038: rejects inconsistent suite execution status', () => {
+
+    const fixture = createFixture();
+
+    fixture.dashboard.suites[0].status =
+        'FAILED';
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Suite execution status mismatch: end-to-end/
+
+    );
+});
+
+test('SRV-039: rejects incorrect detailed report format', () => {
+
+    const fixture = createFixture();
+
+    fixture.detailedReports.reports[0].format =
+        'NODE_HTML';
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Required detailed report unavailable: end-to-end/
+
+    );
+});
+
+test('SRV-040: rejects inconsistent detailed report status', () => {
+
+    const fixture = createFixture();
+
+    fixture.detailedReports.reports[0].status =
+        'FAILED';
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Detailed report evidence mismatch: end-to-end/
+
+    );
+});
+
+test('SRV-041: rejects inconsistent detailed report total', () => {
+
+    const fixture = createFixture();
+
+    fixture.detailedReports.reports[0].total =
+        999;
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Detailed report evidence mismatch: end-to-end/
+
+    );
+});
+
+test('SRV-042: rejects inconsistent detailed report failed count', () => {
+
+    const fixture = createFixture();
+
+    fixture.detailedReports.reports[0].failed =
+        1;
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Detailed report evidence mismatch: end-to-end/
+
+    );
+});
+
+test('SRV-043: rejects inconsistent detailed report timestamp', () => {
+
+    const fixture = createFixture();
+
+    fixture.detailedReports.reports[0].completedAt =
+        '2026-12-17T00:00:02.000Z';
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Detailed report evidence mismatch: end-to-end/
+
+    );
+});
+
+test('SRV-044: rejects unsupported dashboard schema', () => {
+
+    const fixture = createFixture();
+
+    fixture.dashboard.schemaVersion =
+        '99.0.0';
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Required official suite evidence is unavailable/
+
+    );
+});
+
+test('SRV-045: rejects unsupported detailed reports schema', () => {
+
+    const fixture = createFixture();
+
+    fixture.detailedReports.schemaVersion =
+        '99.0.0';
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Required official suite evidence is unavailable/
+
+    );
+});
+
+test('SRV-046: rejects empty individual suite evidence', () => {
+
+    const fixture = createFixture();
+
+    fixture.suiteResults[0].tests = [];
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Invalid suite evidence: end-to-end/
+
+    );
+});
+
+test('SRV-047: rejects cancelled official test execution', () => {
+
+    const fixture = createFixture();
+
+    // ---------- Individual Node.js Test Evidence ----------
+
+    fixture.suiteResults[1].tests[0].status =
+        'CANCELLED';
+
+    // ---------- Matching Official Summary ----------
+
+    const summary =
+        fixture.dashboard.suites[1];
+
+    summary.metrics.passed = 0;
+
+    summary.metrics.cancelled = 1;
+
+    summary.metrics.passRate = 0;
+
+    summary.status = 'FAILED';
+
+    // ---------- Matching Detailed Report ----------
+
+    fixture.detailedReports.reports[1].status =
+        'FAILED';
+
+    // ---------- Publication Must Be Rejected ----------
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Cancelled test execution cannot be published/
+
     );
 });

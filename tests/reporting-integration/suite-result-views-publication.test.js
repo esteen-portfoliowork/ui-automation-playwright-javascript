@@ -121,7 +121,7 @@ function createContext() {
 
         ref: 'refs/tags/v0.8.0',
 
-        officialEligible: true,
+        officialReportingEligible: true,
 
         publicationEligible: true,
 
