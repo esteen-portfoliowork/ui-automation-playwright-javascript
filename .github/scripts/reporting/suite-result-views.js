@@ -483,13 +483,30 @@ function buildSuiteResultViews({
         identity
     );
 
+    // ---------- Required Official Evidence ----------
+
     if (
+
+        dashboard?.schemaVersion !== '1.0.0' ||
+
+        detailedReports?.schemaVersion !== '1.0.0' ||
+
         dashboard.available !== true ||
+
         detailedReports.available !== true ||
+
         !Array.isArray(dashboard.suites) ||
+
         dashboard.suites.length !== SUITES.length ||
+
+        !Array.isArray(detailedReports.reports) ||
+
+        detailedReports.reports.length !== SUITES.length ||
+
         !Array.isArray(suiteResults) ||
+
         suiteResults.length !== SUITES.length
+
     ) {
 
         throw new Error(
@@ -718,21 +735,7 @@ function buildSuiteResultViews({
                         ? counts.todo
                         : null,
 
-                passRate:
-
-                    counts.total > 0
-
-                        ? Number((
-
-                            (
-                                counts.passed +
-                                counts.flaky
-                            ) /
-                            counts.total * 100
-
-                        ).toFixed(2))
-
-                        : null
+                passRate
             },
 
             reportUrl,

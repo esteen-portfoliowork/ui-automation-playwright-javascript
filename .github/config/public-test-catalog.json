@@ -343,6 +343,86 @@
             "WS-005": {
                 "title": "Creates independent integration workspaces",
                 "module": "Workspace"
+            },
+            "SVGI-001": {
+                "title": "Generate dedicated views from current-attempt artifacts",
+                "module": "Suite Result Views Publication"
+            },
+            "SVGI-002": {
+                "title": "Verify generated dataset using check mode",
+                "module": "Suite Result Views Publication"
+            },
+            "SVGI-003": {
+                "title": "Reject missing individual test results",
+                "module": "Suite Result Views Evidence Validation"
+            },
+            "SVGI-004": {
+                "title": "Reject stale artifact execution identity",
+                "module": "Suite Result Views Evidence Validation"
+            },
+            "SVGI-005": {
+                "title": "Reject mismatched dashboard execution identity",
+                "module": "Suite Result Views Evidence Validation"
+            },
+            "SVGI-006": {
+                "title": "Reject mismatched detailed report evidence",
+                "module": "Suite Result Views Evidence Validation"
+            },
+            "SVGI-007": {
+                "title": "Reject modified staged dataset",
+                "module": "Suite Result Views Verification"
+            },
+            "SVGI-008": {
+                "title": "Verify check mode does not overwrite staged dataset",
+                "module": "Suite Result Views Verification"
+            },
+            "SVGI-009": {
+                "title": "Reject malformed reporting JSON",
+                "module": "Suite Result Views File Validation"
+            },
+            "SVGI-010": {
+                "title": "Reject symbolic-link input",
+                "module": "Suite Result Views File Validation"
+            },
+            "SVGI-011": {
+                "title": "Reject inconsistent suite metrics",
+                "module": "Suite Result Views Reconciliation"
+            },
+            "SVGI-012": {
+                "title": "Preserve existing staged dataset after failed generation",
+                "module": "Suite Result Views Reconciliation"
+            },
+            "SVGI-013": {
+                "title": "Reject stale individual suite summary",
+                "module": "Suite Result Views Reconciliation"
+            },
+            "SVGI-014": {
+                "title": "Reject incorrect detailed report format",
+                "module": "Suite Result Views Reconciliation"
+            },
+            "SVGI-015": {
+                "title": "Reject unsupported dashboard schema",
+                "module": "Suite Result Views Schema Validation"
+            },
+            "SVGI-016": {
+                "title": "Reject unsupported detailed report schema",
+                "module": "Suite Result Views Schema Validation"
+            },
+            "SVGI-017": {
+                "title": "Exclude private test metadata",
+                "module": "Suite Result Views Publication Security"
+            },
+            "SVGI-018": {
+                "title": "Reject missing staged dataset in check mode",
+                "module": "Suite Result Views Verification"
+            },
+            "SVGI-019": {
+                "title": "Ignore previous-attempt artifacts",
+                "module": "Suite Result Views Publication Security"
+            },
+            "SVGI-020": {
+                "title": "Reject cancelled official test execution",
+                "module": "Suite Result Views Evidence Validation"
             }
         },
         "reporting-portal": {

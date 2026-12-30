@@ -88,3 +88,58 @@ published website.
 - End-to-End results: `#suite-end-to-end`
 - Reporting Integration results: `#suite-reporting-integration`
 - Reporting Portal results: `#suite-reporting-portal`
+
+## Publication Integration Testing
+
+Dedicated suite result views are validated through
+filesystem-based integration tests.
+
+Test file:
+
+tests/reporting-integration/suite-result-views-publication.test.js
+
+The integration tests exercise the actual dedicated
+suite result views generator using isolated temporary
+publication workspaces.
+
+### Validation Coverage
+
+- Current-attempt artifact selection
+- Official execution identity reconciliation
+- Individual suite summary reconciliation
+- Dashboard and detailed report schema validation
+- Detailed report evidence validation
+- Runner-specific metric reconciliation
+- Staged dataset generation
+- Read-only staged dataset verification
+- Tampered dataset rejection
+- Malformed JSON rejection
+- Symbolic-link rejection
+- Previous-attempt artifact isolation
+- Private metadata exclusion
+- Cancelled execution rejection
+- Existing staged dataset preservation after validation failure
+
+### Workspace Isolation
+
+Each test creates an independent temporary directory.
+
+Tests do not modify actual official reporting artifacts,
+historical reporting storage, checked-in website data,
+or deployed GitHub Pages content.
+
+Temporary workspaces are automatically removed after
+test execution.
+
+### Local Execution
+
+Run:
+
+npm run test:suite-result-views:publication
+
+### CI/CD Execution
+
+Publication integration tests are discovered by the
+existing Reporting Integration test runner.
+
+Test IDs: SVGI-001 through SVGI-020.

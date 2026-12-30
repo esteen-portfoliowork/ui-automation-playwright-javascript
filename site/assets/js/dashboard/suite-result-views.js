@@ -1,5 +1,11 @@
 // Dedicated Test Suite Result Views
 
+import {
+
+    readMultiSuiteDashboard
+
+} from './multi-suite-contract.js';
+
 const SUITES = [
 
     {
@@ -28,12 +34,6 @@ const STATUSES = [
     'TODO'
 
 ];
-
-import {
-
-    readMultiSuiteDashboard
-
-} from './multi-suite-contract.js';
 
 // ---------- DOM Utilities ----------
 
@@ -274,33 +274,49 @@ function validSuite(suite, suiteId) {
         }
     }
 
-    const expectedRate =
+    // ---------- Execution Status Reconciliation ----------
 
-        suite.tests.length > 0
+    if (
 
-            ? Number((
+        suite.tests.length === 0 ||
 
-                (counts.passed + counts.flaky) /
+        counts.cancelled > 0
 
-                suite.tests.length * 100
+    ) {
 
-            ).toFixed(2))
+        return false;
+    }
 
-            : null;
+    const expectedStatus =
+
+        counts.failed > 0
+
+            ? 'FAILED'
+
+            : 'PASSED';
+
+    // ---------- Pass Rate Reconciliation ----------
+
+    const expectedRate = Number(
+
+        (
+
+            (counts.passed + counts.flaky) /
+
+            suite.tests.length * 100
+
+        ).toFixed(2)
+
+    );
 
     if (
 
         suite.metrics.passRate !== expectedRate ||
 
-        (
-
-            (counts.failed > 0 || counts.cancelled > 0) &&
-
-            suite.status !== 'FAILED'
-
-        )
+        suite.status !== expectedStatus
 
     ) {
+
         return false;
     }
 
@@ -1259,7 +1275,7 @@ export async function initializeSuiteResultViews() {
 
         // ---------- Parse Reporting Datasets ----------
 
-        const [data, dashboard] =
+        const [data, rawDashboard] =
 
             await Promise.all([
 
@@ -1269,11 +1285,20 @@ export async function initializeSuiteResultViews() {
 
             ]);
 
+        // ---------- Validate Official Dashboard Contract ----------
+
+        const dashboard =
+            readMultiSuiteDashboard(rawDashboard);
+
         // ---------- Validate Publication Identity ----------
 
         if (
 
-            data.schemaVersion !== '1.0.0' ||
+            data?.schemaVersion !== '1.0.0' ||
+
+            data.available !== true ||
+
+            dashboard.state !== 'COMPLETE' ||
 
             dashboard.available !== true ||
 
@@ -1281,7 +1306,7 @@ export async function initializeSuiteResultViews() {
 
                 data.identity,
 
-                dashboard.identity
+                dashboard.execution
 
             )
 

@@ -105,3 +105,17 @@ and cause official suite enforcement to fail.
 | MSD-001–024 | Dashboard generation, aggregation and validation | multi-suite-dashboard.test.mjs |
 | MSP-001–012 | Multi-suite dashboard frontend regression | multi-suite-dashboard.spec.js |
 | PDO-015 | Dashboard publication workflow ordering | pages-deployment-ownership.test.js |
+
+## Dedicated Suite Result Views Publication
+
+| Test group | Test IDs | Coverage |
+|---|---|---|
+| Generation | SVGI-001–002 | Official dataset generation and verification |
+| Evidence | SVGI-003–006 | Missing, stale and inconsistent evidence |
+| Verification | SVGI-007–008 | Tamper detection and read-only verification |
+| Filesystem | SVGI-009–010 | Malformed JSON and symbolic links |
+| Reconciliation | SVGI-011–014 | Metrics, identities and report formats |
+| Schema | SVGI-015–016 | Unsupported reporting schemas |
+| Security and isolation | SVGI-017–020 | Private metadata, missing staged data, stale attempts and cancellation |
+
+Total additional integration tests: 20.
