@@ -17,9 +17,10 @@
                     <p>Playwright Automation Framework</p>
                 </div>
             </div>
-            <nav class="navigation">
+            <nav class="navigation" aria-label="Main navigation">
                 <a href="#overview">Overview</a>
                 <a href="#official-execution-summary">Official Results</a>
+                <a href="#suite-results">Suite Results</a>
                 <a href="#dashboard">Application Analytics</a>
                 <a href="#portal-regression-section">Portal Regression</a>
                 <a href="#allure">Detailed Reports</a>
@@ -34,6 +35,7 @@
                 <p> Centralized test reporting, quality analytics, historical trends, and detailed Allure reports. </p>
                 <div class="hero-actions">
                     <a href="#official-execution-summary" class="primary-button">View QA Dashboard</a>
+                    <a href="#suite-results" class="secondary-button">View Test Results</a>
                     <a href="#allure" class="secondary-button"> Explore Detailed Reports </a>
                 </div>
             </section>
@@ -52,6 +54,41 @@
                 <div id="multi-suite-content" aria-live="polite" data-state="loading">
                     <p>Loading official suite results…</p>
                 </div>
+            </section>
+            <!-- ==================================================
+                Dedicated Test Suite Result Views
+            ================================================== -->
+            <section id="suite-results" class="section" aria-labelledby="suite-results-heading">
+                <p class="eyebrow">
+                    TEST EXECUTION DETAILS
+                </p>
+                <h2 id="suite-results-heading">
+                    Dedicated Test Suite Results
+                </h2>
+                <p class="muted">
+                    Explore individual test results from the latest
+                    published official QA execution across all
+                    three automated test suites.
+                </p>
+                <!-- Suite Result Navigation -->
+                <nav class="suite-result-navigation" aria-label="Dedicated test suite results">
+                    <a href="#suite-end-to-end" class="dashboard-button">End-to-End Results</a>
+                    <a href="#suite-reporting-integration" class="dashboard-button"> Reporting Integration Results</a>
+                    <a href="#suite-reporting-portal" class="dashboard-button">Reporting Portal Results</a>
+                </nav>
+                <!-- Dynamically Rendered Suite Results -->
+
+                <div id="suite-result-views-content" data-state="loading" aria-live="polite">
+                    <p>
+                        Loading individual test suite results…
+                    </p>
+                </div>
+                <!-- Reporting Scope Notice -->
+                <p class="muted">
+                    Individual test results are informational.
+                    Detailed test evidence is available through
+                    the corresponding official suite reports.
+                </p>
             </section>
             <section id="dashboard" class="section">
                 <div class="section-heading">
@@ -89,6 +126,7 @@
                     <!-- Dashboard section navigation -->
                     <nav class="dashboard-navigation" aria-label="Dashboard sections">
                         <a href="#execution-overview">Execution</a>
+                        <a href="#suite-results">Suite Results</a>
                         <a href="#quality-intelligence">Quality Intelligence</a>
                         <a href="#application-health">Application Health</a>
                         <a href="#module-health-section">Module Health</a>
