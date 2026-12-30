@@ -24,14 +24,38 @@ const {
 
 function readJson(file) {
 
-    return JSON.parse(
+    if (!fs.existsSync(file)) {
 
-        fs.readFileSync(
-            file,
-            'utf8'
-        )
+        throw new Error(
+            `Required reporting file is missing: ${path.basename(file)}`
+        );
+    }
 
-    );
+    const stat = fs.lstatSync(file);
+
+    if (
+        stat.isSymbolicLink() ||
+        !stat.isFile() ||
+        stat.size === 0
+    ) {
+
+        throw new Error(
+            `Invalid reporting file: ${path.basename(file)}`
+        );
+    }
+
+    try {
+
+        return JSON.parse(
+            fs.readFileSync(file, 'utf8')
+        );
+
+    } catch {
+
+        throw new Error(
+            `Invalid reporting JSON: ${path.basename(file)}`
+        );
+    }
 }
 
 // ---------- Official Result Views ----------
@@ -256,7 +280,7 @@ if (require.main === module) {
                 process.env.GITHUB_RUN_ATTEMPT ||
 
             context.commitSha !==
-                process.env.GITHUB_SHA
+                process.env.SOURCE_SHA
 
         ) {
 
@@ -265,8 +289,26 @@ if (require.main === module) {
             );
         }
 
+        const args = process.argv.slice(2);
+
+        if (
+
+            args.length > 1 ||
+
+            (
+                args.length === 1 &&
+                args[0] !== '--check'
+            )
+
+        ) {
+
+            throw new Error(
+                'Invalid dedicated suite result views command.'
+            );
+        }
+
         const checkOnly =
-            process.argv.includes('--check');
+            args[0] === '--check';
 
         generateSuiteResultViews({
 

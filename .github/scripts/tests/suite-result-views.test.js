@@ -158,9 +158,11 @@ function createFixture() {
 
     const dashboard = {
 
+        schemaVersion: '1.0.0',
+
         available: true,
 
-        identity: {
+        execution: {
             ...IDENTITY
         },
 
@@ -169,50 +171,101 @@ function createFixture() {
             const counts =
                 summarizeTests(source.tests);
 
+            const isNode =
+                source.runner === 'NODE_TEST';
+
             return {
 
                 suiteId: source.suiteId,
 
+                runner:
+                    isNode
+                        ? 'node:test'
+                        : 'playwright',
+
+                execution: {
+                    ...IDENTITY
+                },
+
                 available: true,
 
-                status: 'PASSED',
+                status:
+                    counts.failed > 0
+                        ? 'FAILED'
+                        : 'PASSED',
+
+                completedAt:
+                    '2026-12-18T00:00:02.000Z',
 
                 metrics: {
 
                     ...counts,
 
                     flaky:
-                        source.runner === 'PLAYWRIGHT'
-                            ? counts.flaky
-                            : null,
+                        isNode
+                            ? null
+                            : counts.flaky,
 
                     cancelled:
-                        source.runner === 'NODE_TEST'
+                        isNode
                             ? counts.cancelled
                             : null,
 
                     todo:
-                        source.runner === 'NODE_TEST'
+                        isNode
                             ? counts.todo
-                            : null
+                            : null,
+
+                    passRate: Number(
+
+                        (
+                            (
+                                counts.passed +
+                                counts.flaky
+                            ) /
+                            counts.total * 100
+                        ).toFixed(2)
+
+                    )
+
                 }
+
             };
+
         })
+
     };
 
     const detailedReports = {
 
-        ...IDENTITY,
+        schemaVersion: '1.0.0',
 
         available: true,
 
-        reports: SUITES.map(suite => ({
+        ...IDENTITY,
 
-            suiteId: suite.id,
+        reports: dashboard.suites.map(suite => ({
+
+            suiteId: suite.suiteId,
+
+            format:
+                suite.runner === 'node:test'
+                    ? 'NODE_HTML'
+                    : 'ALLURE',
+
+            status: suite.status,
+
+            completedAt: suite.completedAt,
+
+            total: suite.metrics.total,
+
+            failed: suite.metrics.failed,
 
             url:
-                `reports/${suite.id}/index.html`
+                `reports/${suite.suiteId}/index.html`
+
         }))
+
     };
 
     return {

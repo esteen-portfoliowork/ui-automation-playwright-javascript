@@ -362,23 +362,56 @@ function validateSuiteCounts({
 // ---------- Detailed Report Links ----------
 
 function resolveReportLink({
+
     suiteId,
+
     catalog
+
 }) {
 
     const expectedUrl =
         `reports/${suiteId}/index.html`;
 
-    const report = catalog?.reports?.find(
+    if (
 
-        item => item.suiteId === suiteId
+        catalog?.available !== true ||
+
+        !Array.isArray(catalog.reports)
+
+    ) {
+
+        return null;
+    }
+
+    const matches = catalog.reports.filter(
+
+        item => item?.suiteId === suiteId
 
     );
 
+    if (matches.length !== 1) {
+
+        return null;
+    }
+
+    const report = matches[0];
+
+    const expectedFormat =
+
+        suiteId === 'reporting-integration'
+
+            ? 'NODE_HTML'
+
+            : 'ALLURE';
+
     if (
-        catalog?.available !== true ||
-        report?.url !== expectedUrl
+
+        report.url !== expectedUrl ||
+
+        report.format !== expectedFormat
+
     ) {
+
         return null;
     }
 
@@ -441,7 +474,7 @@ function buildSuiteResultViews({
     // ---------- Existing Identity Validation ----------
 
     validateIdentity(
-        dashboard.identity,
+        dashboard?.execution,
         identity
     );
 
@@ -476,8 +509,7 @@ function buildSuiteResultViews({
         const matchingSummaries =
             dashboard.suites.filter(
 
-                result => result.suiteId === suite.id ||
-                    result.id === suite.id
+                result => result?.suiteId === suite.id
 
             );
 
@@ -497,8 +529,17 @@ function buildSuiteResultViews({
         const summary =
             matchingSummaries[0];
 
+        // ---------- Individual Artifact Identity ----------
+
         validateIdentity(
             source.identity,
+            identity
+        );
+
+        // ---------- Official Suite Summary Identity ----------
+
+        validateIdentity(
+            summary.execution,
             identity
         );
 
@@ -508,14 +549,23 @@ function buildSuiteResultViews({
 
             source.schemaVersion !== '1.0.0' ||
 
+            source.suiteId !== suite.id ||
+
             source.runner !==
                 INDIVIDUAL_RESULT_RUNNERS[suite.runner] ||
+
+            summary.suiteId !== suite.id ||
+
+            summary.runner !== suite.runner ||
 
             summary.available !== true ||
 
             !Array.isArray(source.tests) ||
 
+            source.tests.length === 0 ||
+
             !['PASSED', 'FAILED'].includes(summary.status)
+
         ) {
 
             throw new Error(
@@ -552,16 +602,48 @@ function buildSuiteResultViews({
 
         });
 
-        if (
-            (
-                counts.failed > 0 ||
-                counts.cancelled > 0
-            ) &&
-            summary.status !== 'FAILED'
-        ) {
+        // ---------- Execution Status Reconciliation ----------
+
+        if (counts.cancelled > 0) {
 
             throw new Error(
-                'Suite execution status mismatch.'
+                'Cancelled test execution cannot be published.'
+            );
+        }
+
+        const expectedStatus =
+
+            counts.failed > 0
+
+                ? 'FAILED'
+
+                : 'PASSED';
+
+        if (summary.status !== expectedStatus) {
+
+            throw new Error(
+                `Suite execution status mismatch: ${suite.id}`
+            );
+        }
+
+        // ---------- Pass Rate Reconciliation ----------
+
+        const passRate = Number(
+
+            (
+                (
+                    counts.passed +
+                    counts.flaky
+                ) /
+                counts.total * 100
+            ).toFixed(2)
+
+        );
+
+        if (summary.metrics.passRate !== passRate) {
+
+            throw new Error(
+                `Suite pass rate mismatch: ${suite.id}`
             );
         }
 
@@ -577,6 +659,31 @@ function buildSuiteResultViews({
 
             throw new Error(
                 `Required detailed report unavailable: ${suite.id}`
+            );
+        }
+
+        // ---------- Detailed Report Reconciliation ----------
+
+        const report = detailedReports.reports.find(
+
+            item => item.suiteId === suite.id
+
+        );
+
+        if (
+
+            report.status !== summary.status ||
+
+            report.total !== counts.total ||
+
+            report.failed !== counts.failed ||
+
+            report.completedAt !== summary.completedAt
+
+        ) {
+
+            throw new Error(
+                `Detailed report evidence mismatch: ${suite.id}`
             );
         }
 

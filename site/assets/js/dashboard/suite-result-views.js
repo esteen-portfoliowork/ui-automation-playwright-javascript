@@ -29,6 +29,12 @@ const STATUSES = [
 
 ];
 
+import {
+
+    readMultiSuiteDashboard
+
+} from './multi-suite-contract.js';
+
 // ---------- DOM Utilities ----------
 
 function element(tag, text, className) {
@@ -1053,6 +1059,113 @@ export function renderSuiteResultViews(
                 : 'unavailable';
 }
 
+// ---------- Official Suite Summary Reconciliation ----------
+
+function reconcileOfficialSuiteViews({
+
+    data,
+
+    dashboard
+
+}) {
+
+    if (!Array.isArray(data.suites)) {
+
+        throw new Error(
+            'Dedicated suite result views are invalid.'
+        );
+    }
+
+    const metricKeys = [
+
+        'total',
+
+        'passed',
+
+        'failed',
+
+        'skipped',
+
+        'flaky',
+
+        'cancelled',
+
+        'todo',
+
+        'passRate'
+
+    ];
+
+    const suites = SUITES.flatMap(definition => {
+
+        const views = data.suites.filter(
+
+            suite => suite?.suiteId === definition.id
+
+        );
+
+        const summaries = dashboard.suites.filter(
+
+            suite => suite?.suiteId === definition.id
+
+        );
+
+        if (
+
+            views.length !== 1 ||
+
+            summaries.length !== 1
+
+        ) {
+
+            return [];
+        }
+
+        const view = views[0];
+
+        const summary = summaries[0];
+
+        if (
+
+            summary.available !== true ||
+
+            view.available !== true ||
+
+            view.runner !== summary.runner ||
+
+            view.status !== summary.status ||
+
+            !sameIdentity(
+                summary.execution,
+                data.identity
+            ) ||
+
+            !metricKeys.every(
+
+                key =>
+                    view.metrics?.[key] ===
+                    summary.metrics?.[key]
+
+            )
+
+        ) {
+
+            return [];
+        }
+
+        return [view];
+
+    });
+
+    return {
+
+        ...data,
+
+        suites
+
+    };
+}
+
 // ---------- Initialization ----------
 
 export async function initializeSuiteResultViews() {
@@ -1181,11 +1294,20 @@ export async function initializeSuiteResultViews() {
 
         // ---------- Render Official Results ----------
 
+        const reconciled =
+            reconcileOfficialSuiteViews({
+
+                data,
+
+                dashboard
+
+            });
+
         renderSuiteResultViews(
 
             container,
 
-            data
+            reconciled
 
         );
 

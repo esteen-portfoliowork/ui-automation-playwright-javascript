@@ -354,7 +354,7 @@ function createSuiteResultViewsFixture() {
     // Explicit identity for the current dedicated
     // result renderer's fixture contract.
 
-    dashboard.identity = { ...identity };
+    // dashboard.identity = { ...identity };
 
     const results =
         createSuiteResultViewsData(identity);
