@@ -179,3 +179,43 @@ npm run test:suite-result-views
 
 These tests are included in the existing centralized
 Local Unit Validation process.
+
+## Multi-Suite Reporting Publication Regression Tests
+
+The unified Pages publication validator requires the
+centralized multi-suite dashboard and dedicated suite
+result views frontend modules and reporting datasets.
+
+The publication validation unit test suite includes
+UPV-001 through UPV-032.
+
+Additional multi-suite reporting coverage includes:
+
+- Mandatory frontend module registration.
+- Mandatory reporting dataset registration.
+- Successful publication with dedicated result views.
+- Missing frontend modules.
+- Missing reporting datasets.
+- Empty reporting files.
+- Invalid reporting file types.
+- Symbolic link protection.
+
+The regression tests use isolated temporary publication
+workspaces and do not modify actual published reports,
+official execution artifacts, or historical storage.
+
+Symbolic link tests may be skipped on environments
+that do not support symbolic link creation.
+
+Dataset content and official execution consistency
+are validated separately by the mandatory staged
+dataset verification steps.
+
+### Local Execution
+
+Run the publication validation unit tests:
+
+    node --test .github/scripts/tests/validate-pages-publication.test.js
+
+These tests are also included in the centralized
+Local Unit Validation suite.

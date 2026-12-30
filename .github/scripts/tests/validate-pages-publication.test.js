@@ -234,6 +234,83 @@ function createFixture(
         }
     );
 
+    // ---------- Centralized Multi-Suite Dashboard Fixture ----------
+
+    write(
+
+        path.join(
+            stage,
+            'data/multi-suite-dashboard.json'
+        ),
+
+        {
+            schemaVersion: '1.0.0',
+
+            available: true,
+
+            execution: {
+                ...identity
+            },
+
+            suites: REQUIRED_SUITES.map(suiteId => ({
+
+                suiteId,
+
+                execution: {
+                    ...identity
+                },
+
+                available: true,
+
+                runner:
+                    suiteId === 'reporting-integration'
+                        ? 'node:test'
+                        : 'playwright',
+
+                status: 'PASSED'
+            }))
+        }
+    );
+
+    // ---------- Dedicated Suite Result Views Fixture ----------
+
+    write(
+
+        path.join(
+            stage,
+            'data/suite-result-views.json'
+        ),
+
+        {
+            schemaVersion: '1.0.0',
+
+            available: true,
+
+            identity: {
+                ...identity
+            },
+
+            suites: REQUIRED_SUITES.map(suiteId => ({
+
+                suiteId,
+
+                available: true,
+
+                runner:
+                    suiteId === 'reporting-integration'
+                        ? 'node:test'
+                        : 'playwright',
+
+                status: 'PASSED',
+
+                reportUrl:
+                    `reports/${suiteId}/index.html`,
+
+                tests: []
+            }))
+        }
+    );
+
     const archiveId =
         'run-123-attempt-1';
 
@@ -922,6 +999,382 @@ test(
             () => validatePagesPublication(fixture),
 
             /Unexpected historical content/
+        );
+    }
+);
+
+// ---------- Multi-Suite Dashboard and Dedicated Result Views ----------
+
+test(
+
+    'UPV-019: registers mandatory multi-suite reporting files',
+
+    () => {
+
+        const requiredFiles = [
+
+            'assets/js/dashboard/multi-suite-contract.js',
+
+            'assets/js/dashboard/multi-suite-dashboard.js',
+
+            'assets/js/dashboard/suite-result-views.js',
+
+            'data/multi-suite-dashboard.json',
+
+            'data/suite-result-views.json'
+        ];
+
+        for (const relativePath of requiredFiles) {
+
+            assert.ok(
+
+                REQUIRED_WEBSITE_FILES.includes(relativePath),
+
+                `Required reporting file is not registered: ${relativePath}`
+            );
+        }
+    }
+);
+
+test(
+
+    'UPV-020: validates publication containing dedicated suite result views',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        const requiredFiles = [
+
+            'assets/js/dashboard/multi-suite-contract.js',
+
+            'assets/js/dashboard/multi-suite-dashboard.js',
+
+            'assets/js/dashboard/suite-result-views.js',
+
+            'data/multi-suite-dashboard.json',
+
+            'data/suite-result-views.json'
+        ];
+
+        for (const relativePath of requiredFiles) {
+
+            const file = path.join(
+                fixture.stage,
+                relativePath
+            );
+
+            assert.ok(
+                fs.existsSync(file)
+            );
+
+            assert.equal(
+                fs.lstatSync(file).isFile(),
+                true
+            );
+
+            assert.ok(
+                fs.statSync(file).size > 0
+            );
+        }
+
+        const result =
+            validatePagesPublication(fixture);
+
+        assert.equal(
+            result.valid,
+            true
+        );
+
+        assert.equal(
+            result.detailedReports,
+            3
+        );
+    }
+);
+
+// ---------- Required Frontend Modules ----------
+
+test(
+
+    'UPV-021: rejects missing multi-suite contract module',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        fs.rmSync(
+
+            path.join(
+
+                fixture.stage,
+
+                'assets/js/dashboard/multi-suite-contract.js'
+            )
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Required publication file missing: assets\/js\/dashboard\/multi-suite-contract\.js/
+        );
+    }
+);
+
+test(
+
+    'UPV-022: rejects missing multi-suite dashboard renderer',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        fs.rmSync(
+
+            path.join(
+
+                fixture.stage,
+
+                'assets/js/dashboard/multi-suite-dashboard.js'
+            )
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Required publication file missing: assets\/js\/dashboard\/multi-suite-dashboard\.js/
+        );
+    }
+);
+
+test(
+
+    'UPV-023: rejects missing dedicated suite result renderer',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        fs.rmSync(
+
+            path.join(
+
+                fixture.stage,
+
+                'assets/js/dashboard/suite-result-views.js'
+            )
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Required publication file missing: assets\/js\/dashboard\/suite-result-views\.js/
+        );
+    }
+);
+
+// ---------- Required Reporting Datasets ----------
+
+test(
+
+    'UPV-024: rejects missing multi-suite dashboard dataset',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        fs.rmSync(
+
+            path.join(
+
+                fixture.stage,
+
+                'data/multi-suite-dashboard.json'
+            )
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Required publication file missing: data\/multi-suite-dashboard\.json/
+        );
+    }
+);
+
+test(
+
+    'UPV-025: rejects missing dedicated suite result dataset',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        fs.rmSync(
+
+            path.join(
+
+                fixture.stage,
+
+                'data/suite-result-views.json'
+            )
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Required publication file missing: data\/suite-result-views\.json/
+        );
+    }
+);
+
+// ---------- Empty Reporting Files ----------
+
+test(
+
+    'UPV-026: rejects empty multi-suite dashboard dataset',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        write(
+
+            path.join(
+
+                fixture.stage,
+
+                'data/multi-suite-dashboard.json'
+            ),
+
+            ''
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Invalid publication file: data\/multi-suite-dashboard\.json/
+        );
+    }
+);
+
+test(
+
+    'UPV-027: rejects empty dedicated suite result dataset',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        write(
+
+            path.join(
+
+                fixture.stage,
+
+                'data/suite-result-views.json'
+            ),
+
+            ''
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Invalid publication file: data\/suite-result-views\.json/
+        );
+    }
+);
+
+test(
+
+    'UPV-028: rejects empty dedicated suite result renderer',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        write(
+
+            path.join(
+
+                fixture.stage,
+
+                'assets/js/dashboard/suite-result-views.js'
+            ),
+
+            ''
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Invalid publication file: assets\/js\/dashboard\/suite-result-views\.js/
+        );
+    }
+);
+
+// ---------- Invalid Reporting File Types ----------
+
+test(
+
+    'UPV-029: rejects directory replacing dedicated suite result dataset',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        const target = path.join(
+
+            fixture.stage,
+
+            'data/suite-result-views.json'
+        );
+
+        fs.rmSync(target);
+
+        fs.mkdirSync(target);
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Invalid publication file: data\/suite-result-views\.json/
+        );
+    }
+);
+
+test(
+
+    'UPV-030: rejects directory replacing dedicated suite result renderer',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        const target = path.join(
+
+            fixture.stage,
+
+            'assets/js/dashboard/suite-result-views.js'
+        );
+
+        fs.rmSync(target);
+
+        fs.mkdirSync(target);
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Invalid publication file: assets\/js\/dashboard\/suite-result-views\.js/
         );
     }
 );
