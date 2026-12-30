@@ -45,11 +45,15 @@ const REQUIRED_PUBLICATION_GUARDS = Object.freeze([
 
     "steps.multi_suite_dashboard.outcome == 'success'",
 
+    "steps.generate_suite_result_views.outcome == 'success'",
+
     "steps.publication_evidence_validation.outcome == 'success'",
 
     "steps.archive_integrity_validation.outcome == 'success'",
 
     "steps.verify_multi_suite_dashboard.outcome == 'success'",
+
+    "steps.verify_suite_result_views.outcome == 'success'",
 
     "steps.publication_security.outcome == 'success'"
 

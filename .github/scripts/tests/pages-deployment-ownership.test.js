@@ -1238,6 +1238,8 @@ test(
 
             "${{ !cancelled() &&",
 
+            "steps.individual_results_validation.outcome == 'success' &&",
+
             "steps.suite_artifact_security.outcome == 'success' &&",
 
             "steps.detailed_report.outcome == 'success' &&",
@@ -1258,7 +1260,7 @@ test(
 
             expectedCondition,
 
-            'Artifact upload must require valid and secure reporting evidence.'
+            'Artifact upload must require valid individual results and secure reporting evidence.'
         );
     }
 );
