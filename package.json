@@ -51,6 +51,7 @@
     "test:stability-history": "node --test .github/scripts/tests/stability-history.test.js .github/scripts/core/suite-history.test.js .github/scripts/core/stability-history.test.js",
     "test:suite-history": "node --test .github/scripts/tests/suite-history.test.js",
     "test:suite-reporting-contract": "node --test .github/scripts/tests/suite-reporting-contract.test.js",
+    "test:suite-result-views": "node --test .github/scripts/tests/suite-result-views.test.js",
     "test:unit": "node .github/scripts/testing/run-unit-tests.js",
     "test:unit-runner": "node --test .github/scripts/tests/run-unit-tests.test.js",
     "test:validation": "node --test .github/scripts/tests/validate-repository.test.js",

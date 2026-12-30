@@ -1,0 +1,960 @@
+// Dedicated Test Suite Result Views Unit Tests
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+
+const {
+    SUITES,
+    extractTestCaseId,
+    validateIdentity,
+    getPublicMetadata,
+    normalizeStatus,
+    normalizeDuration,
+    projectTestResult,
+    summarizeTests,
+    validateSuiteCounts,
+    resolveReportLink,
+    buildSuiteResultViews,
+    verifySuiteResultViews
+} = require('../reporting/suite-result-views');
+
+// ---------- Execution Identity Fixture ----------
+
+const IDENTITY = {
+    publicationId: 'qa-framework-123-1',
+    repository: 'example/qa-framework',
+    runId: '123',
+    runAttempt: '1',
+    commitSha: 'a'.repeat(40),
+    executionType: 'RELEASE_TAG',
+    releaseTag: 'v0.8.0'
+};
+
+// ---------- Public Metadata Fixture ----------
+
+function createPublicCatalog() {
+
+    return {
+        schemaVersion: '1.0.0',
+
+        suites: {
+
+            'end-to-end': {
+
+                'SD-001': {
+                    title: 'Login with Valid Credentials',
+                    module: 'Authentication'
+                },
+
+                'SD-007': {
+                    title: 'View Inventory',
+                    module: 'Inventory'
+                },
+
+                'SD-008': {
+                    title: 'Validate Product Information',
+                    module: 'Inventory'
+                }
+            },
+
+            'reporting-integration': {
+
+                'SVI-001': {
+                    title: 'Validate Reporting Integration',
+                    module: 'Reporting Integration'
+                }
+            },
+
+            'reporting-portal': {
+
+                'RPD-001': {
+                    title: 'Displays Unavailable Portal Results',
+                    module: 'Portal Regression'
+                }
+            }
+        }
+    };
+}
+
+// ---------- Individual Test Fixture ----------
+
+function createTestRecord(
+    testCaseIds,
+    status = 'PASSED',
+    durationMs = 1000
+) {
+
+    return {
+
+        testCaseId:
+            testCaseIds[0] || null,
+
+        testCaseIds,
+
+        status,
+
+        durationMs
+    };
+}
+
+// ---------- Suite Artifact Fixture ----------
+
+function createSuiteArtifact({
+    suiteId,
+    runner,
+    tests
+}) {
+
+    return {
+
+        schemaVersion: '1.0.0',
+
+        suiteId,
+
+        runner,
+
+        identity: {
+            ...IDENTITY
+        },
+
+        tests
+    };
+}
+
+// ---------- Complete Official Evidence Fixture ----------
+
+function createFixture() {
+
+    const suiteResults = [
+
+        createSuiteArtifact({
+            suiteId: 'end-to-end',
+            runner: 'PLAYWRIGHT',
+
+            tests: [
+                createTestRecord(['SD-001']),
+                createTestRecord(['SD-007', 'SD-008'])
+            ]
+        }),
+
+        createSuiteArtifact({
+            suiteId: 'reporting-integration',
+            runner: 'NODE_TEST',
+
+            tests: [
+                createTestRecord(['SVI-001'])
+            ]
+        }),
+
+        createSuiteArtifact({
+            suiteId: 'reporting-portal',
+            runner: 'PLAYWRIGHT',
+
+            tests: [
+                createTestRecord(['RPD-001'])
+            ]
+        })
+    ];
+
+    const dashboard = {
+
+        available: true,
+
+        identity: {
+            ...IDENTITY
+        },
+
+        suites: suiteResults.map(source => {
+
+            const counts =
+                summarizeTests(source.tests);
+
+            return {
+
+                suiteId: source.suiteId,
+
+                available: true,
+
+                status: 'PASSED',
+
+                metrics: {
+
+                    ...counts,
+
+                    flaky:
+                        source.runner === 'PLAYWRIGHT'
+                            ? counts.flaky
+                            : null,
+
+                    cancelled:
+                        source.runner === 'NODE_TEST'
+                            ? counts.cancelled
+                            : null,
+
+                    todo:
+                        source.runner === 'NODE_TEST'
+                            ? counts.todo
+                            : null
+                }
+            };
+        })
+    };
+
+    const detailedReports = {
+
+        ...IDENTITY,
+
+        available: true,
+
+        reports: SUITES.map(suite => ({
+
+            suiteId: suite.id,
+
+            url:
+                `reports/${suite.id}/index.html`
+        }))
+    };
+
+    return {
+
+        identity: {
+            ...IDENTITY
+        },
+
+        suiteResults,
+
+        dashboard,
+
+        detailedReports,
+
+        publicCatalog:
+            createPublicCatalog()
+    };
+}
+
+// ---------- Test Case ID Extraction ----------
+
+test('SRV-001: extracts a valid test case ID', () => {
+
+    assert.equal(
+        extractTestCaseId('SD-001 Login'),
+        'SD-001'
+    );
+});
+
+test('SRV-002: handles test case ID suffixes', () => {
+
+    assert.equal(
+        extractTestCaseId('SD-015-FAIL Filter'),
+        'SD-015'
+    );
+
+    assert.equal(
+        extractTestCaseId('SD-016-NOTAG Filter'),
+        'SD-016'
+    );
+});
+
+test('SRV-003: handles tests without IDs', () => {
+
+    assert.equal(
+        extractTestCaseId('Displays execution metrics'),
+        null
+    );
+});
+
+// ---------- Identity Validation ----------
+
+test('SRV-004: accepts matching execution identity', () => {
+
+    assert.equal(
+
+        validateIdentity(
+            { ...IDENTITY },
+            IDENTITY
+        ),
+
+        true
+    );
+});
+
+test('SRV-005: rejects stale execution identity', () => {
+
+    assert.throws(
+
+        () => validateIdentity(
+            {
+                ...IDENTITY,
+                runId: '999'
+            },
+            IDENTITY
+        ),
+
+        /identity mismatch/
+    );
+});
+
+// ---------- Public Metadata ----------
+
+test('SRV-006: resolves approved public metadata', () => {
+
+    const metadata = getPublicMetadata({
+
+        suiteId: 'end-to-end',
+
+        testCaseId: 'SD-001',
+
+        catalog: createPublicCatalog(),
+
+        index: 0
+    });
+
+    assert.deepEqual(metadata, {
+
+        testCaseId: 'SD-001',
+
+        testCaseIds: ['SD-001'],
+
+        title: 'Login with Valid Credentials',
+
+        module: 'Authentication'
+    });
+});
+
+test('SRV-007: preserves multiple approved test IDs', () => {
+
+    const metadata = getPublicMetadata({
+
+        suiteId: 'end-to-end',
+
+        testCaseId: 'SD-007',
+
+        testCaseIds: [
+            'SD-007',
+            'SD-008'
+        ],
+
+        catalog: createPublicCatalog(),
+
+        index: 0
+    });
+
+    assert.deepEqual(
+
+        metadata.testCaseIds,
+
+        ['SD-007', 'SD-008']
+    );
+
+    assert.equal(
+        metadata.testCaseId,
+        'SD-007'
+    );
+});
+
+test('SRV-008: excludes unapproved associated IDs', () => {
+
+    const metadata = getPublicMetadata({
+
+        suiteId: 'end-to-end',
+
+        testCaseId: 'SD-007',
+
+        testCaseIds: [
+            'SD-007',
+            'PRIVATE-999'
+        ],
+
+        catalog: createPublicCatalog(),
+
+        index: 0
+    });
+
+    assert.deepEqual(
+        metadata.testCaseIds,
+        ['SD-007']
+    );
+});
+
+test('SRV-009: uses generic metadata for unapproved tests', () => {
+
+    const metadata = getPublicMetadata({
+
+        suiteId: 'end-to-end',
+
+        testCaseId: 'SD-999',
+
+        catalog: createPublicCatalog(),
+
+        index: 2
+    });
+
+    assert.deepEqual(metadata, {
+
+        testCaseId: null,
+
+        testCaseIds: [],
+
+        title: 'Test case 3',
+
+        module: 'Unclassified'
+    });
+});
+
+// ---------- Status and Duration Normalization ----------
+
+test('SRV-010: normalizes supported statuses', () => {
+
+    assert.equal(
+        normalizeStatus('passed'),
+        'PASSED'
+    );
+
+    assert.equal(
+        normalizeStatus('failed'),
+        'FAILED'
+    );
+});
+
+test('SRV-011: rejects unsupported statuses', () => {
+
+    assert.throws(
+
+        () => normalizeStatus('UNKNOWN'),
+
+        /Unsupported individual test status/
+    );
+});
+
+test('SRV-012: preserves unavailable and zero durations', () => {
+
+    assert.equal(
+        normalizeDuration(null),
+        null
+    );
+
+    assert.equal(
+        normalizeDuration(0),
+        0
+    );
+
+    assert.equal(
+        normalizeDuration(100.5),
+        101
+    );
+});
+
+test('SRV-013: rejects invalid durations', () => {
+
+    assert.throws(
+
+        () => normalizeDuration(-1),
+
+        /Invalid individual test duration/
+    );
+});
+
+// ---------- Public Result Projection ----------
+
+test('SRV-014: preserves failed test evidence', () => {
+
+    const result = projectTestResult({
+
+        suite: SUITES[0],
+
+        record: createTestRecord(
+            ['SD-001'],
+            'FAILED',
+            1200
+        ),
+
+        catalog: createPublicCatalog(),
+
+        index: 0
+    });
+
+    assert.equal(
+        result.status,
+        'FAILED'
+    );
+
+    assert.equal(
+        result.failureClassification,
+        'TEST_FAILURE'
+    );
+});
+
+test('SRV-015: excludes sensitive raw test fields', () => {
+
+    const result = projectTestResult({
+
+        suite: SUITES[0],
+
+        record: {
+
+            ...createTestRecord(
+                ['SD-001'],
+                'FAILED'
+            ),
+
+            title: 'Private raw title',
+
+            error: 'Private error message',
+
+            stack: 'Private stack trace',
+
+            attachments: [
+                'private-screenshot.png'
+            ]
+        },
+
+        catalog: createPublicCatalog(),
+
+        index: 0
+    });
+
+    assert.equal(
+        Object.hasOwn(result, 'error'),
+        false
+    );
+
+    assert.equal(
+        Object.hasOwn(result, 'stack'),
+        false
+    );
+
+    assert.equal(
+        Object.hasOwn(result, 'attachments'),
+        false
+    );
+
+    assert.equal(
+        result.title,
+        'Login with Valid Credentials'
+    );
+});
+
+test('SRV-016: rejects unsupported runner statuses', () => {
+
+    assert.throws(() => projectTestResult({
+
+        suite: SUITES[1],
+
+        record: createTestRecord(
+            ['SVI-001'],
+            'FLAKY'
+        ),
+
+        catalog: createPublicCatalog(),
+
+        index: 0
+    }));
+});
+
+// ---------- Test Aggregation ----------
+
+test('SRV-017: aggregates individual test statuses', () => {
+
+    const counts = summarizeTests([
+
+        createTestRecord(['SD-001'], 'PASSED'),
+
+        createTestRecord(['SD-007'], 'FAILED'),
+
+        createTestRecord(['SD-008'], 'FLAKY'),
+
+        createTestRecord([], 'SKIPPED')
+    ]);
+
+    assert.deepEqual(counts, {
+
+        total: 4,
+
+        passed: 1,
+
+        failed: 1,
+
+        flaky: 1,
+
+        skipped: 1,
+
+        cancelled: 0,
+
+        todo: 0
+    });
+});
+
+test('SRV-018: rejects mismatched suite counts', () => {
+
+    assert.throws(() => validateSuiteCounts({
+
+        counts: {
+
+            total: 2,
+
+            passed: 2,
+
+            failed: 0,
+
+            flaky: 0,
+
+            skipped: 0
+        },
+
+        expected: {
+
+            total: 3,
+
+            passed: 3,
+
+            failed: 0,
+
+            flaky: 0,
+
+            skipped: 0
+        },
+
+        runner: 'playwright'
+
+    }), /Suite test count mismatch/);
+});
+
+// ---------- Detailed Report Links ----------
+
+test('SRV-019: accepts approved detailed report URL', () => {
+
+    const fixture = createFixture();
+
+    assert.equal(
+
+        resolveReportLink({
+
+            suiteId: 'end-to-end',
+
+            catalog: fixture.detailedReports
+        }),
+
+        'reports/end-to-end/index.html'
+    );
+});
+
+test('SRV-020: rejects unsafe detailed report URL', () => {
+
+    const fixture = createFixture();
+
+    fixture.detailedReports.reports[0].url =
+        'javascript:alert(1)';
+
+    assert.equal(
+
+        resolveReportLink({
+
+            suiteId: 'end-to-end',
+
+            catalog: fixture.detailedReports
+        }),
+
+        null
+    );
+});
+
+// ---------- Complete Dataset Generation ----------
+
+test('SRV-021: builds all three dedicated suite views', () => {
+
+    const result =
+        buildSuiteResultViews(createFixture());
+
+    assert.equal(
+        result.schemaVersion,
+        '1.0.0'
+    );
+
+    assert.equal(
+        result.available,
+        true
+    );
+
+    assert.equal(
+        result.suites.length,
+        3
+    );
+
+    assert.deepEqual(
+
+        result.suites.map(suite => suite.suiteId),
+
+        [
+            'end-to-end',
+            'reporting-integration',
+            'reporting-portal'
+        ]
+    );
+});
+
+test('SRV-022: multiple test IDs remain one execution row', () => {
+
+    const result =
+        buildSuiteResultViews(createFixture());
+
+    const suite =
+        result.suites[0];
+
+    assert.equal(
+        suite.tests.length,
+        2
+    );
+
+    assert.equal(
+        suite.metrics.total,
+        2
+    );
+
+    assert.deepEqual(
+
+        suite.tests[1].testCaseIds,
+
+        ['SD-007', 'SD-008']
+    );
+});
+
+test('SRV-023: rejects missing suite evidence', () => {
+
+    const fixture = createFixture();
+
+    fixture.suiteResults.pop();
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Required official suite evidence/
+    );
+});
+
+test('SRV-024: rejects duplicate suite evidence', () => {
+
+    const fixture = createFixture();
+
+    fixture.suiteResults[2] =
+        fixture.suiteResults[0];
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Missing or duplicate suite/
+    );
+});
+
+test('SRV-025: rejects incorrect artifact runner', () => {
+
+    const fixture = createFixture();
+
+    fixture.suiteResults[0].runner =
+        'NODE_TEST';
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Invalid suite evidence/
+    );
+});
+
+test('SRV-026: rejects unsupported artifact schema', () => {
+
+    const fixture = createFixture();
+
+    fixture.suiteResults[0].schemaVersion =
+        '2.0.0';
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Invalid suite evidence/
+    );
+});
+
+test('SRV-027: rejects missing public catalog suite', () => {
+
+    const fixture = createFixture();
+
+    delete fixture.publicCatalog.suites[
+        'reporting-portal'
+    ];
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Invalid public metadata suite/
+    );
+});
+
+test('SRV-028: accepts empty public metadata catalog', () => {
+
+    const fixture = createFixture();
+
+    fixture.publicCatalog = {
+
+        schemaVersion: '1.0.0',
+
+        suites: {
+
+            'end-to-end': {},
+
+            'reporting-integration': {},
+
+            'reporting-portal': {}
+        }
+    };
+
+    const result =
+        buildSuiteResultViews(fixture);
+
+    assert.equal(
+        result.available,
+        true
+    );
+
+    assert.equal(
+        result.suites[0].tests[0].title,
+        'Test case 1'
+    );
+});
+
+test('SRV-029: preserves valid failed suite evidence', () => {
+
+    const fixture = createFixture();
+
+    fixture.suiteResults[0].tests[0].status =
+        'FAILED';
+
+    fixture.dashboard.suites[0].status =
+        'FAILED';
+
+    fixture.dashboard.suites[0].metrics.passed =
+        1;
+
+    fixture.dashboard.suites[0].metrics.failed =
+        1;
+
+    const result =
+        buildSuiteResultViews(fixture);
+
+    assert.equal(
+        result.suites[0].status,
+        'FAILED'
+    );
+
+    assert.equal(
+        result.suites[0].metrics.failed,
+        1
+    );
+
+    assert.equal(
+        result.suites[0].metrics.passRate,
+        50
+    );
+});
+
+test('SRV-030: preserves unsupported runner metrics as null', () => {
+
+    const result =
+        buildSuiteResultViews(createFixture());
+
+    const playwright =
+        result.suites[0];
+
+    const node =
+        result.suites[1];
+
+    assert.equal(
+        playwright.metrics.cancelled,
+        null
+    );
+
+    assert.equal(
+        playwright.metrics.todo,
+        null
+    );
+
+    assert.equal(
+        node.metrics.flaky,
+        null
+    );
+});
+
+test('SRV-031: rejects stale individual suite evidence', () => {
+
+    const fixture = createFixture();
+
+    fixture.suiteResults[0].identity.runAttempt =
+        '2';
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Suite result identity mismatch/
+    );
+});
+
+test('SRV-032: rejects unavailable detailed report', () => {
+
+    const fixture = createFixture();
+
+    fixture.detailedReports.reports.pop();
+
+    assert.throws(
+
+        () => buildSuiteResultViews(fixture),
+
+        /Required detailed report unavailable/
+    );
+});
+
+// ---------- Staged Dataset Verification ----------
+
+test('SRV-033: accepts matching staged dataset', () => {
+
+    const expected =
+        buildSuiteResultViews(createFixture());
+
+    const actual =
+        structuredClone(expected);
+
+    assert.equal(
+
+        verifySuiteResultViews({
+            expected,
+            actual
+        }),
+
+        true
+    );
+});
+
+test('SRV-034: rejects modified staged dataset', () => {
+
+    const expected =
+        buildSuiteResultViews(createFixture());
+
+    const actual =
+        structuredClone(expected);
+
+    actual.suites[0].metrics.passed =
+        999;
+
+    assert.throws(
+
+        () => verifySuiteResultViews({
+            expected,
+            actual
+        }),
+
+        /Staged suite result views do not match/
+    );
+});
