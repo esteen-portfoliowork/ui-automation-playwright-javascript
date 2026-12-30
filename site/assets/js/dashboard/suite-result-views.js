@@ -1294,11 +1294,7 @@ export async function initializeSuiteResultViews() {
 
         if (
 
-            data?.schemaVersion !== '1.0.0' ||
-
-            data.available !== true ||
-
-            dashboard.state !== 'COMPLETE' ||
+            data.schemaVersion !== '1.0.0' ||
 
             dashboard.available !== true ||
 
