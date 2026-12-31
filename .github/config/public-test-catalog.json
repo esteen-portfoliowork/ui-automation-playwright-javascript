@@ -557,6 +557,54 @@
             "RAP-008": {
                 "title": "Preserves original workflow link",
                 "module": "Release Archives"
+            },
+            "SVP-037": {
+                "title": "Rejects Inconsistent Individual Test Counts",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVP-038": {
+                "title": "Rejects Inconsistent Official Suite Summary Metrics",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVP-039": {
+                "title": "Rejects Stale Suite Summary Execution Identity",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVP-040": {
+                "title": "Rejects Duplicate Individual Result IDs",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVP-041": {
+                "title": "Rejects Duplicate Dedicated Suite Evidence",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVP-042": {
+                "title": "Rejects Unsupported Dedicated Dataset Schema",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVP-043": {
+                "title": "Rejects Unsupported Runner-Specific Test Status",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVP-044": {
+                "title": "Rejects Cancelled Official Suite Execution",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVP-045": {
+                "title": "Displays Accurate Node.js Execution Metrics",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVP-046": {
+                "title": "Displays Unclassified Tests Without Approved Test IDs",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVP-047": {
+                "title": "Malformed JSON Response Is Handled Gracefully",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVP-048": {
+                "title": "Rejects Dedicated Results Without Centralized Dashboard Evidence",
+                "module": "Dedicated Suite Result Views"
             }
         }
     }

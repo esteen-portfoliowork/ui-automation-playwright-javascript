@@ -293,3 +293,65 @@ Local Unit Validation configuration.
 
 These unit tests are not included in the public
 official test case catalog.
+
+## Reporting Portal Regression Validation
+
+Dedicated suite result views are validated using
+Playwright browser regression tests.
+
+### Test File
+
+tests/reporting-portal/suite-result-views.spec.js
+
+### Shared Fixture
+
+tests/reporting-portal/fixtures/suite-result-views.js
+
+### Test Coverage
+
+The regression suite contains SVP-001 through SVP-048.
+
+Coverage includes:
+
+- Dedicated End-to-End result views.
+- Dedicated Reporting Integration result views.
+- Dedicated Reporting Portal result views.
+- Individual test failure visibility.
+- Suite-specific search and filtering.
+- Independent suite filter state.
+- Detailed report navigation.
+- Official execution identity validation.
+- Individual test metric reconciliation.
+- Centralized suite summary reconciliation.
+- Duplicate result and suite evidence protection.
+- Runner-specific status and metric validation.
+- Cancelled execution protection.
+- Unsupported dataset schema protection.
+- Public metadata fallback.
+- Safe rendering of untrusted text.
+- Unsafe report URL rejection.
+- Responsive desktop, tablet and mobile layouts.
+- Keyboard accessibility.
+- Multiple associated test case IDs.
+- Shared refresh functionality.
+- Request cancellation and timeout recovery.
+- Malformed JSON response handling.
+- Unavailable centralized dashboard evidence.
+- Recovery after temporary reporting failures.
+
+### Local Execution
+
+    npx playwright test --config=playwright.dashboard.config.js tests/reporting-portal/suite-result-views.spec.js
+
+### Official Execution
+
+The regression tests are included in the Reporting
+Portal official test suite.
+
+Approved test metadata is maintained in:
+
+.github/config/public-test-catalog.json
+
+Regression tests use controlled fixtures and do not
+modify production reporting datasets or historical
+reporting storage.

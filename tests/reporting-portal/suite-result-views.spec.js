@@ -1359,11 +1359,237 @@ test('SVP-036: request timeout restores unavailable state and refresh button', a
 
     test.setTimeout(45000);
 
-    const fixture = createSuiteResultViewsFixture();
+    // ---------- Simulate Abortable Network Request ----------
 
-    const gate = createRequestGate();
+    await page.addInitScript(() => {
 
-    let timedOutRequest = false;
+        const originalFetch =
+            window.fetch.bind(window);
+
+        window.__simulateSuiteTimeout = false;
+
+        window.__suiteRequestAborted = false;
+
+        window.fetch = function (input, options = {}) {
+
+            const url = typeof input === 'string'
+                ? input
+                : input instanceof Request
+                    ? input.url
+                    : String(input);
+
+            if (
+
+                window.__simulateSuiteTimeout &&
+
+                url.includes('suite-result-views.json')
+
+            ) {
+
+                return new Promise((resolve, reject) => {
+
+                    const signal = options.signal;
+
+                    const abortRequest = () => {
+
+                        window.__suiteRequestAborted = true;
+
+                        reject(
+
+                            new DOMException(
+
+                                'Request aborted',
+
+                                'AbortError'
+                            )
+                        );
+                    };
+
+                    if (signal?.aborted) {
+
+                        abortRequest();
+
+                        return;
+                    }
+
+                    signal?.addEventListener(
+
+                        'abort',
+
+                        abortRequest,
+
+                        { once: true }
+                    );
+                });
+            }
+
+            return originalFetch(input, options);
+        };
+    });
+
+    // ---------- Initial Successful Load ----------
+
+    await open(page);
+
+    await expect(refreshButton(page))
+        .toBeEnabled();
+
+    // ---------- Simulate Timeout ----------
+
+    await page.evaluate(() => {
+
+        window.__simulateSuiteTimeout = true;
+    });
+
+    await refreshButton(page).click();
+
+    await expect(content(page)).toHaveAttribute(
+
+        'data-state',
+
+        'loading'
+    );
+
+    await expect(refreshButton(page))
+        .toBeDisabled();
+
+    // ---------- Verify Timeout Recovery ----------
+
+    await expect(content(page)).toHaveAttribute(
+
+        'data-state',
+
+        'unavailable',
+
+        { timeout: 22000 }
+    );
+
+    expect(
+
+        await page.evaluate(
+
+            () => window.__suiteRequestAborted
+        )
+
+    ).toBe(true);
+
+    await expect(refreshButton(page))
+        .toBeEnabled();
+
+    await expect(
+
+        content(page).locator('tbody tr')
+
+    ).toHaveCount(0);
+
+    // ---------- Restore Successful Network Response ----------
+
+    await page.evaluate(() => {
+
+        window.__simulateSuiteTimeout = false;
+    });
+
+    await refreshButton(page).click();
+
+    await expect(content(page)).toHaveAttribute(
+
+        'data-state',
+
+        'complete'
+    );
+
+    await expect(rows(page)).toHaveCount(5);
+
+    await expect(refreshButton(page))
+        .toBeEnabled();
+});
+
+// ==================================================
+// 11. Official Evidence Reconciliation
+// ==================================================
+
+test('SVP-037: rejects inconsistent individual test counts', async ({ page }) => {
+
+    const fixture =
+        createSuiteResultViewsFixture();
+
+    // Remove a test without updating official metrics.
+
+    fixture.results.suites[0].tests.pop();
+
+    await open(page, fixture, 'partial');
+
+    await expect(suiteView(page)).toHaveAttribute(
+
+        'data-state',
+
+        'unavailable'
+    );
+
+    await expect(rows(page)).toHaveCount(0);
+
+    await expect(
+
+        rows(page, 'reporting-integration')
+
+    ).toHaveCount(4);
+
+    await expect(
+
+        rows(page, 'reporting-portal')
+
+    ).toHaveCount(3);
+});
+
+test('SVP-038: rejects inconsistent official suite summary metrics', async ({ page }) => {
+
+    const fixture =
+        createSuiteResultViewsFixture();
+
+    const summary = fixture.dashboard.suites.find(
+
+        suite => suite.suiteId === 'end-to-end'
+    );
+
+    summary.metrics.passRate = 99;
+
+    await open(page, fixture, 'partial');
+
+    await expect(suiteView(page)).toHaveAttribute(
+
+        'data-state',
+
+        'unavailable'
+    );
+
+    await expect(rows(page)).toHaveCount(0);
+
+    await expect(
+
+        suiteView(page, 'reporting-integration')
+
+    ).toHaveAttribute(
+
+        'data-state',
+
+        'available'
+    );
+});
+
+test('SVP-039: rejects stale suite summary execution identity', async ({ page }) => {
+
+    const fixture =
+        createSuiteResultViewsFixture();
+
+    const summary = fixture.dashboard.suites.find(
+
+        suite => suite.suiteId === 'end-to-end'
+    );
+
+    summary.execution.runAttempt = String(
+
+        Number(summary.execution.runAttempt) + 1
+    );
 
     await mockDashboard(page, fixture.dashboard);
 
@@ -1371,18 +1597,425 @@ test('SVP-036: request timeout restores unavailable state and refresh button', a
 
         '**/data/suite-result-views.json',
 
-        async route => {
+        route => route.fulfill({
 
-            if (timedOutRequest) {
+            json: fixture.results
+        })
+    );
 
-                await gate.promise;
+    await page.goto('/');
 
-                await route.abort().catch(() => {});
+    await expect(suiteView(page)).toHaveAttribute(
 
-                return;
+        'data-state',
+
+        'unavailable'
+    );
+
+    await expect(rows(page)).toHaveCount(0);
+});
+
+// ==================================================
+// 12. Duplicate Evidence Protection
+// ==================================================
+
+test('SVP-040: rejects duplicate individual result IDs', async ({ page }) => {
+
+    const fixture =
+        createSuiteResultViewsFixture();
+
+    const tests =
+        fixture.results.suites[0].tests;
+
+    tests[1].resultId =
+        tests[0].resultId;
+
+    await open(page, fixture, 'partial');
+
+    await expect(suiteView(page)).toHaveAttribute(
+
+        'data-state',
+
+        'unavailable'
+    );
+
+    await expect(rows(page)).toHaveCount(0);
+
+    await expect(
+
+        rows(page, 'reporting-portal')
+
+    ).toHaveCount(3);
+});
+
+test('SVP-041: rejects duplicate dedicated suite evidence', async ({ page }) => {
+
+    const fixture =
+        createSuiteResultViewsFixture();
+
+    fixture.results.suites.push(
+
+        structuredClone(
+
+            fixture.results.suites[0]
+        )
+    );
+
+    await open(page, fixture, 'partial');
+
+    await expect(suiteView(page)).toHaveAttribute(
+
+        'data-state',
+
+        'unavailable'
+    );
+
+    await expect(rows(page)).toHaveCount(0);
+
+    await expect(
+
+        suiteView(page, 'reporting-integration')
+
+    ).toHaveAttribute(
+
+        'data-state',
+
+        'available'
+    );
+
+    await expect(
+
+        suiteView(page, 'reporting-portal')
+
+    ).toHaveAttribute(
+
+        'data-state',
+
+        'available'
+    );
+});
+
+// ==================================================
+// 13. Frontend Dataset Contract Validation
+// ==================================================
+
+test('SVP-042: rejects unsupported dedicated dataset schema', async ({ page }) => {
+
+    const fixture =
+        createSuiteResultViewsFixture();
+
+    fixture.results.schemaVersion =
+        '99.0.0';
+
+    await open(page, fixture, 'unavailable');
+
+    for (const suiteId of SUITE_IDS) {
+
+        await expect(
+
+            suiteView(page, suiteId)
+
+        ).toHaveAttribute(
+
+            'data-state',
+
+            'unavailable'
+        );
+
+        await expect(
+
+            rows(page, suiteId)
+
+        ).toHaveCount(0);
+    }
+});
+
+test('SVP-043: rejects unsupported runner-specific test status', async ({ page }) => {
+
+    const fixture =
+        createSuiteResultViewsFixture();
+
+    const integration = fixture.results.suites.find(
+
+        suite => suite.suiteId === 'reporting-integration'
+    );
+
+    // Node.js test runner does not support FLAKY.
+
+    integration.tests[0].status =
+        'FLAKY';
+
+    await open(page, fixture, 'partial');
+
+    await expect(
+
+        suiteView(page, 'reporting-integration')
+
+    ).toHaveAttribute(
+
+        'data-state',
+
+        'unavailable'
+    );
+
+    await expect(
+
+        rows(page, 'reporting-integration')
+
+    ).toHaveCount(0);
+
+    await expect(rows(page)).toHaveCount(5);
+
+    await expect(
+
+        rows(page, 'reporting-portal')
+
+    ).toHaveCount(3);
+});
+
+test('SVP-044: rejects cancelled official suite execution', async ({ page }) => {
+
+    const fixture =
+        createSuiteResultViewsFixture();
+
+    const integration = fixture.results.suites.find(
+
+        suite => suite.suiteId === 'reporting-integration'
+    );
+
+    const summary = fixture.dashboard.suites.find(
+
+        suite => suite.suiteId === 'reporting-integration'
+    );
+
+    const passedTest = integration.tests.find(
+
+        record => record.status === 'PASSED'
+    );
+
+    passedTest.status = 'CANCELLED';
+
+    integration.metrics.passed -= 1;
+
+    integration.metrics.cancelled += 1;
+
+    integration.metrics.passRate = Number(
+
+        (
+
+            integration.metrics.passed /
+
+            integration.metrics.total * 100
+
+        ).toFixed(2)
+    );
+
+    summary.metrics = {
+
+        ...summary.metrics,
+
+        ...integration.metrics,
+
+        executed:
+
+            integration.metrics.passed +
+
+            integration.metrics.failed
+    };
+
+    await mockDashboard(page, fixture.dashboard);
+
+    await page.route(
+
+        '**/data/suite-result-views.json',
+
+        route => route.fulfill({
+
+            json: fixture.results
+        })
+    );
+
+    await page.goto('/');
+
+    await expect(
+
+        suiteView(page, 'reporting-integration')
+
+    ).toHaveAttribute(
+
+        'data-state',
+
+        'unavailable'
+    );
+
+    await expect(
+
+        rows(page, 'reporting-integration')
+
+    ).toHaveCount(0);
+});
+
+// ==================================================
+// 14. Runner-Specific Metrics and Public Metadata
+// ==================================================
+
+test('SVP-045: displays accurate Node.js execution metrics', async ({ page }) => {
+
+    await open(page);
+
+    const metrics = suiteView(
+
+        page,
+
+        'reporting-integration'
+
+    ).locator('.suite-view-metric');
+
+    const expected = [
+
+        ['Total', '4'],
+
+        ['Passed', '2'],
+
+        ['Failed', '1'],
+
+        ['Skipped', '0'],
+
+        ['Flaky', 'N/A'],
+
+        ['Cancelled', '0'],
+
+        ['Todo', '1'],
+
+        ['Pass rate', '50.00%']
+    ];
+
+    for (const [label, value] of expected) {
+
+        const metric = metrics.filter({
+
+            has: page.locator('span').filter({
+
+                hasText: new RegExp(
+                    `^${label}$`
+                )
+            })
+        });
+
+        await expect(metric).toHaveCount(1);
+
+        await expect(
+
+            metric.locator('strong')
+
+        ).toHaveText(value);
+    }
+
+    await statusFilter(
+
+        page,
+
+        'reporting-integration'
+
+    ).selectOption('TODO');
+
+    await expect(
+
+        rows(page, 'reporting-integration')
+
+    ).toHaveCount(1);
+
+    await expect(
+
+        rows(page, 'reporting-integration').first()
+
+    ).toHaveAttribute(
+
+        'data-test-status',
+
+        'TODO'
+    );
+});
+
+test('SVP-046: displays unclassified tests without approved test IDs', async ({ page }) => {
+
+    const fixture =
+        createSuiteResultViewsFixture();
+
+    const record =
+        fixture.results.suites[0].tests[0];
+
+    record.testCaseId = null;
+
+    record.testCaseIds = [];
+
+    record.title = 'Test case 1';
+
+    record.module = 'Unclassified';
+
+    await open(page, fixture);
+
+    await expect(rows(page)).toHaveCount(5);
+
+    await search(page).fill('Test case 1');
+
+    await expect(rows(page)).toHaveCount(1);
+
+    await expect(rows(page).first()).toContainText(
+
+        'Test case 1'
+    );
+
+    await expect(rows(page).first()).toContainText(
+
+        'Unclassified'
+    );
+
+    await expect(rows(page).first()).not.toContainText(
+
+        'SD-001'
+    );
+
+    await expect(rows(page).first()).toHaveAttribute(
+
+        'data-test-status',
+
+        'PASSED'
+    );
+});
+
+// ==================================================
+// 15. Network and Dataset Failure Recovery
+// ==================================================
+
+test('SVP-047: malformed JSON response is handled gracefully', async ({ page }) => {
+
+    const fixture =
+        createSuiteResultViewsFixture();
+
+    let malformed = true;
+
+    await mockDashboard(page, fixture.dashboard);
+
+    await page.route(
+
+        '**/data/suite-result-views.json',
+
+        route => {
+
+            if (malformed) {
+
+                return route.fulfill({
+
+                    status: 200,
+
+                    contentType: 'application/json',
+
+                    body: '{"schemaVersion":'
+                });
             }
 
-            await route.fulfill({
+            return route.fulfill({
 
                 json: fixture.results
             });
@@ -1395,42 +2028,21 @@ test('SVP-036: request timeout restores unavailable state and refresh button', a
 
         'data-state',
 
-        'complete'
+        'unavailable'
     );
 
-    await expect(refreshButton(page)).toBeEnabled();
+    await expect(
 
-    timedOutRequest = true;
+        content(page).locator('tbody tr')
 
-    try {
+    ).toHaveCount(0);
 
-        await refreshButton(page).click();
+    await expect(refreshButton(page))
+        .toBeEnabled();
 
-        await expect(content(page)).toHaveAttribute(
+    // ---------- Restore Valid JSON ----------
 
-            'data-state',
-
-            'loading'
-        );
-
-        await expect(content(page)).toHaveAttribute(
-
-            'data-state',
-
-            'unavailable',
-
-            { timeout: 20000 }
-        );
-
-        await expect(refreshButton(page))
-            .toBeEnabled();
-
-    } finally {
-
-        gate.release();
-    }
-
-    timedOutRequest = false;
+    malformed = false;
 
     await refreshButton(page).click();
 
@@ -1440,4 +2052,107 @@ test('SVP-036: request timeout restores unavailable state and refresh button', a
 
         'complete'
     );
+
+    await expect(rows(page)).toHaveCount(5);
+
+    await expect(refreshButton(page))
+        .toBeEnabled();
+});
+
+test('SVP-048: rejects dedicated results without centralized dashboard evidence', async ({ page }) => {
+
+    const fixture =
+        createSuiteResultViewsFixture();
+
+    let dashboardAvailable = false;
+
+    await page.route(
+
+        '**/data/multi-suite-dashboard.json',
+
+        route => {
+
+            if (!dashboardAvailable) {
+
+                return route.fulfill({
+
+                    status: 503
+                });
+            }
+
+            return route.fulfill({
+
+                json: fixture.dashboard
+            });
+        }
+    );
+
+    await page.route(
+
+        '**/data/suite-result-views.json',
+
+        route => route.fulfill({
+
+            json: fixture.results
+        })
+    );
+
+    await page.goto('/');
+
+    await expect(content(page)).toHaveAttribute(
+
+        'data-state',
+
+        'unavailable'
+    );
+
+    for (const suiteId of SUITE_IDS) {
+
+        await expect(
+
+            suiteView(page, suiteId)
+
+        ).toHaveAttribute(
+
+            'data-state',
+
+            'unavailable'
+        );
+
+        await expect(
+
+            rows(page, suiteId)
+
+        ).toHaveCount(0);
+    }
+
+    await expect(refreshButton(page))
+        .toBeEnabled();
+
+    // ---------- Restore Official Dashboard Evidence ----------
+
+    dashboardAvailable = true;
+
+    await refreshButton(page).click();
+
+    await expect(content(page)).toHaveAttribute(
+
+        'data-state',
+
+        'complete'
+    );
+
+    await expect(rows(page)).toHaveCount(5);
+
+    await expect(
+
+        rows(page, 'reporting-integration')
+
+    ).toHaveCount(4);
+
+    await expect(
+
+        rows(page, 'reporting-portal')
+
+    ).toHaveCount(3);
 });
