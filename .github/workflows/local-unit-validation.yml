@@ -9,18 +9,18 @@ on:
     branches:
       - main
     paths:
-      - 'run-local-unit-tests.bat'
-      - '.github/scripts/**'
       - '.github/config/**'
+      - '.github/scripts/**'
+      - '.github/workflows/**'
       - 'config/**'
-      - 'tests/**'
       - 'pages/**'
+      - 'playwright*.config.js'
+      - 'run-local-unit-tests.bat'
       - 'site/assets/js/**'
       - 'site/data/**'
-      - 'playwright*.config.js'
+      - 'tests/**'
       - 'package.json'
       - 'package-lock.json'
-      - '.github/workflows/**'
 
   workflow_dispatch:
 
