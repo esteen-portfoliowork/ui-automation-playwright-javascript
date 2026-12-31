@@ -423,6 +423,42 @@
             "SVGI-020": {
                 "title": "Reject cancelled official test execution",
                 "module": "Suite Result Views Evidence Validation"
+            },
+            "SVI-001": {
+                "title": "Extracts Nested Playwright Results",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVI-002": {
+                "title": "Flaky Retries Produce One Logical Result",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVI-003": {
+                "title": "Preserves Failed and Skipped Results",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVI-004": {
+                "title": "Rejects Unknown Playwright Outcomes",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVI-005": {
+                "title": "Node.js Individual Results Match Standardized Summary",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVI-006": {
+                "title": "Node.js Nested Suite Containers Are Not Double-Counted",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVI-007": {
+                "title": "Node.js Skipped, Cancelled and TODO Results Are Preserved",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVI-012": {
+                "title": "Rejects Inconsistent Node.js Individual Result Counts",
+                "module": "Dedicated Suite Result Views"
+            },
+            "SVI-013": {
+                "title": "Playwright Individual Results Reconcile With Official Metrics",
+                "module": "Dedicated Suite Result Views"
             }
         },
         "reporting-portal": {
