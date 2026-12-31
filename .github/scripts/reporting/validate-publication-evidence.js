@@ -24,6 +24,24 @@ const { getArchiveFilename } = require('../core/release-archive');
 const { buildReleaseArchiveCatalog } = require('../core/release-archive-catalog');
 const { generateSuiteTrend } = require('../analytics/generate-suite-historical-trends');
 
+// ---------- Individual Test Evidence ----------
+
+const {
+    buildIndividualTestResults
+} = require('./individual-test-results');
+
+const {
+    readPlaywrightIndividualResults
+} = require('./playwright-individual-results');
+
+const {
+    extractNodeTests
+} = require('./node-individual-results');
+
+const {
+    readStructuredResults
+} = require('../core/reporting-integration-results');
+
 const STANDARDIZED = {
     'end-to-end': ['end-to-end-report.json', readStandardizedEndToEndReport],
     'reporting-integration': ['reporting-integration-report.json', readStandardizedIntegrationReport],
@@ -104,6 +122,113 @@ function validateManifest(manifest, identity, decision, now) {
         errorSuites: 0, skippedSuites: 0, cancelledSuites: 0 }, 'Manifest suite totals mismatch.');
 }
 
+// ---------- Validate Normalized Individual Test Evidence ----------
+
+function validateIndividualEvidence({
+    suite,
+    artifact,
+    identity
+}) {
+
+    const individualFile = path.join(
+        artifact,
+        'individual-test-results.json'
+    );
+
+    requireThat(
+        fs.existsSync(individualFile),
+        'Missing individual test evidence: ' + suite.id
+    );
+
+    const actual = readJson(individualFile);
+
+    const nativeFile = path.join(
+        artifact,
+        suite.reportFile
+    );
+
+    let runner;
+    let tests;
+
+    if (suite.runner === 'playwright') {
+
+        runner = 'PLAYWRIGHT';
+
+        tests = readPlaywrightIndividualResults(
+            nativeFile
+        );
+
+    } else if (suite.runner === 'node') {
+
+        runner = 'NODE_TEST';
+
+        const structuredReport =
+            readStructuredResults(nativeFile);
+
+        tests = extractNodeTests(
+            structuredReport.tests
+        );
+
+    } else {
+
+        throw new Error(
+            'Unsupported individual evidence runner: ' +
+            suite.id
+        );
+    }
+
+    // Reconstruct expected evidence directly from
+    // the original native test report.
+
+    const expected = buildIndividualTestResults({
+
+        suiteId: suite.id,
+
+        runner,
+
+        identity,
+
+        tests
+    });
+
+    // Validate execution identity independently.
+
+    matchIdentity(
+
+        actual.identity,
+
+        identity,
+
+        'Individual test evidence: ' + suite.id
+    );
+
+    // Reject missing or additional test records.
+
+    requireThat(
+
+        Array.isArray(actual.tests) &&
+
+        actual.tests.length === expected.tests.length,
+
+        'Individual test count mismatch: ' + suite.id
+    );
+
+    // Reject altered statuses, durations, identifiers,
+    // unsupported fields and other evidence differences.
+
+    equal(
+
+        actual,
+
+        expected,
+
+        'Individual test evidence differs from native results: ' +
+        suite.id
+    );
+
+    return true;
+}
+
 function validateNativeSuite({ suite, artifact, context, identity, entry, manifestTime, now }) {
     const result = readJson(path.join(artifact, 'suite-result.json'));
     validateSuiteResult(result, identity);
@@ -118,6 +243,16 @@ function validateNativeSuite({ suite, artifact, context, identity, entry, manife
     const metrics = readSuiteMetrics(suite, path.join(artifact, suite.reportFile));
     equal(metrics, result.metrics, 'Native result metrics mismatch: ' + suite.id);
     requireThat(metrics.executed > 0, 'No executed tests: ' + suite.id);
+    // ---------- Normalized Individual Test Evidence ----------
+
+    validateIndividualEvidence({
+
+        suite,
+
+        artifact,
+
+        identity
+    });
     if (suite.id === 'reporting-integration') {
         requireThat(metrics.cancelled === 0 && metrics.executionErrorCount === 0 &&
             metrics.ordinaryFailed === metrics.failed, 'Integration infrastructure failure.');
@@ -330,6 +465,7 @@ function validatePublicationEvidence({ rootDir, expectedWorkflow, eventPayload, 
         manifestTime: Date.parse(manifest.generatedAt), now
     }));
     onCheck('NATIVE_AND_STANDARDIZED_SUITE_EVIDENCE');
+    onCheck('NORMALIZED_INDIVIDUAL_TEST_EVIDENCE');
     validateStagedCatalog({
         catalog: readJson(path.join(stage, 'data/detailed-reports.json')),
         identity, manifest, suites, stage
@@ -404,5 +540,23 @@ if (require.main === module) {
     }
 }
 
-module.exports = { validateSourceContext, validateManifest, validateNativeSuite, validateStagedCatalog,
-    validateDashboardIdentity, validateHistory, validatePublicationEvidence, inventory };
+module.exports = {
+
+    validateSourceContext,
+
+    validateManifest,
+
+    validateNativeSuite,
+
+    validateIndividualEvidence,
+
+    validateStagedCatalog,
+
+    validateDashboardIdentity,
+
+    validateHistory,
+
+    validatePublicationEvidence,
+
+    inventory
+};
