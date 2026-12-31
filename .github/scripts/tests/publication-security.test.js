@@ -5273,3 +5273,412 @@ test(
         );
     }
 );
+
+// ==========================================
+// DEDICATED SUITE RESULT PUBLICATION SECURITY
+// ==========================================
+
+test(
+
+    'PSC-113: safe dedicated suite result data is permitted',
+
+    t => {
+
+        const stage = createWorkspace(t);
+
+        writeFile(
+
+            stage,
+
+            'data/suite-result-views.json',
+
+            JSON.stringify({
+
+                schemaVersion: '1.0.0',
+
+                available: true,
+
+                suites: [
+
+                    {
+
+                        suiteId: 'end-to-end',
+
+                        tests: [
+
+                            {
+
+                                resultId: 'end-to-end-1',
+
+                                testCaseId: 'SD-001',
+
+                                testCaseIds: ['SD-001'],
+
+                                title: 'Login with Valid Credentials',
+
+                                module: 'Authentication',
+
+                                status: 'PASSED',
+
+                                durationMs: 1000,
+
+                                failureClassification: null
+                            }
+                        ]
+                    }
+                ]
+            })
+        );
+
+        const result =
+            inspectPublicationFiles({ stage });
+
+        assert.equal(
+            result.valid,
+            true
+        );
+
+        assert.equal(
+            result.scannedFiles,
+            1
+        );
+
+        assert.equal(
+            result.findingCount,
+            0
+        );
+    }
+);
+
+test(
+
+    'PSC-114: rejects sensitive content in dedicated suite result dataset',
+
+    t => {
+
+        const stage = createWorkspace(t);
+
+        writeFile(
+
+            stage,
+
+            'data/suite-result-views.json',
+
+            JSON.stringify({
+
+                schemaVersion: '1.0.0',
+
+                available: true,
+
+                suites: [
+
+                    {
+
+                        suiteId: 'end-to-end',
+
+                        tests: [
+
+                            {
+
+                                testCaseId: 'SD-001',
+
+                                title: 'ghp_' + 'A'.repeat(36),
+
+                                module: 'Authentication',
+
+                                status: 'FAILED'
+                            }
+                        ]
+                    }
+                ]
+            })
+        );
+
+        const result =
+            inspectPublicationFiles({ stage });
+
+        assert.equal(
+
+            result.valid,
+
+            false,
+
+            'Sensitive dedicated result data must block publication.'
+        );
+
+        assert.ok(
+
+            result.findings.some(
+
+                finding =>
+                    finding.rule === 'GITHUB_TOKEN'
+            ),
+
+            'The synthetic GitHub token must be detected.'
+        );
+    }
+);
+
+test(
+
+    'PSC-115: rejects bearer token in dedicated suite result metadata',
+
+    t => {
+
+        const stage = createWorkspace(t);
+
+        writeFile(
+
+            stage,
+
+            'data/suite-result-views.json',
+
+            JSON.stringify({
+
+                schemaVersion: '1.0.0',
+
+                available: true,
+
+                suites: [
+
+                    {
+
+                        suiteId: 'reporting-integration',
+
+                        tests: [
+
+                            {
+
+                                testCaseId: 'SVI-001',
+
+                                title: 'Synthetic validation',
+
+                                module: 'Bearer ' + 'A'.repeat(32),
+
+                                status: 'FAILED'
+                            }
+                        ]
+                    }
+                ]
+            })
+        );
+
+        const result =
+            inspectPublicationFiles({ stage });
+
+        assert.equal(
+            result.valid,
+            false
+        );
+
+        assert.ok(
+
+            result.findings.some(
+
+                finding =>
+                    finding.rule === 'BEARER_TOKEN'
+            ),
+
+            'Bearer token content must be detected.'
+        );
+    }
+);
+
+test(
+
+    'PSC-116: rejects private key content in dedicated suite result dataset',
+
+    t => {
+
+        const stage = createWorkspace(t);
+
+        writeFile(
+
+            stage,
+
+            'data/suite-result-views.json',
+
+            JSON.stringify({
+
+                schemaVersion: '1.0.0',
+
+                available: true,
+
+                suites: [
+
+                    {
+
+                        suiteId: 'reporting-portal',
+
+                        tests: [
+
+                            {
+
+                                testCaseId: 'RPD-001',
+
+                                title: '-----BEGIN PRIVATE KEY-----',
+
+                                module: 'Portal Regression',
+
+                                status: 'FAILED'
+                            }
+                        ]
+                    }
+                ]
+            })
+        );
+
+        const result =
+            inspectPublicationFiles({ stage });
+
+        assert.equal(
+            result.valid,
+            false
+        );
+
+        assert.ok(
+
+            result.findings.some(
+
+                finding =>
+                    finding.rule === 'PRIVATE_KEY'
+            ),
+
+            'Private key content must be detected.'
+        );
+    }
+);
+
+// ==========================================
+// NORMALIZED INDIVIDUAL RESULT ARTIFACT SECURITY
+// ==========================================
+
+test(
+
+    'PSC-117: rejects sensitive content in normalized individual result artifact',
+
+    t => {
+
+        const result = runSuiteArtifactScanner(t, {
+
+            'individual-test-results.json':
+
+                JSON.stringify({
+
+                    schemaVersion: '1.0.0',
+
+                    suiteId: 'end-to-end',
+
+                    runner: 'PLAYWRIGHT',
+
+                    tests: [
+
+                        {
+
+                            testCaseId: 'SD-001',
+
+                            testCaseIds: ['SD-001'],
+
+                            status: 'FAILED',
+
+                            durationMs: 1000,
+
+                            error: 'ghp_' + 'A'.repeat(36)
+                        }
+                    ]
+                })
+        });
+
+        assert.equal(
+            result.status,
+            1
+        );
+
+        assert.match(
+
+            result.stderr,
+
+            /Official suite artifact security validation FAILED/
+        );
+    }
+);
+
+test(
+
+    'PSC-118: accepts safe normalized individual result artifact',
+
+    t => {
+
+        const result = runSuiteArtifactScanner(t, {
+
+            'individual-test-results.json':
+
+                JSON.stringify({
+
+                    schemaVersion: '1.0.0',
+
+                    suiteId: 'end-to-end',
+
+                    runner: 'PLAYWRIGHT',
+
+                    identity: {
+
+                        publicationId: 'qa-framework-123-1',
+
+                        repository: REPOSITORY,
+
+                        runId: '123',
+
+                        runAttempt: '1',
+
+                        commitSha: SHA,
+
+                        executionType: 'SCHEDULED',
+
+                        releaseTag: null
+                    },
+
+                    tests: [
+
+                        {
+
+                            testCaseId: 'SD-001',
+
+                            testCaseIds: ['SD-001'],
+
+                            status: 'PASSED',
+
+                            durationMs: 1000
+                        },
+
+                        {
+
+                            testCaseId: 'SD-002',
+
+                            testCaseIds: ['SD-002'],
+
+                            status: 'FAILED',
+
+                            durationMs: 1500
+                        }
+                    ]
+                })
+        });
+
+        assert.equal(
+
+            result.status,
+
+            0,
+
+            result.stderr
+        );
+
+        assert.match(
+
+            result.stdout,
+
+            /Official suite artifact security validation passed/
+        );
+    }
+);
