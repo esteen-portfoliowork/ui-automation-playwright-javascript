@@ -27,18 +27,18 @@ on:
     branches:
       - main
     paths:
+      - '.github/config/**'
+      - '.github/scripts/core/reporting-portal-results.js'
+      - '.github/scripts/reporting/generate-multi-suite-dashboard.mjs'
+      - '.github/scripts/reporting/generate-reporting-portal-report.js'
+      - '.github/scripts/validation/**'
+      - '.github/workflows/dashboard-validation.yml'
+      - 'config/**'
       - 'site/**'
       - 'tests/reporting-portal/**'
       - 'playwright.dashboard.config.js'
-      - '.github/scripts/reporting/generate-multi-suite-dashboard.mjs'
       - 'package.json'
       - 'package-lock.json'
-      - '.github/workflows/dashboard-validation.yml'
-      - '.github/scripts/validation/**'
-      - '.github/scripts/core/reporting-portal-results.js'
-      - '.github/scripts/reporting/generate-reporting-portal-report.js'
-      - '.github/config/**'
-      - 'config/**'
 
   workflow_dispatch:
     inputs:
@@ -55,6 +55,7 @@ on:
             - availability
             - responsive
             - multi-suite
+            - suite-results
 
       execution_mode:
         description: Browser execution mode
@@ -161,6 +162,10 @@ jobs:
 
             multi-suite)
               CMD+=(--grep "MSP-")
+              ;;
+
+            suite-results)
+              CMD+=(--grep "SVP-")
               ;;
 
             *)
