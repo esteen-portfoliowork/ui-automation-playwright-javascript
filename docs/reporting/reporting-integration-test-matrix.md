@@ -119,3 +119,18 @@ and cause official suite enforcement to fail.
 | Security and isolation | SVGI-017–020 | Private metadata, missing staged data, stale attempts and cancellation |
 
 Total additional integration tests: 20.
+
+### Dedicated Suite Result Views Integration
+
+| Test group | Test IDs | Test count |
+|---|---|---:|
+| Playwright individual result extraction | SVI-001–004 | 4 |
+| Node.js individual result integration | SVI-005–007 | 3 |
+| Additional metric reconciliation | SVI-012–013 | 2 |
+| Dedicated publication integration | SVGI-001–020 | 20 |
+| Total | | 29 |
+
+Publication integration tests validate staged publication
+behavior. Deployment ownership tests separately enforce
+the workflow guards that prevent invalid evidence from
+replacing the deployed website.

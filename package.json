@@ -54,6 +54,8 @@
     "test:suite-history": "node --test .github/scripts/tests/suite-history.test.js",
     "test:suite-reporting-contract": "node --test .github/scripts/tests/suite-reporting-contract.test.js",
     "test:suite-result-views": "node --test .github/scripts/tests/suite-result-views.test.js",
+    "test:suite-result-views:integration": "node --test tests/reporting-integration/suite-result-views.test.js",
+    "test:suite-result-views:integration:all": "node --test --test-concurrency=1 tests/reporting-integration/suite-result-views.test.js tests/reporting-integration/suite-result-views-publication.test.js",
     "test:suite-result-views:portal": "playwright test --config=playwright.dashboard.config.js tests/reporting-portal/suite-result-views.spec.js",
     "test:suite-result-views:publication": "node --test tests/reporting-integration/suite-result-views-publication.test.js",
     "test:unit": "node .github/scripts/testing/run-unit-tests.js",

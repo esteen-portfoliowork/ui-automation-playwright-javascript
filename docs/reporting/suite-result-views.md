@@ -403,3 +403,78 @@ security enforcement and historical persistence protection.
 ### Local Validation
 
     node --test .github/scripts/tests/pages-deployment-ownership.test.js
+
+## Reporting Integration Validation
+
+Dedicated suite result views are validated through
+Node.js reporting integration tests.
+
+### Integration Test Files
+
+- tests/reporting-integration/suite-result-views.test.js
+- tests/reporting-integration/suite-result-views-publication.test.js
+
+### Result Extraction and Reconciliation
+
+| Test IDs | Coverage |
+|---|---|
+| SVI-001–004 | Playwright result extraction and normalization |
+| SVI-005 | Node.js individual result reconciliation |
+| SVI-006 | Nested Node.js suite container exclusion |
+| SVI-007 | Skipped, cancelled and TODO status preservation |
+| SVI-012 | Inconsistent Node.js metric rejection |
+| SVI-013 | Playwright result and metric reconciliation |
+
+### Publication Integration
+
+The SVGI-001–020 test group validates:
+
+- Current-attempt artifact selection.
+- Official execution identity.
+- Dedicated dataset generation.
+- Missing and inconsistent evidence rejection.
+- Staged dataset verification.
+- Modified dataset rejection.
+- Verification without dataset modification.
+- Preservation of existing staged data after failed generation.
+- Public metadata protection.
+- Unsupported schema rejection.
+- Cancelled execution rejection.
+
+The originally proposed SVI-008–011 scenarios are
+covered by the existing SVGI publication integration
+tests and deployment ownership tests.
+
+### Test Isolation
+
+Integration tests use controlled fixtures and temporary
+workspaces.
+
+The Node.js reporter integration fixture executes in
+an isolated child process.
+
+Temporary test artifacts are removed after execution.
+
+Integration tests do not modify production reporting
+datasets, deployed GitHub Pages content or persistent
+historical reporting storage.
+
+### Local Execution
+
+```bash
+npm run test:suite-result-views:integration
+npm run test:suite-result-views:publication
+npm run test:suite-result-views:integration:all
+```
+
+### Official Execution
+
+The integration tests are discovered automatically by
+the Reporting Integration official suite.
+
+Approved public test metadata is maintained in:
+
+.github/config/public-test-catalog.json
+
+The integration tests are not registered in the
+centralized local unit test configuration.
