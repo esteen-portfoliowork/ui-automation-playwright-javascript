@@ -74,15 +74,17 @@ const EXCLUDED_DIRECTORIES = [
 const REQUIRED_JSON_FILES = [
     'package.json',
     'package-lock.json',
-    '.github/config/quality-gates.json',
-    '.github/config/release-governance.json',
-    '.github/config/official-reporting.json',
-    '.github/config/reporting-suites.json',
     '.github/config/historical-retention.json',
+    '.github/config/official-reporting.json',
+    '.github/config/public-test-catalog.json',
+    '.github/config/quality-gates.json',
     '.github/config/release-archives.json',
+    '.github/config/release-governance.json',
+    '.github/config/reporting-suites.json',
     'site/assets/js/package.json',
+    'site/data/multi-suite-dashboard.json',
     'site/data/release-archives.json',
-    'site/data/multi-suite-dashboard.json'
+    'site/data/suite-result-views.json'
 ];
 
 // ---------- JSON Configuration Directories ----------
