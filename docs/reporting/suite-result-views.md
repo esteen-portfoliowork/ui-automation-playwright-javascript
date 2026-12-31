@@ -534,3 +534,52 @@ individual test evidence from being published.
 
 Publication evidence regression coverage includes
 PVE-026 through PVE-033.
+
+## Continuous Integration Validation
+
+Dedicated Suite Result Views are validated through
+the existing GitHub Actions workflows.
+
+### Local Unit Validation
+
+The Windows Local Unit Validation workflow executes
+the centralized unit test configuration.
+
+Coverage includes individual result normalization,
+dataset generation, workflow ownership, publication
+evidence validation and publication security.
+
+### Reporting Integration Validation
+
+Reporting Integration tests are automatically
+discovered from tests/reporting-integration/.
+
+Coverage includes native result extraction,
+metric reconciliation, dataset generation,
+publication rejection and staged evidence integrity.
+
+### Dashboard Regression Validation
+
+Dashboard regression tests are executed using
+playwright.dashboard.config.js.
+
+The workflow supports the suite-results manual
+execution scope for targeted SVP regression tests.
+
+The all scope includes dedicated result views and
+existing dashboard regression coverage.
+
+### Official Reporting Execution
+
+Scheduled and release-tag executions include the
+Reporting Integration and Reporting Portal suites.
+
+Normalized individual test evidence is validated
+before official artifact upload.
+
+Dedicated result datasets must pass mandatory
+generation, verification, publication evidence
+and security checks before GitHub Pages deployment.
+
+Development validation workflows do not perform
+official website publication.
