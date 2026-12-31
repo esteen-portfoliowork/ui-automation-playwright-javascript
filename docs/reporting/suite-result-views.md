@@ -478,3 +478,59 @@ Approved public test metadata is maintained in:
 
 The integration tests are not registered in the
 centralized local unit test configuration.
+
+## Existing Feature Regression Protection
+
+Dedicated suite result views must not regress existing
+reporting functionality.
+
+Regression validation includes:
+
+- Centralized multi-suite dashboard metrics.
+- Existing application analytics.
+- Detailed report navigation.
+- Official execution identity.
+- Historical report protection.
+- GitHub Pages deployment ownership.
+- Publication security.
+- Structured Node.js reporting.
+- Frontend contract validation.
+
+### Security Regression Coverage
+
+PSC-113–118 validate dedicated result dataset and
+normalized artifact security.
+
+### Centralized Dashboard Navigation
+
+MSP-013–016 validate navigation from centralized suite
+cards to dedicated suite result views, including
+unavailable suite states.
+
+Existing test identifiers are preserved to maintain
+consistent reporting and test traceability.
+
+## Native Evidence Reconciliation
+
+Before official publication, normalized individual
+test results are independently reconciled against
+the original native test reports.
+
+Playwright evidence is reconstructed from native
+Playwright JSON results.
+
+Reporting Integration evidence is reconstructed
+from structured Node.js test results.
+
+Execution identity, test identifiers, statuses,
+durations and normalized fields must match.
+
+The staged dedicated result dataset is subsequently
+verified using the dedicated result generator in
+check-only mode.
+
+These validation layers prevent inconsistent
+individual test evidence from being published.
+
+Publication evidence regression coverage includes
+PVE-026 through PVE-033.

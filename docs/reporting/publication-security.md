@@ -976,3 +976,55 @@ operations.
 
 Deployment ownership regression tests enforce these
 workflow requirements.
+
+## Dedicated Suite Result Publication Security
+
+Dedicated test suite result views are protected by
+security validation at two stages of official reporting.
+
+### Normalized Suite Artifact Security
+
+Before official suite artifacts are uploaded, the
+suite artifact security scanner inspects the generated
+individual-test-results.json file.
+
+Sensitive content must prevent artifact publication.
+
+Ordinary failed-test results remain eligible when their
+execution identity, evidence and security checks are valid.
+
+### Final Publication Security
+
+The staged data/suite-result-views.json dataset is
+included in the final publication security inspection.
+
+The dataset must not contain:
+
+- GitHub access tokens.
+- Bearer tokens.
+- Private key content.
+- Other prohibited sensitive information.
+
+Only approved public test metadata should be included
+in dedicated result views.
+
+### Regression Coverage
+
+| Test ID | Security scenario |
+|---|---|
+| PSC-113 | Accepts safe dedicated result data |
+| PSC-114 | Rejects GitHub token content |
+| PSC-115 | Rejects bearer token content |
+| PSC-116 | Rejects private key content |
+| PSC-117 | Rejects sensitive normalized artifacts |
+| PSC-118 | Accepts safe normalized artifacts |
+
+These tests use synthetic security fixtures and
+temporary workspaces.
+
+Security scanning does not replace execution identity,
+schema, metric reconciliation or publication evidence
+validation.
+
+A failed mandatory security validation prevents the
+new publication from proceeding.
