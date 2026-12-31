@@ -1378,3 +1378,135 @@ test(
         );
     }
 );
+
+// ---------- Dedicated Reporting Symbolic Link Protection ----------
+
+test(
+
+    'UPV-031: rejects symbolic link replacing dedicated suite result dataset',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        const target = path.join(
+
+            fixture.stage,
+
+            'data/suite-result-views.json'
+        );
+
+        const linkedFile = path.join(
+
+            path.dirname(fixture.stage),
+
+            'linked-suite-result-views.json'
+        );
+
+        fs.renameSync(
+            target,
+            linkedFile
+        );
+
+        try {
+
+            fs.symlinkSync(
+                linkedFile,
+                target,
+                'file'
+            );
+
+        } catch (error) {
+
+            if ([
+
+                'EPERM',
+                'EACCES',
+                'ENOSYS',
+                'ENOTSUP'
+
+            ].includes(error.code)) {
+
+                t.skip(
+                    'Symbolic link creation is unavailable.'
+                );
+
+                return;
+            }
+
+            throw error;
+        }
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Unsafe publication entry/
+        );
+    }
+);
+
+test(
+
+    'UPV-032: rejects symbolic link replacing dedicated suite result renderer',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        const target = path.join(
+
+            fixture.stage,
+
+            'assets/js/dashboard/suite-result-views.js'
+        );
+
+        const linkedFile = path.join(
+
+            path.dirname(fixture.stage),
+
+            'linked-suite-result-views.js'
+        );
+
+        fs.renameSync(
+            target,
+            linkedFile
+        );
+
+        try {
+
+            fs.symlinkSync(
+                linkedFile,
+                target,
+                'file'
+            );
+
+        } catch (error) {
+
+            if ([
+
+                'EPERM',
+                'EACCES',
+                'ENOSYS',
+                'ENOTSUP'
+
+            ].includes(error.code)) {
+
+                t.skip(
+                    'Symbolic link creation is unavailable.'
+                );
+
+                return;
+            }
+
+            throw error;
+        }
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Unsafe publication entry/
+        );
+    }
+);
