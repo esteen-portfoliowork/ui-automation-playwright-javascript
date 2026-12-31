@@ -42,6 +42,8 @@ jobs:
 
     steps:
 
+      # ---------- Repository Preparation ----------
+
       - name: 📥 Checkout Repository
         uses: actions/checkout@v4
 
@@ -54,6 +56,8 @@ jobs:
       - name: 📦 Install Dependencies
         run: npm ci
 
+      # ---------- Unit Test Execution ----------
+
       - name: ▶️ Execute One-Click Local Validation
         id: local_validation
         shell: cmd
@@ -61,7 +65,10 @@ jobs:
           call run-local-unit-tests.bat --no-pause
           exit /b %ERRORLEVEL%
 
+      # ---------- Diagnostic Artifacts ----------
+
       - name: 📄 Upload Local Unit Test Results
+        id: upload_local_results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
@@ -70,11 +77,15 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      # ---------- Execution Summary ----------
+
       - name: 📝 Generate Local Validation Summary
         if: ${{ !cancelled() }}
         shell: bash
         env:
           VALIDATION_OUTCOME: ${{ steps.local_validation.outcome }}
+          ARTIFACT_OUTCOME: ${{ steps.upload_local_results.outcome }}
+          ARTIFACT_URL: ${{ steps.upload_local_results.outputs.artifact-url }}
         run: |
           {
             echo "## 🧪 Windows Local Unit Validation"
@@ -82,8 +93,15 @@ jobs:
             echo "| Execution Information | Value |"
             echo "|---|---|"
             echo "| Workflow Run | $GITHUB_RUN_NUMBER |"
+            echo "| Run Attempt | $GITHUB_RUN_ATTEMPT |"
             echo "| Runner OS | $RUNNER_OS |"
             echo "| Node.js Version | $(node -v) |"
             echo "| Execution Result | $VALIDATION_OUTCOME |"
+            echo "| Artifact Upload | $ARTIFACT_OUTCOME |"
             echo ""
+
+            if [[ -n "$ARTIFACT_URL" ]]; then
+              echo "[Download Local Unit Test Results]($ARTIFACT_URL)"
+            fi
+
           } >> "$GITHUB_STEP_SUMMARY"
