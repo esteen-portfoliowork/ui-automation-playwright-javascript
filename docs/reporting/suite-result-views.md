@@ -355,3 +355,51 @@ Approved test metadata is maintained in:
 Regression tests use controlled fixtures and do not
 modify production reporting datasets or historical
 reporting storage.
+
+## Deployment Ownership and Publication Protection
+
+Dedicated suite result views are generated and verified
+by the authoritative official reporting workflow.
+
+The implementation does not introduce a separate GitHub
+Pages deployment workflow.
+
+### Mandatory Publication Protection
+
+Dedicated suite result generation must:
+
+- Follow archive integrity validation.
+- Follow centralized multi-suite dashboard generation.
+- Precede unified publication evidence validation.
+- Generate the dataset inside the Pages staging directory.
+- Fail when required official evidence is unavailable.
+
+Dedicated suite result verification must:
+
+- Follow final Pages validation.
+- Follow centralized dashboard verification.
+- Execute in check mode.
+- Preserve the existing staged dataset.
+- Precede final publication security validation.
+- Precede Pages artifact upload and deployment.
+
+Successful generation and verification are mandatory for:
+
+- Pages artifact upload.
+- Publication recovery artifact upload.
+- GitHub Pages deployment.
+- Historical Allure persistence.
+
+### Deployment Ownership Tests
+
+Test file:
+
+.github/scripts/tests/pages-deployment-ownership.test.js
+
+The PDO and DSV test groups validate deployment ownership,
+workflow ordering, mandatory publication conditions,
+security enforcement and historical persistence protection.
+
+### Local Validation
+
+    node --test .github/scripts/tests/pages-deployment-ownership.test.js

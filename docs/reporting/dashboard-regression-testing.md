@@ -123,3 +123,22 @@ All controlled browser fixtures are identified
 using the FIXTURE data-source annotation.
 
 Test IDs: MSP-001 to MSP-012.
+
+### Dedicated Suite Result Views
+
+| Test IDs | Coverage |
+|---|---|
+| SVP-001–004 | Dedicated views and failure review |
+| SVP-005–010 | Suite-specific filtering |
+| SVP-011–012 | Detailed report navigation |
+| SVP-013–018 | Availability, metrics and public safety |
+| SVP-019–026 | Responsive design and accessibility |
+| SVP-027–028 | Multiple test case IDs |
+| SVP-029–036 | Refresh, navigation and timeout recovery |
+| SVP-037–039 | Official evidence reconciliation |
+| SVP-040–041 | Duplicate evidence protection |
+| SVP-042–044 | Dataset and runner contract validation |
+| SVP-045–046 | Runner metrics and public metadata |
+| SVP-047–048 | Network and dataset failure recovery |
+
+Total dedicated suite regression tests: 48.

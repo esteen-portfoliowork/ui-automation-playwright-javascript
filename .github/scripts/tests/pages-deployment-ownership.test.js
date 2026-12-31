@@ -1209,7 +1209,7 @@ test(
 
 test(
 
-    'PDO-019: artifact upload requires successful security validation',
+    'PDO-019: artifact upload requires validated individual results and security validation',
 
     () => {
 
@@ -2231,31 +2231,42 @@ test(
         const step = getParsedPublicationStep(
 
             'generate_suite_result_views'
+        );
 
+        assert.equal(
+
+            typeof step.run,
+
+            'string',
+
+            'Dedicated suite views generation script is missing.'
         );
 
         assert.match(
 
             step.run,
 
-            /node\s+\.github\/scripts\/reporting\/generate-suite-result-views\.js\s*(?:\r?\n|$)/
+            /^[ \t]*node[ \t]+\.github\/scripts\/reporting\/generate-suite-result-views\.js[ \t]*\r?$/m,
 
+            'Dedicated suite views generation command is incorrect.'
         );
 
         assert.match(
 
             step.run,
 
-            /official-reporting-results\/pages\/data\/suite-result-views\.json/
+            /official-reporting-results\/pages\/data\/suite-result-views\.json/,
 
+            'Dedicated suite views must be generated inside the Pages staging directory.'
         );
 
         assert.doesNotMatch(
 
             step.run,
 
-            /generate-suite-result-views\.js\s+--check/
+            /generate-suite-result-views\.js\s+--check/,
 
+            'Generation must not execute in verification mode.'
         );
     }
 );
@@ -2317,15 +2328,33 @@ test(
         const step = getParsedPublicationStep(
 
             'verify_suite_result_views'
+        );
 
+        assert.equal(
+
+            typeof step.run,
+
+            'string',
+
+            'Dedicated suite views verification script is missing.'
         );
 
         assert.match(
 
             step.run,
 
-            /node\s+\.github\/scripts\/reporting\/generate-suite-result-views\.js\s+--check/
+            /^[ \t]*node[ \t]+\.github\/scripts\/reporting\/generate-suite-result-views\.js[ \t]+--check[ \t]*\r?$/m,
 
+            'Staged suite result views must be verified in check mode.'
+        );
+
+        assert.doesNotMatch(
+
+            step.run,
+
+            /^[ \t]*node[ \t]+\.github\/scripts\/reporting\/generate-suite-result-views\.js[ \t]*\r?$/m,
+
+            'Verification must not regenerate the staged dataset.'
         );
     }
 );
@@ -2875,6 +2904,173 @@ test(
 
             /Dedicated Suite Result Views Verification/
 
+        );
+    }
+);
+
+// ==========================================
+// REUSABLE SUITE INDIVIDUAL RESULT PROTECTION
+// ==========================================
+
+test(
+
+    'DSV-023: individual result validation precedes security and artifact upload',
+
+    () => {
+
+        const workflow =
+            getReusableSuiteWorkflow();
+
+        const validation =
+            getReusableSuiteStep(
+
+                'individual_results_validation'
+            );
+
+        const security =
+            getReusableSuiteStep(
+
+                'suite_artifact_security'
+            );
+
+        const upload =
+            getReusableSuiteStep(
+
+                'upload_suite_results'
+            );
+
+        const validationIndex =
+            workflow.indexOf(validation);
+
+        const securityIndex =
+            workflow.indexOf(security);
+
+        const uploadIndex =
+            workflow.indexOf(upload);
+
+        assert.ok(
+
+            validationIndex >= 0,
+
+            'Individual result validation is missing.'
+        );
+
+        assert.ok(
+
+            validationIndex < securityIndex,
+
+            'Individual results must be validated before artifact security inspection.'
+        );
+
+        assert.ok(
+
+            securityIndex < uploadIndex,
+
+            'Artifact upload must follow security validation.'
+        );
+    }
+);
+
+test(
+
+    'DSV-024: individual result validation cannot ignore failures',
+
+    () => {
+
+        const step =
+            getReusableSuiteStep(
+
+                'individual_results_validation'
+            );
+
+        assert.doesNotMatch(
+
+            step,
+
+            /^\s*continue-on-error:\s*(?!false\s*$).+/m,
+
+            'Individual result validation must not ignore failures.'
+        );
+
+        assert.match(
+
+            step,
+
+            /set -euo pipefail/,
+
+            'Individual result validation must stop on command failure.'
+        );
+
+        assert.doesNotMatch(
+
+            step,
+
+            /\|\|\s*(?:true|exit\s+0)\b/,
+
+            'Individual result validation must not suppress command failures.'
+        );
+
+        assert.match(
+
+            step,
+
+            /individual-test-results\.json/,
+
+            'Individual result validation must inspect the normalized test evidence.'
+        );
+    }
+);
+
+test(
+
+    'DSV-025: suite artifact security requires validated individual results',
+
+    () => {
+
+        const workflow = YAML.parse(
+
+            getReusableSuiteWorkflow()
+        );
+
+        const steps = Object.values(
+
+            workflow.jobs || {}
+
+        ).flatMap(job => job.steps || []);
+
+        const matches = steps.filter(
+
+            step => step.id === 'suite_artifact_security'
+        );
+
+        assert.equal(
+
+            matches.length,
+
+            1,
+
+            'Expected exactly one suite artifact security step.'
+        );
+
+        const condition =
+            normalizeWorkflowCondition(matches[0].if);
+
+        assert.match(
+
+            condition,
+
+            /steps\.individual_results_validation\.outcome\s*==\s*'success'/,
+
+            'Artifact security must require successful individual result validation.'
+        );
+
+        assert.match(
+
+            condition,
+
+            /steps\.detailed_report\.outcome\s*==\s*'success'/,
+
+            'Artifact security must require a successfully generated detailed report.'
         );
     }
 );

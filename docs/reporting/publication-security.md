@@ -954,3 +954,25 @@ Where supported, the repository enables:
 Repository security settings must be reviewed whenever
 deployment permissions, reporting workflows, or
 historical storage mechanisms change.
+
+### Individual Test Result Evidence Protection
+
+Normalized individual test result evidence must be
+validated before reusable official suite artifacts
+are uploaded.
+
+The validation checks execution identity, supported
+runner and status values, normalized result structure
+and reconciliation with official suite metrics.
+
+The authoritative publication workflow must generate
+and independently verify the dedicated suite result
+dataset before public security inspection.
+
+Unsuccessful individual result validation, dedicated
+dataset generation or dedicated dataset verification
+must prevent the corresponding protected publication
+operations.
+
+Deployment ownership regression tests enforce these
+workflow requirements.
