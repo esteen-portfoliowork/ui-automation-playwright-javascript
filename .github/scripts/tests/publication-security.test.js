@@ -47,6 +47,8 @@ const REQUIRED_PUBLICATION_GUARDS = Object.freeze([
 
     "steps.generate_suite_result_views.outcome == 'success'",
 
+    "steps.generate_historical_execution_views.outcome == 'success'",
+
     "steps.publication_evidence_validation.outcome == 'success'",
 
     "steps.archive_integrity_validation.outcome == 'success'",
@@ -54,6 +56,8 @@ const REQUIRED_PUBLICATION_GUARDS = Object.freeze([
     "steps.verify_multi_suite_dashboard.outcome == 'success'",
 
     "steps.verify_suite_result_views.outcome == 'success'",
+
+    "steps.verify_historical_execution_views.outcome == 'success'",
 
     "steps.publication_security.outcome == 'success'"
 
@@ -5679,6 +5683,161 @@ test(
             result.stdout,
 
             /Official suite artifact security validation passed/
+        );
+    }
+);
+
+// ==========================================
+// HISTORICAL EXECUTION DATASET SECURITY
+// ==========================================
+
+test(
+
+    'PSC-119: safe historical execution dataset is permitted',
+
+    t => {
+
+        const stage = createWorkspace(t);
+
+        writeFile(
+
+            stage,
+
+            'data/historical-executions.json',
+
+            JSON.stringify({
+
+                schemaVersion: '1.0.0',
+
+                available: false,
+
+                execution: null,
+
+                historyUpdatedAt: null,
+
+                executions: []
+
+            })
+
+        );
+
+        const result =
+            inspectPublicationFiles({ stage });
+
+        assert.equal(
+            result.valid,
+            true
+        );
+
+        assert.equal(
+            result.findingCount,
+            0
+        );
+    }
+);
+
+test(
+
+    'PSC-120: rejects sensitive token content in historical execution dataset',
+
+    t => {
+
+        const stage = createWorkspace(t);
+
+        writeFile(
+
+            stage,
+
+            'data/historical-executions.json',
+
+            JSON.stringify({
+
+                schemaVersion: '1.0.0',
+
+                executions: [
+
+                    {
+
+                        diagnostic: 'ghp_' + 'A'.repeat(36)
+
+                    }
+
+                ]
+
+            })
+
+        );
+
+        const result =
+            inspectPublicationFiles({ stage });
+
+        assert.equal(
+            result.valid,
+            false
+        );
+
+        assert.ok(
+
+            result.findings.some(
+
+                finding =>
+                    finding.rule === 'GITHUB_TOKEN'
+
+            )
+
+        );
+    }
+);
+
+test(
+
+    'PSC-121: rejects private key content in historical execution dataset',
+
+    t => {
+
+        const stage = createWorkspace(t);
+
+        writeFile(
+
+            stage,
+
+            'data/historical-executions.json',
+
+            JSON.stringify({
+
+                schemaVersion: '1.0.0',
+
+                executions: [
+
+                    {
+
+                        diagnostic: '-----BEGIN PRIVATE KEY-----'
+
+                    }
+
+                ]
+
+            })
+
+        );
+
+        const result =
+            inspectPublicationFiles({ stage });
+
+        assert.equal(
+            result.valid,
+            false
+        );
+
+        assert.ok(
+
+            result.findings.some(
+
+                finding =>
+                    finding.rule === 'PRIVATE_KEY'
+
+            )
+
         );
     }
 );
