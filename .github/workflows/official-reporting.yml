@@ -668,7 +668,7 @@ jobs:
             # ---------- Shared Execution Context ----------
 
             - name: 📥 Download Official Execution Context
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@v8
               with:
                 name: official-execution-context-attempt-${{ github.run_attempt }}
                 path: official-reporting-results
@@ -795,7 +795,7 @@ jobs:
             - name: 📥 Download Official Suite Results
               id: download_suite_results
               continue-on-error: true
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@v8
               with:
                 pattern: official-suite-*-attempt-${{ github.run_attempt }}
                 path: official-reporting-results/downloaded-suites
@@ -1067,7 +1067,7 @@ jobs:
                 node-version: 22
 
             - name: 📥 Download Current Attempt Manifest
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@v8
               with:
                 name: official-multi-suite-manifest-attempt-${{ github.run_attempt }}
                 path: official-reporting-results
@@ -1366,20 +1366,20 @@ jobs:
             # ---------- Official Publication Artifacts ----------
 
             - name: 📥 Download Verified Manifest
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@v8
               with:
                 name: official-multi-suite-manifest-attempt-${{ github.run_attempt }}
                 path: official-reporting-results
 
             - name: 📥 Download Current Attempt Suite Reports
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@v8
               with:
                 pattern: official-suite-*-attempt-${{ github.run_attempt }}
                 path: official-reporting-results/downloaded-suites
                 merge-multiple: false
 
             - name: 📥 Download Release Archive Catalog
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@v8
               with:
                 name: official-release-archives-attempt-${{ github.run_attempt }}
                 path: official-reporting-results/release-archives
@@ -1388,14 +1388,14 @@ jobs:
 
             - name: 📥 Download Publication History Snapshot
               id: download_publication_history_snapshot
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@v8
               with:
                 name: official-publication-history-snapshot-attempt-${{ github.run_attempt }}
                 path: official-reporting-results/publication-history-snapshot
 
             - name: 📥 Download Official Multi-Suite Historical Trends
               id: download_suite_historical_trends
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@v8
               with:
                 name: official-suite-historical-trends-attempt-${{ github.run_attempt }}
                 path: official-reporting-results/historical-trends
