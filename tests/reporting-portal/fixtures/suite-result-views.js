@@ -499,6 +499,26 @@ function synchronizeDashboardEvidence(
 
         : null;
 
+    // ---------- Synchronized Overall Metrics ----------
+
+    const overallStatus =
+
+        dashboard.suites.some(
+
+            suite => suite.status === 'FAILED'
+
+        )
+
+            ? 'FAILED'
+
+            : 'PASSED';
+
+    const successful =
+
+        totals.passed +
+
+        totals.playwrightFlaky;
+
     dashboard.overall = {
 
         ...dashboard.overall,
@@ -508,17 +528,13 @@ function synchronizeDashboardEvidence(
         availableSuites:
             dashboard.suites.length,
 
-        status:
+        status: overallStatus,
 
-            dashboard.suites.some(
+        ...totals,
 
-                suite => suite.status === 'FAILED'
+        successful,
 
-            )
-
-                ? 'FAILED'
-
-                : 'PASSED',
+        passRate,
 
         metrics: {
 
@@ -526,13 +542,14 @@ function synchronizeDashboardEvidence(
 
             ...totals,
 
+            successful,
+
             passRate
-
         }
-
     };
 
     return dashboard;
+
 }
 
 /// ---------- Paired Official Reporting Fixtures ----------

@@ -13,6 +13,7 @@ This document describes the normalized application dashboard and official multi-
 | `data/suite-result-views.json` | generate-suite-result-views.js | Public individual test results |
 | `data/detailed-reports.json` | prepare-official-report-site.js | Validated detailed report navigation |
 | `data/release-archives.json` | Release archive reporting | Historical release summaries |
+| `data/historical-executions.json` | generate-historical-execution-views.mjs | Retained scheduled and release-tag executions, suite metrics and archived report navigation |
 
 Never substitute fixtures for unavailable production data. The independent official datasets extend the legacy contract; they do not mix framework regression results into application quality metrics.
 
@@ -232,10 +233,180 @@ A report URL must match the suite's allowed project-relative destination:
 - `reports/reporting-integration/index.html`
 - `reports/reporting-portal/index.html`
 
-## 7. Availability and verification
+## 7. Availability and Verification
 
-Missing or invalid official data is unavailable, not zero. The browser independently validates official summaries and dedicated views without fabricating results. Filtering rows cannot alter authoritative metrics.
+Missing or invalid official data is unavailable, not zero.
 
-Publication requires generation and read-only verification of both official datasets, source evidence reconciliation, required file validation and final security inspection. Check mode rejects modification rather than silently regenerating staged data. Invalid evidence blocks deployment; previously deployed content remains intact when rejection occurs before deployment.
+The browser independently validates application analytics, official multi-suite summaries, dedicated suite result views, and historical execution datasets without fabricating results.
 
-See [Dedicated Test Suite Result Views](suite-result-views.md), [Reporting Source Mapping](reporting-source-mapping.md), [Dashboard Architecture](dashboard-architecture.md) and [Publication Security](publication-security.md).
+Filtering displayed records cannot alter authoritative reporting metrics.
+
+Publication requires successful generation and read-only verification of:
+
+- The official multi-suite dashboard and verified application projection.
+- Dedicated suite result views.
+- Historical execution and release reporting views.
+
+Source evidence reconciliation, required file validation, archive integrity validation, and final publication security inspection remain mandatory.
+
+Check mode reconstructs expected datasets from validated source evidence and rejects unauthorized modifications rather than silently regenerating staged data.
+
+Invalid evidence blocks deployment. Previously deployed content remains intact when rejection occurs before deployment.
+
+See [Dedicated Test Suite Result Views](suite-result-views.md), [Historical Execution and Release Reporting Views](historical-execution-views.md), [Reporting Source Mapping](reporting-source-mapping.md), [Dashboard Architecture](dashboard-architecture.md), and [Publication Security](publication-security.md).
+
+## 8. Historical Execution Views Dataset
+
+### 8.1 Purpose
+
+The historical execution dataset provides a validated public projection of retained official scheduled and release-tag executions.
+
+The dataset supports historical execution navigation, release selection, suite-specific analysis, historical metric visualization, and archived detailed report navigation.
+
+Historical reporting does not replace current execution reporting, release archive reporting, Test Stability Index calculations, or release governance.
+
+### 8.2 Dataset Configuration
+
+| Component | Location |
+|---|---|
+| Published dataset | `data/historical-executions.json` |
+| Local placeholder | `site/data/historical-executions.json` |
+| Staged dataset | `official-reporting-results/pages/data/historical-executions.json` |
+| Dataset generator | `.github/scripts/reporting/generate-historical-execution-views.mjs` |
+| Frontend contract | `site/assets/js/dashboard/historical-execution-contract.js` |
+| Frontend renderer | `site/assets/js/dashboard/historical-execution-views.js` |
+| Schema version | `1.0.0` |
+
+### 8.3 Root Contract
+
+| Field | Type | Description |
+|---|---|---|
+| schemaVersion | string | Historical dataset contract version |
+| available | boolean | Dataset availability |
+| execution | object or null | Current official publication identity |
+| historyUpdatedAt | string or null | Retained historical snapshot timestamp |
+| executions | array | Retained historical execution records |
+
+The current publication identity does not replace the original identity of historical execution records.
+
+### 8.4 Historical Execution Record
+
+| Field | Type | Description |
+|---|---|---|
+| publicationId | string | Original publication identifier |
+| repository | string | Trusted source repository |
+| runId | string | Original GitHub Actions run ID |
+| runAttempt | string | Original execution attempt |
+| commitSha | string | Verified source commit |
+| executionType | string | SCHEDULED or RELEASE_TAG |
+| releaseTag | string or null | Original stable release tag |
+| generatedAt | string | Historical record generation timestamp |
+| suites | array | Independent historical suite records |
+
+Historical execution identity must remain consistent with validated retained source evidence.
+
+### 8.5 Historical Suite Record
+
+| Field | Type | Description |
+|---|---|---|
+| suiteId | string | Approved official test suite identifier |
+| available | boolean | Historical suite metric availability |
+| status | string or null | Original suite execution status |
+| metrics | object or null | Retained suite execution metrics |
+| reportUrl | string or null | Validated archived detailed report URL |
+
+Supported suite identifiers:
+
+- `end-to-end`
+- `reporting-integration`
+- `reporting-portal`
+
+### 8.6 Historical Metrics
+
+| Field | Type | Description |
+|---|---|---|
+| total | integer | Total logical tests |
+| passed | integer | Passed tests excluding flaky outcomes |
+| failed | integer | Failed tests |
+| skipped | integer | Skipped tests |
+| flaky | integer or null | Playwright flaky tests |
+| cancelled | integer or null | Node.js cancelled tests |
+| todo | integer or null | Node.js TODO tests |
+| passRate | number or null | Successful outcomes as a percentage |
+| failureRate | number or null | Failed outcomes as a percentage |
+| flakyRate | number or null | Flaky outcomes as a percentage |
+| durationMs | number or null | Recorded execution duration |
+
+Runner-unsupported metrics remain null.
+
+Playwright pass rate includes flaky outcomes. Node.js pass rate uses passed outcomes. Both use total logical test inventory as the denominator.
+
+Unavailable metrics must not be converted to zero.
+
+### 8.7 Archived Report URL Contract
+
+Historical detailed report links must match the following approved relative path:
+
+`reports/history/run-<runId>-attempt-<runAttempt>/<suiteId>/index.html`
+
+Archived report links require exact identity reconciliation, including:
+
+- Repository.
+- Publication ID.
+- Run ID.
+- Run attempt.
+- Source commit.
+- Execution type.
+- Release tag.
+- Test suite.
+
+External URLs, unsafe URL schemes, path traversal, unrelated execution attempts, and unverified archived report references are not permitted as historical report URLs.
+
+Unavailable or expired archived reports use null report references.
+
+### 8.8 Unavailable Dataset
+
+The checked-in local placeholder is:
+
+```json
+{
+  "schemaVersion": "1.0.0",
+  "available": false,
+  "execution": null,
+  "historyUpdatedAt": null,
+  "executions": []
+}
+```
+
+The placeholder must not contain synthetic official historical records.
+
+An unavailable dataset is distinct from a valid available dataset containing no retained executions.
+
+### 8.9 Historical Visualization
+
+Historical reporting supports filtering by:
+
+- Execution type.
+- Test suite.
+- Release version.
+- Chart metric selection.
+
+The historical table displays all matching retained executions.
+
+Historical charts display up to the 30 most recent matching executions in chronological order.
+
+Missing metric values display N/A. Genuine measured zero values remain available.
+
+Historical visualization does not establish configuration-compatible execution comparisons or modify authoritative quality metrics.
+
+### 8.10 Validation and Security
+
+Historical dataset generation and read-only staged verification are mandatory before protected publication operations.
+
+The unified publication validator checks required files and basic dataset structure.
+
+The dedicated historical dataset generator and verification process reconcile historical identity, retained source records, metrics, archive associations, and public report references.
+
+Publication security validation remains responsible for inspecting staged public files for prohibited sensitive content.
+
+See [Historical Execution and Release Reporting Views](historical-execution-views.md) for implementation details and regression validation.

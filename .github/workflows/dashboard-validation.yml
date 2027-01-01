@@ -46,14 +46,15 @@ on:
         default: all
         type: choice
         options:
-            - all
-            - execution
-            - module-health
-            - risk-governance
-            - availability
-            - responsive
-            - multi-suite
-            - suite-results
+          - all
+          - execution
+          - module-health
+          - risk-governance
+          - availability
+          - responsive
+          - multi-suite
+          - suite-results
+          - historical-execution
 
       execution_mode:
         description: Browser execution mode
@@ -164,6 +165,10 @@ jobs:
 
             suite-results)
               CMD+=(--grep "SVP-")
+              ;;
+
+            historical-execution)
+              CMD+=(--grep "HEP-")
               ;;
 
             *)

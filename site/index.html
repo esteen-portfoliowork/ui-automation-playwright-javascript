@@ -24,7 +24,8 @@
                 <a href="#dashboard">Application Analytics</a>
                 <a href="#portal-regression-section">Portal Regression</a>
                 <a href="#allure">Detailed Reports</a>
-                <a href="#history">History</a>
+                <a href="#history">Execution History</a>
+                <a href="#release-archives">Release Archives</a>
                 <a href="#documentation">Documentation</a>
             </nav>
         </header>
@@ -34,9 +35,18 @@
                 <h2>Quality Visibility Across Every Test Execution</h2>
                 <p> Centralized test reporting, quality analytics, historical trends, and detailed Allure reports. </p>
                 <div class="hero-actions">
-                    <a href="#official-execution-summary" class="primary-button">View QA Dashboard</a>
-                    <a href="#suite-results" class="secondary-button">View Test Results</a>
-                    <a href="#allure" class="secondary-button"> Explore Detailed Reports </a>
+                    <a href="#official-execution-summary" class="primary-button">
+                        View QA Dashboard
+                    </a>
+                    <a href="#suite-results" class="secondary-button">
+                        View Test Results
+                    </a>
+                    <a href="#allure" class="secondary-button">
+                        Explore Detailed Reports
+                    </a>
+                    <a href="#history" class="secondary-button">
+                        View Execution History
+                    </a>
                 </div>
             </section>
             <!-- ==================================================
@@ -407,12 +417,87 @@
                     </p>
                 </div>
             </section>
-            <section id="history" class="section">
-                <p class="eyebrow">SCHEDULED QUALITY MONITORING</p>
-                <h2>Historical Test Trends</h2>
+            <!-- ==================================================
+                Historical Execution and Release Reporting Views
+            ================================================== -->
+            <section id="history" class="section" aria-labelledby="history-heading">
+                <p class="eyebrow">
+                    HISTORICAL QUALITY MONITORING
+                </p>
+                <h2 id="history-heading">📈 Historical Executions and Releases</h2>
+                <p class="muted">
+                    Explore retained official scheduled and release-tag
+                    executions, historical test suite metrics, quality
+                    trends, and archived detailed reports.
+                </p>
                 <div class="feature-card">
-                    <p id="history-message"> Historical reporting is awaiting scheduled execution data. </p>
-                    <p class="muted"> Only validated scheduled executions contribute to historical trend calculations. </p>
+                    <!-- Historical Reporting Availability -->
+                    <p id="history-message" role="status">
+                        Loading historical executions…
+                    </p>
+                    <!-- Historical Execution Filters -->
+                    <div id="history-controls" class="history-controls" hidden>
+                        <!-- Execution Type Filter -->
+                        <label for="history-type">
+                            Execution Type
+                            <select id="history-type">
+                                <option value="ALL">
+                                    All Official Executions
+                                </option>
+                                <option value="SCHEDULED">
+                                    Scheduled
+                                </option>
+                                <option value="RELEASE_TAG">
+                                    Release
+                                </option>
+                            </select>
+                        </label>
+                        <!-- Test Suite Filter -->
+                        <label for="history-suite">
+                            Test Suite
+                            <select id="history-suite"></select>
+                        </label>
+                        <!-- Release Version Filter -->
+                        <label for="history-release">
+                            Release Version
+                            <select id="history-release"></select>
+                        </label>
+                        <!-- Historical Chart Metric -->
+                        <label for="history-metric">
+                            Chart Metric
+                            <select id="history-metric"></select>
+                        </label>
+                    </div>
+                    <!-- Historical Metrics Scope -->
+                    <p class="muted">
+                        Charts show up to 30 matching retained official
+                        executions, not configuration-compatible
+                        quality comparisons.
+
+                        N/A means unavailable, not zero.
+                    </p>
+                    <!-- Historical Trend Visualization -->
+                    <div
+                        id="history-chart"
+                        aria-live="polite">
+                    </div>
+                    <!-- Historical Execution Results -->
+                    <div
+                        id="history-table"
+                        class="historical-table-wrapper"
+                        tabindex="0"
+                        role="region"
+                        aria-label="Historical execution results">
+                    </div>
+                    <!-- Historical Reporting Governance Notice -->
+                    <p class="muted">
+                        Historical execution results are informational.
+
+                        They do not modify Quality Gate evaluations,
+                        Test Stability Index calculations, release
+                        governance decisions, or application
+                        deployment authorization.
+                    </p>
                 </div>
             </section>
             <!-- Versioned Release QA Archives -->

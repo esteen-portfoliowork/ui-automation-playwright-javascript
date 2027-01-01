@@ -36,6 +36,8 @@ const REQUIRED_PUBLICATION_CONDITION = [
 
     "steps.generate_suite_result_views.outcome == 'success' &&",
 
+    "steps.generate_historical_execution_views.outcome == 'success' &&",
+
     "steps.publication_evidence_validation.outcome == 'success' &&",
 
     "steps.archive_integrity_validation.outcome == 'success' &&",
@@ -43,6 +45,8 @@ const REQUIRED_PUBLICATION_CONDITION = [
     "steps.verify_multi_suite_dashboard.outcome == 'success' &&",
 
     "steps.verify_suite_result_views.outcome == 'success' &&",
+
+    "steps.verify_historical_execution_views.outcome == 'success' &&",
 
     "steps.publication_security.outcome == 'success' }}"
 
@@ -56,6 +60,8 @@ const REQUIRED_DEPLOYMENT_CONDITION = [
 
     "steps.generate_suite_result_views.outcome == 'success' &&",
 
+    "steps.generate_historical_execution_views.outcome == 'success' &&",
+
     "steps.publication_evidence_validation.outcome == 'success' &&",
 
     "steps.archive_integrity_validation.outcome == 'success' &&",
@@ -63,6 +69,8 @@ const REQUIRED_DEPLOYMENT_CONDITION = [
     "steps.verify_multi_suite_dashboard.outcome == 'success' &&",
 
     "steps.verify_suite_result_views.outcome == 'success' &&",
+
+    "steps.verify_historical_execution_views.outcome == 'success' &&",
 
     "steps.publication_security.outcome == 'success' &&",
 
@@ -80,6 +88,8 @@ const REQUIRED_HISTORY_PERSISTENCE_CONDITION = [
 
     "steps.generate_suite_result_views.outcome == 'success' &&",
 
+    "steps.generate_historical_execution_views.outcome == 'success' &&",
+
     "steps.publication_evidence_validation.outcome == 'success' &&",
 
     "steps.archive_integrity_validation.outcome == 'success' &&",
@@ -87,6 +97,8 @@ const REQUIRED_HISTORY_PERSISTENCE_CONDITION = [
     "steps.verify_multi_suite_dashboard.outcome == 'success' &&",
 
     "steps.verify_suite_result_views.outcome == 'success' &&",
+
+    "steps.verify_historical_execution_views.outcome == 'success' &&",
 
     "steps.publication_security.outcome == 'success' &&",
 
@@ -745,7 +757,7 @@ test(
 
             REQUIRED_PUBLICATION_CONDITION,
 
-            'Pages artifact upload must require successful evidence, archive integrity, and publication security validation.'
+            'Pages artifact upload must require successful dashboard generation, dedicated suite views generation, historical execution views generation, evidence validation, archive integrity validation, staged dataset verification, and publication security validation.'
         );
     }
 );
@@ -780,7 +792,7 @@ test(
 
             REQUIRED_DEPLOYMENT_CONDITION,
 
-            'Pages deployment must require successful dashboard generation, dashboard verification, evidence validation, archive integrity, publication security, supersession validation and artifact upload.'
+            'Pages deployment must require successful dashboard, dedicated suite views, and historical execution views generation and verification, evidence validation, archive integrity validation, publication security, supersession validation, and artifact upload.'
         );
     }
 );
@@ -1702,7 +1714,7 @@ test(
 
             REQUIRED_HISTORY_PERSISTENCE_CONDITION,
 
-            'Historical Allure persistence must require all mandatory validations and successful deployment.'
+            'Historical Allure persistence must require all mandatory reporting generation and verification outcomes, publication security validation, and successful Pages deployment.'
         );
 
         const deploymentIndex =
@@ -3071,6 +3083,721 @@ test(
             /steps\.detailed_report\.outcome\s*==\s*'success'/,
 
             'Artifact security must require a successfully generated detailed report.'
+        );
+    }
+);
+
+// ==========================================
+// HISTORICAL EXECUTION AND RELEASE
+// REPORTING VIEWS
+// ==========================================
+
+// ---------- Historical Execution Workflow Utilities ----------
+
+function assertHistoricalPublicationOrder(
+    beforeStepId,
+    afterStepId
+) {
+
+    const beforeIndex =
+        getPublicationStepIndex(beforeStepId);
+
+    const afterIndex =
+        getPublicationStepIndex(afterStepId);
+
+    assert.ok(
+
+        beforeIndex < afterIndex,
+
+        `${beforeStepId} must precede ${afterStepId}.`
+
+    );
+}
+
+function assertMandatoryHistoricalViewsStep(stepId) {
+
+    const step =
+        getParsedPublicationStep(stepId);
+
+    assert.equal(
+
+        step.shell,
+
+        'bash',
+
+        `${stepId} must use Bash.`
+
+    );
+
+    assert.ok(
+
+        step['continue-on-error'] === undefined ||
+        step['continue-on-error'] === false,
+
+        `${stepId} must not ignore failures.`
+
+    );
+
+    assert.equal(
+
+        step.if,
+
+        undefined,
+
+        `${stepId} must not be conditionally bypassed.`
+
+    );
+
+    assert.equal(
+
+        typeof step.run,
+
+        'string',
+
+        `${stepId} must contain an execution script.`
+
+    );
+
+    assert.match(
+
+        step.run,
+
+        /^[ \t]*set -euo pipefail[ \t]*\r?$/m,
+
+        `${stepId} must stop on command failures.`
+
+    );
+
+    assert.doesNotMatch(
+
+        step.run,
+
+        /\|\|\s*(?:true|exit\s+0)\b/,
+
+        `${stepId} must not suppress command failures.`
+
+    );
+}
+
+// ---------- Historical Execution Publication Order ----------
+
+test(
+
+    'HEW-001: historical views generation precedes evidence validation',
+
+    () => {
+
+        assertHistoricalPublicationOrder(
+
+            'generate_suite_result_views',
+
+            'generate_historical_execution_views'
+
+        );
+
+        assertHistoricalPublicationOrder(
+
+            'generate_historical_execution_views',
+
+            'publication_evidence_validation'
+
+        );
+    }
+);
+
+test(
+
+    'HEW-002: historical views verification precedes publication security',
+
+    () => {
+
+        assertHistoricalPublicationOrder(
+
+            'unified_pages_validation',
+
+            'verify_historical_execution_views'
+
+        );
+
+        assertHistoricalPublicationOrder(
+
+            'verify_suite_result_views',
+
+            'verify_historical_execution_views'
+
+        );
+
+        assertHistoricalPublicationOrder(
+
+            'verify_historical_execution_views',
+
+            'publication_security'
+
+        );
+    }
+);
+
+// ---------- Mandatory Historical Publication Guards ----------
+
+const HISTORICAL_VIEWS_PROTECTED_STEPS = [
+
+    {
+
+        id: 'upload_pages_artifact',
+
+        condition: REQUIRED_PUBLICATION_CONDITION
+
+    },
+
+    {
+
+        id: 'upload_publication_recovery',
+
+        condition: REQUIRED_PUBLICATION_CONDITION
+
+    },
+
+    {
+
+        id: 'deployment',
+
+        condition: REQUIRED_DEPLOYMENT_CONDITION
+
+    },
+
+    {
+
+        id: 'persist_allure_history',
+
+        condition: REQUIRED_HISTORY_PERSISTENCE_CONDITION
+
+    }
+
+];
+
+test(
+
+    'HEW-003: all protected publication operations require validated historical views',
+
+    () => {
+
+        for (const definition of HISTORICAL_VIEWS_PROTECTED_STEPS) {
+
+            const condition =
+                getPublicationStepCondition(
+                    definition.id
+                );
+
+            assert.equal(
+
+                condition,
+
+                definition.condition,
+
+                `${definition.id} must retain all mandatory publication conditions.`
+
+            );
+
+            assert.ok(
+
+                condition.includes(
+
+                    "steps.generate_historical_execution_views.outcome == 'success'"
+
+                ),
+
+                `${definition.id} must require successful historical views generation.`
+
+            );
+
+            assert.ok(
+
+                condition.includes(
+
+                    "steps.verify_historical_execution_views.outcome == 'success'"
+
+                ),
+
+                `${definition.id} must require successful historical views verification.`
+
+            );
+
+            assert.doesNotMatch(
+
+                condition,
+
+                /\|\|/,
+
+                `${definition.id} must not contain alternative bypass conditions.`
+
+            );
+
+            assertHistoricalPublicationOrder(
+
+                'verify_historical_execution_views',
+
+                definition.id
+
+            );
+        }
+    }
+);
+
+// ---------- Prevent Historical Validation Failure Bypass ----------
+
+test(
+
+    'HEW-004: historical views generation cannot ignore failures',
+
+    () => {
+
+        assertMandatoryHistoricalViewsStep(
+
+            'generate_historical_execution_views'
+
+        );
+    }
+);
+
+test(
+
+    'HEW-005: historical views verification cannot ignore failures',
+
+    () => {
+
+        assertMandatoryHistoricalViewsStep(
+
+            'verify_historical_execution_views'
+
+        );
+    }
+);
+
+// ---------- Final Historical Publication Enforcement ----------
+
+test(
+
+    'HEW-006: final publication enforcement requires historical views generation',
+
+    () => {
+
+        const step =
+            getParsedPublicationStep(
+
+                'enforce_publication_status'
+
+            );
+
+        assert.equal(
+
+            normalizeWorkflowCondition(step.if),
+
+            '${{ !cancelled() }}'
+
+        );
+
+        assert.equal(
+
+            step.env?.HISTORICAL_VIEWS_GENERATION_OUTCOME,
+
+            '${{ steps.generate_historical_execution_views.outcome }}'
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /require_success\s+\\\s*"Historical execution views generation"\s+\\\s*"\$HISTORICAL_VIEWS_GENERATION_OUTCOME"/,
+
+            'Final enforcement must check the historical generation outcome.'
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /if\s+\[\[\s*"\$FAILED"\s+-ne\s+0\s*\]\];\s*then[\s\S]*?\bexit\s+1\b/,
+
+            'Unsuccessful publication must return a failing exit code.'
+
+        );
+
+        assert.ok(
+
+            step['continue-on-error'] === undefined ||
+            step['continue-on-error'] === false
+
+        );
+    }
+);
+
+test(
+
+    'HEW-007: final publication enforcement requires historical views verification',
+
+    () => {
+
+        const step =
+            getParsedPublicationStep(
+
+                'enforce_publication_status'
+
+            );
+
+        assert.equal(
+
+            step.env?.HISTORICAL_VIEWS_VERIFICATION_OUTCOME,
+
+            '${{ steps.verify_historical_execution_views.outcome }}'
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /require_success\s+\\\s*"Historical execution views verification"\s+\\\s*"\$HISTORICAL_VIEWS_VERIFICATION_OUTCOME"/,
+
+            'Final enforcement must check the historical verification outcome.'
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /if\s+\[\[\s*"\$outcome"\s*!=\s*"success"\s*\]\];\s*then[\s\S]*?\bFAILED=1\b/,
+
+            'The enforcement helper must record unsuccessful outcomes.'
+
+        );
+
+        assertHistoricalPublicationOrder(
+
+            'persist_allure_history',
+
+            'enforce_publication_status'
+
+        );
+    }
+);
+
+// ---------- Historical Dataset Verification Mode ----------
+
+test(
+
+    'HEW-008: staged historical execution views use read-only check mode',
+
+    () => {
+
+        const step =
+            getParsedPublicationStep(
+
+                'verify_historical_execution_views'
+
+            );
+
+        assert.equal(
+
+            typeof step.run,
+
+            'string'
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /^[ \t]*node[ \t]+\.github\/scripts\/reporting\/generate-historical-execution-views\.mjs[ \t]+--check[ \t]*\r?$/m,
+
+            'Historical execution views must be verified using check mode.'
+
+        );
+
+        assert.doesNotMatch(
+
+            step.run,
+
+            /^[ \t]*node[ \t]+\.github\/scripts\/reporting\/generate-historical-execution-views\.mjs[ \t]*\r?$/m,
+
+            'Verification must not regenerate the staged dataset.'
+
+        );
+    }
+);
+
+// ---------- Historical Archive Preparation Protection ----------
+
+test(
+
+    'HEW-009: historical views generation follows archive preparation and integrity validation',
+
+    () => {
+
+        assertHistoricalPublicationOrder(
+
+            'prepare_official_reports',
+
+            'generate_historical_execution_views'
+
+        );
+
+        assertHistoricalPublicationOrder(
+
+            'prepare_historical_reports',
+
+            'generate_historical_execution_views'
+
+        );
+
+        assertHistoricalPublicationOrder(
+
+            'archive_integrity_validation',
+
+            'generate_historical_execution_views'
+
+        );
+    }
+);
+
+// ---------- Historical Dataset Generation ----------
+
+test(
+
+    'HEW-010: historical execution views generate the required staged dataset',
+
+    () => {
+
+        const step =
+            getParsedPublicationStep(
+
+                'generate_historical_execution_views'
+
+            );
+
+        assert.equal(
+
+            typeof step.run,
+
+            'string'
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /^[ \t]*node[ \t]+\.github\/scripts\/reporting\/generate-historical-execution-views\.mjs[ \t]*\r?$/m,
+
+            'Historical execution views generation command is incorrect.'
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /official-reporting-results\/pages\/data\/historical-executions\.json/,
+
+            'Historical dataset must be generated inside the Pages staging directory.'
+
+        );
+
+        assert.doesNotMatch(
+
+            step.run,
+
+            /generate-historical-execution-views\.mjs\s+--check/,
+
+            'Generation must not execute in verification mode.'
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /!\s+-f\s+"\$DATASET"/,
+
+            'Generation must reject a missing dataset.'
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /!\s+-s\s+"\$DATASET"/,
+
+            'Generation must reject an empty dataset file.'
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /-L\s+"\$DATASET"/,
+
+            'Generation must reject symbolic links.'
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /\bexit\s+1\b/,
+
+            'Invalid historical datasets must fail generation.'
+
+        );
+    }
+);
+
+// ---------- Historical Execution Publication Summary ----------
+
+test(
+
+    'HEW-011: publication summary exposes historical execution reporting outcomes',
+
+    () => {
+
+        const summary =
+            getSuiteViewsPublicationSummary();
+
+        assert.equal(
+
+            normalizeWorkflowCondition(summary.if),
+
+            '${{ !cancelled() }}'
+
+        );
+
+        assert.equal(
+
+            summary.env?.HISTORICAL_VIEWS_GENERATION_OUTCOME,
+
+            '${{ steps.generate_historical_execution_views.outcome }}'
+
+        );
+
+        assert.equal(
+
+            summary.env?.HISTORICAL_VIEWS_VERIFICATION_OUTCOME,
+
+            '${{ steps.verify_historical_execution_views.outcome }}'
+
+        );
+
+        assert.match(
+
+            summary.run,
+
+            /BLOCKED BY HISTORICAL EXECUTION VIEWS GENERATION/,
+
+            'Summary must identify historical generation failures.'
+
+        );
+
+        assert.match(
+
+            summary.run,
+
+            /BLOCKED BY HISTORICAL EXECUTION VIEWS VERIFICATION/,
+
+            'Summary must identify historical verification failures.'
+
+        );
+
+        assert.match(
+
+            summary.run,
+
+            /Historical Execution Views Generation/
+
+        );
+
+        assert.match(
+
+            summary.run,
+
+            /Historical Execution Views Verification/
+
+        );
+
+        assert.match(
+
+            summary.run,
+
+            /Historical Execution and Release Reporting/
+
+        );
+
+        assert.match(
+
+            summary.run,
+
+            /#history/,
+
+            'Summary must include the historical reporting navigation link.'
+
+        );
+    }
+);
+
+// ---------- Historical Execution Security Summary ----------
+
+test(
+
+    'HEW-012: publication security summary exposes historical validation outcomes',
+
+    () => {
+
+        const step =
+            getParsedPublicationStep(
+
+                'publication_security_summary'
+
+            );
+
+        assert.equal(
+
+            step.env?.HISTORICAL_VIEWS_GENERATION_OUTCOME,
+
+            '${{ steps.generate_historical_execution_views.outcome }}'
+
+        );
+
+        assert.equal(
+
+            step.env?.HISTORICAL_VIEWS_VERIFICATION_OUTCOME,
+
+            '${{ steps.verify_historical_execution_views.outcome }}'
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /Historical Execution Views Generation/,
+
+            'Security summary must expose the generation outcome.'
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /Historical Execution Views Verification/,
+
+            'Security summary must expose the verification outcome.'
+
         );
     }
 );
