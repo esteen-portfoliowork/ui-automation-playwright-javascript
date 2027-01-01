@@ -167,3 +167,206 @@ Portal tests must be excluded from the primary application automation configurat
 - [Dedicated Test Suite Result Views](suite-result-views.md)
 - [Interactive Dashboard Guide](interactive-dashboard-guide.md)
 - [Reporting Integration Test Matrix](reporting-integration-test-matrix.md)
+
+### Historical Reporting Failure Isolation
+
+| Test ID | Scenario |
+|---|---|
+| HEP-011 | Historical reporting remains functional when Application Analytics fails |
+| HEP-012 | Latest official suite results remain functional when historical reporting fails |
+
+Historical execution reporting initializes independently
+from Application Analytics, Official Multi-Suite QA Results,
+Dedicated Test Suite Result Views, Release QA Archives,
+and detailed report navigation.
+
+Regression tests verify that individual reporting dataset
+failures do not prevent unrelated reporting components
+from loading or functioning.
+
+These scenarios use controlled reporting fixtures and
+simulated HTTP failures to ensure deterministic validation.
+
+### Historical Reporting Responsive Layout and Accessibility
+
+| Test ID | Scenario |
+|---|---|
+| HEP-013 | Historical filters use a single-column layout on mobile devices |
+| HEP-014 | Historical execution tables support horizontal scrolling |
+| HEP-015 | Historical reporting filters support keyboard navigation |
+| HEP-016 | Historical controls remain hidden when reporting is unavailable |
+
+Historical reporting regression tests validate responsive
+layouts, keyboard accessibility, table scrolling, and
+visibility protection using controlled reporting fixtures.
+
+## Historical Execution and Release Reporting Regression Testing
+
+### Objective
+
+Historical execution reporting regression tests verify that the QA Reporting Portal correctly displays retained official executions, supports historical filtering, handles unavailable reporting metrics, provides approved archive navigation, and remains independent of other reporting components.
+
+Workflow regression tests additionally verify that historical reporting datasets cannot be published without successful generation and verification.
+
+### Test Architecture
+
+| Component | Location |
+|---|---|
+| Frontend regression tests | `tests/reporting-portal/historical-execution-views.spec.js` |
+| Historical execution fixture | `tests/reporting-portal/fixtures/historical-executions.js` |
+| Historical dataset generator tests | `.github/scripts/tests/historical-execution-views.test.mjs` |
+| Workflow regression tests | `.github/scripts/tests/pages-deployment-ownership.test.js` |
+| Frontend contract | `site/assets/js/dashboard/historical-execution-contract.js` |
+| Frontend renderer | `site/assets/js/dashboard/historical-execution-views.js` |
+| Playwright configuration | `playwright.dashboard.config.js` |
+| Official reporting workflow | `.github/workflows/official-reporting.yml` |
+
+### Frontend Regression Test Coverage
+
+| Test ID | Validation Scenario |
+|---|---|
+| HEP-001 | Scheduled and release execution history is displayed. |
+| HEP-002 | Execution type filtering displays matching historical records. |
+| HEP-003 | Release version filtering displays matching release records. |
+| HEP-004 | Missing legacy test suite results are displayed as unavailable. |
+| HEP-005 | Unsupported flaky rate metrics are not presented as measured zero values. |
+| HEP-006 | Archived report links correspond to the correct retained execution attempt. |
+| HEP-007 | Empty historical datasets are not interpreted as zero executed tests. |
+| HEP-008 | Missing historical reporting data does not prevent other reporting sections from remaining accessible. |
+| HEP-009 | Malformed historical datasets and unsafe archive links fail closed. |
+| HEP-010 | Measured zero values are displayed correctly in historical charts. |
+| HEP-011 | Historical reporting remains functional when application analytics fails. |
+| HEP-012 | Latest official suite reporting remains functional when historical reporting fails. |
+
+### Independent Dashboard Initialization
+
+Historical execution reporting must initialize independently from:
+
+- Application analytics.
+- Official multi-suite dashboard.
+- Dedicated test suite result views.
+- Reporting Portal regression results.
+- Detailed report navigation.
+- Release archives.
+
+A historical reporting request or rendering failure must not prevent other reporting components from loading successfully.
+
+Similarly, an application analytics failure must not prevent valid historical execution data from being displayed.
+
+Regression tests HEP-011 and HEP-012 verify these independence requirements using controlled reporting fixtures and simulated HTTP failures.
+
+### Historical Workflow Regression Test Coverage
+
+| Test ID | Validation Scenario |
+|---|---|
+| HEW-001 | Historical dataset generation precedes publication evidence validation. |
+| HEW-002 | Historical dataset verification precedes publication security validation. |
+| HEW-003 | All protected publication operations require historical dataset generation and verification. |
+| HEW-004 | Historical dataset generation cannot ignore failures. |
+| HEW-005 | Historical dataset verification cannot ignore failures. |
+| HEW-006 | Final publication enforcement requires successful historical dataset generation. |
+| HEW-007 | Final publication enforcement requires successful historical dataset verification. |
+| HEW-008 | Historical dataset verification invokes read-only `--check` mode. |
+| HEW-009 | Historical dataset generation follows historical archive preparation and integrity validation. |
+| HEW-010 | Historical dataset generation validates the required staged dataset file. |
+| HEW-011 | Unified publication summary exposes historical reporting outcomes. |
+| HEW-012 | Publication security summary exposes historical validation outcomes. |
+
+### Test Data Management
+
+Historical reporting frontend regression tests use controlled fixtures to verify deterministic reporting behavior.
+
+Test fixtures must support applicable scenarios involving:
+
+- Scheduled executions.
+- Release-tag executions.
+- Passed and failed executions.
+- Multiple test suites.
+- Legacy historical records.
+- Missing historical metrics.
+- Measured zero values.
+- Missing detailed report archives.
+- Invalid historical datasets.
+- Unsafe archive links.
+- Simulated reporting request failures.
+
+Fixture-based tests must identify their data source using the existing reporting portal test data source identification mechanism.
+
+Fixture data must not be presented as official published reporting evidence.
+
+### Local Frontend Test Execution
+
+Execute all historical reporting frontend regression tests:
+
+```bash
+npx playwright test tests/reporting-portal/historical-execution-views.spec.js --config=playwright.dashboard.config.js
+```
+
+Execute only the independent initialization regression tests:
+
+```bash
+npx playwright test tests/reporting-portal/historical-execution-views.spec.js --config=playwright.dashboard.config.js --grep "HEP-011|HEP-012"
+```
+
+Execute all Reporting Portal regression tests:
+
+```bash
+npx playwright test --config=playwright.dashboard.config.js
+```
+
+### Local Dataset Validation Test Execution
+
+```bash
+node --test .github/scripts/tests/historical-execution-views.test.mjs
+```
+
+### Local Workflow Regression Test Execution
+
+Execute only historical workflow regression tests:
+
+```bash
+node --test --test-name-pattern="HEW-" .github/scripts/tests/pages-deployment-ownership.test.js
+```
+
+Execute all deployment ownership regression tests:
+
+```bash
+node --test .github/scripts/tests/pages-deployment-ownership.test.js
+```
+
+Execute all approved framework unit tests:
+
+```bash
+npm run test:unit
+```
+
+### Continuous Integration
+
+Historical frontend regression tests are executed through the existing Reporting Portal validation configuration.
+
+Historical workflow regression tests are executed through the approved framework unit test runner when the deployment ownership test file is registered in the centralized unit test configuration.
+
+Historical dataset generator tests must also be registered in the approved framework unit test configuration.
+
+No separate GitHub Pages deployment workflow is required.
+
+### Acceptance Requirements
+
+The historical reporting implementation is considered regression validated when:
+
+- All applicable HEP frontend regression tests pass.
+- All applicable HEW workflow regression tests pass.
+- Historical dataset generation and verification tests pass.
+- Existing PDO deployment ownership tests pass.
+- Existing DSV dedicated suite result views tests pass.
+- Existing Reporting Portal regression tests pass.
+- Existing publication security tests pass.
+- Existing historical reporting and archive regression tests pass.
+
+Historical reporting regression validation must not weaken existing application analytics, Quality Gate, release governance, or publication security requirements.
+
+### Test Result Reporting
+
+Frontend regression results and Node.js workflow regression results must be reported through their existing approved test reporting mechanisms.
+
+Test coverage descriptions represent expected validation requirements and must not be interpreted as successful execution results until the corresponding tests have been executed.

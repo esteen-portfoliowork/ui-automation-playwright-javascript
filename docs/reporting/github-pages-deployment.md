@@ -226,3 +226,149 @@ If a check fails, trace from suite execution and normalization through artifact 
 - [Unified Publication Validation](publication-validation.md)
 - [Publication Security](publication-security.md)
 - [Multi-Suite Detailed Report Publishing](multi-suite-allure-publishing.md)
+
+## Historical Execution and Release Reporting Publication
+
+### Objective
+
+The official GitHub Pages publication pipeline includes historical execution and release reporting views to provide access to retained scheduled executions, release-tag executions, historical test suite metrics, and archived detailed reports.
+
+Historical reporting is integrated into the existing centralized publication workflow.
+
+No additional GitHub Pages deployment workflow or deployment owner is introduced.
+
+### Authoritative Publication Workflow
+
+| Component | Configuration |
+|---|---|
+| Workflow | `.github/workflows/official-reporting.yml` |
+| Publication job | `publish-official-reports` |
+| Publication concurrency group | `qa-reporting-pages` |
+| Historical execution storage branch | `qa-reporting-history` |
+| Detailed report history branch | `qa-allure-history` |
+| Pages staging directory | `official-reporting-results/pages` |
+| Historical dataset | `data/historical-executions.json` |
+
+### Historical Publication Pipeline
+
+The historical reporting feature extends the existing publication pipeline in the following order:
+
+1. Download official publication artifacts.
+2. Download the validated publication history snapshot.
+3. Prepare the official reporting website.
+4. Prepare historical detailed reports.
+5. Validate historical archive integrity.
+6. Generate the official multi-suite dashboard.
+7. Generate dedicated test suite result views.
+8. Generate historical execution views.
+9. Validate unified publication evidence.
+10. Validate the frontend reporting contract.
+11. Validate the unified Pages staging directory.
+12. Verify the staged multi-suite dashboard.
+13. Verify the staged dedicated suite result views.
+14. Verify the staged historical execution views.
+15. Validate publication security.
+16. Inspect the Pages publication artifact.
+17. Upload the GitHub Pages artifact.
+18. Validate superseded execution protection.
+19. Upload historical publication recovery artifacts.
+20. Deploy GitHub Pages.
+21. Persist published historical detailed reports.
+22. Generate publication summaries.
+23. Enforce final publication status.
+
+### Historical Dataset Generation
+
+The historical dataset is generated using:
+
+```bash
+node .github/scripts/reporting/generate-historical-execution-views.mjs
+```
+
+Workflow step identifier:
+
+```text
+generate_historical_execution_views
+```
+
+The generated dataset must exist at:
+
+```text
+official-reporting-results/pages/data/historical-executions.json
+```
+
+The generated dataset must be a non-empty regular file and must not be a symbolic link.
+
+### Historical Dataset Verification
+
+The staged historical dataset is verified using:
+
+```bash
+node .github/scripts/reporting/generate-historical-execution-views.mjs --check
+```
+
+Workflow step identifier:
+
+```text
+verify_historical_execution_views
+```
+
+Verification reconstructs the expected dataset from validated source evidence and compares it with the staged publication dataset without modifying it.
+
+### Mandatory Publication Conditions
+
+The following conditions are required in addition to all existing publication security conditions:
+
+```yaml
+steps.generate_historical_execution_views.outcome == 'success' &&
+steps.verify_historical_execution_views.outcome == 'success' &&
+```
+
+These conditions apply to the following protected workflow operations:
+
+| Workflow Operation | Step ID |
+|---|---|
+| GitHub Pages artifact upload | `upload_pages_artifact` |
+| Historical publication recovery | `upload_publication_recovery` |
+| GitHub Pages deployment | `deployment` |
+| Historical Allure persistence | `persist_allure_history` |
+
+Existing evidence validation, archive integrity validation, security validation, superseded execution protection, and deployment success requirements must not be removed or weakened.
+
+### Publication Failure Handling
+
+| Failure Scenario | Expected Behavior |
+|---|---|
+| Historical dataset generation fails | Publication is blocked. |
+| Historical dataset is missing | Publication is blocked. |
+| Historical dataset file is empty | Publication is blocked. |
+| Historical dataset is a symbolic link | Publication is blocked. |
+| Historical dataset verification fails | Publication is blocked. |
+| Historical dataset is inconsistent with source evidence | Publication is blocked. |
+| Historical metrics are legitimately unavailable | Valid dataset may be published with N/A values. |
+| No retained historical executions exist | Valid empty-state dataset may be published. |
+| Detailed report archive is unavailable | Archive link is not presented as available. |
+| Publication security validation fails | Publication is blocked. |
+| GitHub Pages deployment fails | Historical Allure persistence is skipped. |
+
+When publication is blocked before deployment, the last successfully deployed website remains unchanged.
+
+### Final Publication Enforcement
+
+The final publication enforcement step requires successful historical dataset generation and verification.
+
+An unsuccessful required outcome must cause the official publication job to fail.
+
+The unified publication summary and publication security summary expose the historical reporting validation outcomes.
+
+### Regression Validation
+
+Historical publication workflow behavior is protected by regression tests HEW-001 through HEW-012.
+
+These tests are maintained in:
+
+```text
+.github/scripts/tests/pages-deployment-ownership.test.js
+```
+
+All existing deployment ownership and publication security regression tests remain applicable.

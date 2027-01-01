@@ -1054,3 +1054,194 @@ This policy is independent of dedicated suite result publication. Dependabot/Sla
 - [Dedicated Suite Result Views](suite-result-views.md)
 - [GitHub Pages Deployment](github-pages-deployment.md)
 - [Reporting Integration Test Matrix](reporting-integration-test-matrix.md)
+
+## Historical Execution Reporting Publication Security
+
+### Security Objective
+
+Historical execution and release reporting must not introduce unauthorized publication paths, expose unapproved historical data, weaken existing publication controls, or publish inconsistent historical reporting evidence.
+
+Historical execution reporting is subject to the same trusted execution, publication eligibility, evidence validation, archive integrity, and security requirements as other official reporting components.
+
+### Trusted Historical Data Sources
+
+Historical execution reporting must use validated official historical records and approved archived reporting evidence.
+
+Supported official execution types are:
+
+| Execution Type | Authorized Source |
+|---|---|
+| SCHEDULED | Authorized scheduled execution from the trusted main branch |
+| RELEASE_TAG | Authorized release-tag execution satisfying trusted source validation |
+
+Pull request, ordinary push validation, and manual execution results must not be represented as official historical reporting records unless explicitly authorized by the publication policy.
+
+### Execution Identity Protection
+
+Historical reporting must preserve and validate applicable execution identity fields, including:
+
+- Repository identity.
+- Publication ID.
+- Workflow run ID.
+- Workflow run attempt.
+- Commit SHA.
+- Execution type.
+- Release tag.
+
+Archived detailed report links must correspond to the correct historical execution and test suite.
+
+A report from another execution or rerun attempt must not be substituted for an unavailable historical archive.
+
+### Public Dataset Protection
+
+The historical execution dataset must contain only approved public reporting information.
+
+The dataset must not expose:
+
+- Authentication credentials.
+- Access tokens.
+- Repository secrets.
+- Sensitive environment variables.
+- Unapproved test attachments.
+- Sensitive raw execution logs.
+- Unauthorized filesystem paths.
+- Unapproved external report destinations.
+
+Existing publication security validation remains responsible for inspecting the staged public reporting website.
+
+### Historical Archive Link Protection
+
+Historical detailed report links must reference approved archived report locations.
+
+Historical reporting must reject unsafe or inconsistent archive links, including:
+
+- JavaScript URLs.
+- Unauthorized external URLs.
+- Absolute filesystem paths.
+- Path traversal references.
+- Links associated with incorrect execution identities.
+- Links associated with incorrect workflow run attempts.
+- Links associated with incorrect test suites.
+
+When an approved archive is unavailable, the reporting interface must display an explicit unavailable state rather than substituting an unrelated report.
+
+### Mandatory Publication Security Conditions
+
+Historical dataset generation and verification must complete successfully before protected publication operations can proceed.
+
+Required workflow conditions:
+
+```yaml
+steps.generate_historical_execution_views.outcome == 'success' &&
+steps.verify_historical_execution_views.outcome == 'success' &&
+```
+
+These conditions protect:
+
+| Protected Operation | Required |
+|---|---|
+| GitHub Pages artifact upload | Generation and verification |
+| Historical publication recovery upload | Generation and verification |
+| GitHub Pages deployment | Generation and verification |
+| Historical Allure persistence | Generation and verification |
+
+Historical reporting conditions supplement existing publication security requirements.
+
+They must not replace trusted execution authorization, evidence validation, archive integrity validation, superseded execution protection, or deployment success requirements.
+
+### Failure Bypass Prevention
+
+Historical dataset generation and verification must not use:
+
+```yaml
+continue-on-error: true
+```
+
+Command failures must not be suppressed using shell fallback expressions such as:
+
+```bash
+|| true
+```
+
+or:
+
+```bash
+|| exit 0
+```
+
+Mandatory publication conditions must not introduce alternative logical branches that bypass historical dataset validation.
+
+### Staged Dataset Integrity Verification
+
+The historical dataset verification command is:
+
+```bash
+node .github/scripts/reporting/generate-historical-execution-views.mjs --check
+```
+
+Verification must detect differences between the staged dataset and the expected dataset reconstructed from validated source evidence.
+
+Verification must not overwrite or silently repair inconsistent staged reporting data.
+
+The staged historical dataset must also pass existing publication security validation before artifact upload and deployment.
+
+### Security Failure Handling
+
+| Security Scenario | Required Behavior |
+|---|---|
+| Invalid historical execution identity | Reject dataset. |
+| Corrupted historical source evidence | Reject dataset. |
+| Unsafe historical archive URL | Reject invalid dataset or prevent unsafe link publication. |
+| Incorrect archive execution association | Reject association. |
+| Historical dataset is a symbolic link | Block publication. |
+| Historical dataset generation fails | Block publication. |
+| Historical dataset verification fails | Block publication. |
+| Sensitive content is detected | Block publication. |
+| Existing publication security validation fails | Block publication. |
+| Approved archive is unavailable | Display unavailable state. |
+
+### Final Publication Enforcement
+
+The final publication enforcement step must receive and validate:
+
+```yaml
+HISTORICAL_VIEWS_GENERATION_OUTCOME: ${{ steps.generate_historical_execution_views.outcome }}
+HISTORICAL_VIEWS_VERIFICATION_OUTCOME: ${{ steps.verify_historical_execution_views.outcome }}
+```
+
+Both required outcomes must equal `success`.
+
+An unsuccessful required outcome must result in failed final publication enforcement.
+
+### Security Diagnostics
+
+Historical dataset generation and verification outcomes must be included in the unified publication summary and publication security summary.
+
+Diagnostics must identify historical reporting validation failures without exposing sensitive source evidence or unauthorized reporting information.
+
+### Security Regression Testing
+
+Historical execution workflow security is covered by HEW-001 through HEW-012 in:
+
+```text
+.github/scripts/tests/pages-deployment-ownership.test.js
+```
+
+The historical execution dataset generator and frontend contract are additionally protected by dedicated historical reporting regression tests.
+
+Existing publication security, deployment ownership, archive integrity, and trusted source regression tests must remain enabled.
+
+### Security Boundaries
+
+Historical execution reporting does not modify:
+
+- Trusted repository configuration.
+- Trusted workflow configuration.
+- Trusted main branch ancestry requirements.
+- Official execution eligibility policy.
+- Publication security policy.
+- Historical retention authorization.
+- GitHub Pages deployment ownership.
+- Application release governance policy.
+
+The historical reporting feature extends reporting visibility without weakening existing security boundaries.

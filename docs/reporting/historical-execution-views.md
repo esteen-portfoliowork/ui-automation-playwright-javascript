@@ -1,0 +1,214 @@
+# Historical Execution and Release Reporting Views
+
+## Purpose
+
+The portal's History section displays retained official scheduled and stable
+release-tag executions. Filter by execution type, test suite and release tag.
+The existing release archive selector and the latest suite dashboard remain
+independent. Historical metrics do not change application Quality Gates,
+Release Governance, Test Stability Index or current execution results.
+
+## Data sources and retention
+
+The reporting job uses the current-attempt publication history snapshot,
+including the validated `official-history-store.json` and release archive
+files. The retained `archives` list (not just the active `runs` window) supplies
+execution navigation. Release archives are validated, deduplicated by run and
+attempt, and reconciled with the staged release catalog. The portal publishes
+only an allowlisted projection; the persistent store and its run index are not
+copied to Pages.
+
+Scheduled metrics expire according to `.github/config/historical-retention.json`.
+Release-specific structured archives use their existing retention and
+FIRST_VALID_ATTEMPT policy. Detailed report HTML has its own limits and may
+expire sooner. No retention limits are changed by this feature.
+
+The published dataset is `data/historical-executions.json` (schema 1.0.0).
+The top-level `execution` identifies the current publication; each historical
+execution has its own publication identity and timestamp. History updated time
+is the retained snapshot timestamp, not a claim of a new test execution.
+
+## Metrics and filters
+
+The default history suite is End-to-End. The other choices are Reporting
+Integration and Reporting Portal. The chart shows the most recent 30 matching
+executions in chronological order, after filtering by execution type and release
+version. The table shows all retained matching executions newest first.
+
+Pass rate uses the existing framework definition: (passed + flaky) / total for
+Playwright, passed / total for node:test. Failure rate uses failed / total.
+Unsupported Node.js flaky metrics are null. Legacy records preserve genuine
+End-to-End metrics but do not fabricate Integration or Portal metrics. A
+measured zero remains 0. Missing metrics display N/A and do not get chart bars.
+Timestamps are rendered in UTC. Charts describe observed runs, including runs
+with different configurations; do not interpret these as configuration-compatible
+regression deltas. Existing suite trend generation and TSI remain authoritative
+for compatibility-aware comparisons.
+
+## Archived evidence
+
+An archived report link must match repository, publication ID, run ID, attempt,
+commit, execution type and release tag exactly. It uses the staged catalog and
+a nonempty regular HTML entry point at
+`reports/history/run-<runId>-attempt-<attempt>/<suiteId>/index.html`.
+The existing full historical archive integrity and publication security validators
+remain mandatory and verify the complete report tree. A missing or pruned
+archive (including when retention is disabled) displays Detailed archive
+unavailable; the original workflow run link remains available subject to
+GitHub access and retention. A newer attempt is never substituted for a
+first-valid-attempt historical record. The historical detailed report index
+`reports/history/index.html` and the existing release archive selector remain
+accessible independently.
+
+## Deployment and validation
+
+Generate the historical dataset after the retained archive stage and dedicated
+suite views have been prepared, before unified evidence validation. Run the
+same generator with `--check` after other dataset verification and before final
+security inspection. The command must reconstruct and compare rather than
+rewrite the published dataset. Require both steps for Pages upload, recovery
+upload, deployment and historical Allure persistence. No additional publishing
+workflow is introduced. Valid ordinary failed tests remain reportable.
+Invalid source identity, corrupted history, inconsistent archives, missing
+referenced files or tampered public data block publication. The previous
+valid website remains untouched when validation fails before deployment.
+
+Local checked-in `site/data/historical-executions.json` is an unavailable
+placeholder. Fixtures belong only under test directories. Never manufacture
+official history or run the official CLI with fake environment variables.
+
+## Tests
+
+Run `npm run test:historical-execution-views`,
+`npm run test:historical-execution-views:portal`,
+`npm run validate:syntax`, and the existing workflow ownership, publication
+evidence, release archive and historical retention tests. Confirm actual
+scheduled and release-tag deployments after merge, including first-valid
+attempt preservation and archived report link availability.
+
+### Independent Initialization and Failure Isolation
+
+Historical execution views use an independent
+initialization process within the QA Reporting Portal.
+
+If historical reporting initialization fails:
+
+- An explicit unavailable message is displayed.
+- Historical filter controls are hidden.
+- Previously rendered historical charts are cleared.
+- Previously rendered historical tables are cleared.
+- Other reporting components remain independently accessible.
+
+Historical reporting does not depend on the availability
+of the Application Analytics dataset.
+
+Failure isolation is verified through Reporting Portal
+regression tests HEP-011 and HEP-012.
+
+### Responsive Design and Accessibility
+
+Historical execution reporting supports desktop, tablet,
+and mobile layouts.
+
+The historical reporting interface provides:
+
+- Responsive execution type and test suite filters.
+- Responsive release version and chart metric selectors.
+- Native meter-based historical metric visualizations.
+- Horizontal scrolling for historical execution tables.
+- Keyboard-accessible reporting controls.
+- Visible keyboard focus indicators.
+- Explicit unavailable metric indicators.
+- Hidden filter controls when reporting is unavailable.
+- Archived detailed report navigation.
+
+Unavailable metrics are displayed as N/A and are not
+represented as measured zero values.
+
+## Historical Execution Workflow Regression Testing
+
+### Objective
+
+Historical execution workflow regression tests verify that historical execution and release reporting datasets are generated, validated, secured, and published through the authoritative official reporting workflow.
+
+These tests protect the publication pipeline against missing validation steps, incorrect execution order, unauthorized publication, and validation failure bypasses.
+
+### Test Implementation
+
+| Component | Location |
+|---|---|
+| Workflow regression tests | `.github/scripts/tests/pages-deployment-ownership.test.js` |
+| Authoritative workflow | `.github/workflows/official-reporting.yml` |
+| Historical dataset generator | `.github/scripts/reporting/generate-historical-execution-views.mjs` |
+| Published dataset | `site/data/historical-executions.json` |
+| Staged publication dataset | `official-reporting-results/pages/data/historical-executions.json` |
+| Test framework | Node.js Test Runner |
+
+### Regression Test Coverage
+
+| Test ID | Validation Scenario |
+|---|---|
+| HEW-001 | Historical dataset generation precedes publication evidence validation. |
+| HEW-002 | Historical dataset verification precedes publication security validation. |
+| HEW-003 | All protected publication operations require successful historical dataset generation and verification. |
+| HEW-004 | Historical dataset generation cannot ignore failures. |
+| HEW-005 | Historical dataset verification cannot ignore failures. |
+| HEW-006 | Final publication enforcement requires successful historical dataset generation. |
+| HEW-007 | Final publication enforcement requires successful historical dataset verification. |
+| HEW-008 | Staged historical dataset verification uses read-only `--check` mode. |
+| HEW-009 | Historical dataset generation follows archive preparation and integrity validation. |
+| HEW-010 | Historical dataset generation validates the required staged dataset file. |
+| HEW-011 | Unified publication summary exposes historical reporting outcomes. |
+| HEW-012 | Publication security summary exposes historical validation outcomes. |
+
+### Publication Protection
+
+Successful historical dataset generation and verification are mandatory prerequisites for:
+
+- GitHub Pages artifact upload.
+- Historical publication recovery artifact upload.
+- GitHub Pages deployment.
+- Historical Allure report persistence.
+
+Existing publication eligibility, trusted execution, archive integrity, security validation, and superseded execution protections remain applicable.
+
+### Local Test Execution
+
+Execute historical workflow regression tests:
+
+```bash
+node --test --test-name-pattern="HEW-" .github/scripts/tests/pages-deployment-ownership.test.js
+```
+
+Execute all deployment ownership regression tests:
+
+```bash
+node --test .github/scripts/tests/pages-deployment-ownership.test.js
+```
+
+Execute all approved framework unit tests:
+
+```bash
+npm run test:unit
+```
+
+### Expected Validation Results
+
+The historical workflow regression suite contains 12 test cases.
+
+All 12 test cases must pass before the historical reporting publication changes are considered validated.
+
+Existing PDO and DSV regression tests must continue to pass.
+
+### Quality Governance Independence
+
+Historical execution reporting is informational and does not modify:
+
+- Test Stability Index calculations.
+- Quality Gate evaluation.
+- Quality Gate enforcement.
+- Release Quality Score calculations.
+- Release governance decisions.
+- Application deployment authorization.
+
+Historical reporting publication validation protects the integrity of the reporting website and does not replace application release governance.

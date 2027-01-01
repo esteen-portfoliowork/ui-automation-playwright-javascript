@@ -409,3 +409,147 @@ or perform a Pages deployment.
 | PVE-031 | Modified individual test statuses |
 | PVE-032 | Modified individual test duration |
 | PVE-033 | Unexpected private evidence fields |
+
+## Historical Execution Dataset Validation
+
+### Objective
+
+Historical execution dataset validation ensures that published historical execution and release reporting information is complete, consistent, traceable to validated official execution evidence, and safe for public presentation.
+
+The historical execution dataset must pass generation and verification before publication can proceed.
+
+### Validation Components
+
+| Component | Location |
+|---|---|
+| Historical dataset generator | `.github/scripts/reporting/generate-historical-execution-views.mjs` |
+| Historical frontend contract | `site/assets/js/dashboard/historical-execution-contract.js` |
+| Historical frontend renderer | `site/assets/js/dashboard/historical-execution-views.js` |
+| Staged historical dataset | `official-reporting-results/pages/data/historical-executions.json` |
+| Official reporting workflow | `.github/workflows/official-reporting.yml` |
+
+### Generation Requirements
+
+Historical execution dataset generation must:
+
+- Use validated official historical execution records.
+- Include only approved official execution types.
+- Support scheduled and release-tag executions.
+- Preserve official execution identity.
+- Preserve workflow run IDs and run attempts.
+- Preserve release version information where applicable.
+- Support all approved test suites.
+- Represent unavailable metrics explicitly.
+- Associate archived detailed reports with the correct execution attempt.
+- Reject invalid or inconsistent source evidence.
+- Produce a valid historical execution dataset inside the Pages staging directory.
+
+### Staged Dataset File Validation
+
+The staged historical dataset must:
+
+- Exist at the required publication path.
+- Be a regular file.
+- Contain non-empty file content.
+- Not be a symbolic link.
+- Contain valid JSON.
+- Conform to the historical execution reporting contract.
+
+A valid dataset containing an empty execution collection is permitted when no retained official historical executions are available.
+
+An empty JSON file is not equivalent to a valid empty-state dataset.
+
+### Read-Only Dataset Verification
+
+The staged dataset must be verified using:
+
+```bash
+node .github/scripts/reporting/generate-historical-execution-views.mjs --check
+```
+
+Verification must:
+
+1. Read the validated historical source evidence.
+2. Reconstruct the expected historical execution dataset.
+3. Validate execution and archive identity.
+4. Compare the expected dataset with the staged dataset.
+5. Reject inconsistent or modified publication data.
+6. Return a failing exit code when verification fails.
+7. Leave the staged dataset unchanged.
+
+Verification must not regenerate or silently repair an invalid staged dataset.
+
+### Workflow Validation Order
+
+| Validation Stage | Required Order |
+|---|---|
+| Historical archive preparation | Before historical dataset generation |
+| Historical archive integrity validation | Before historical dataset generation |
+| Historical dataset generation | Before publication evidence validation |
+| Frontend contract validation | Before historical dataset verification |
+| Unified Pages validation | Before historical dataset verification |
+| Historical dataset verification | Before publication security validation |
+| Publication security validation | Before Pages artifact upload |
+
+### Unavailable Data Handling
+
+Unavailable historical metrics must not be interpreted as measured zero values.
+
+The historical reporting interface must distinguish between:
+
+- A measured zero value.
+- An unavailable metric.
+- An unavailable test suite result.
+- An empty historical execution collection.
+- An unavailable archived detailed report.
+- An invalid historical reporting dataset.
+
+Legitimately unavailable metrics do not independently constitute publication validation failures when the dataset remains valid.
+
+### Failure Handling
+
+Historical dataset generation and verification are mandatory publication steps.
+
+Neither step may:
+
+- Ignore command failures.
+- Use `continue-on-error: true`.
+- Suppress unsuccessful exit codes.
+- Introduce conditional publication bypasses.
+
+When either required step fails, protected publication operations must not proceed.
+
+### Validation Diagnostics
+
+The unified publication summary reports:
+
+- Historical execution views generation outcome.
+- Historical execution views verification outcome.
+- Historical dataset validation status.
+- Historical reporting publication status.
+
+The publication security summary also reports historical dataset generation and verification outcomes.
+
+Final publication enforcement requires both outcomes to be successful.
+
+### Regression Test Coverage
+
+Workflow-level historical validation requirements are covered by HEW-001 through HEW-012 in:
+
+```text
+.github/scripts/tests/pages-deployment-ownership.test.js
+```
+
+Dataset generation, source evidence validation, and read-only verification behavior are additionally covered by:
+
+```text
+.github/scripts/tests/historical-execution-views.test.mjs
+```
+
+Frontend historical reporting behavior is covered by:
+
+```text
+tests/reporting-portal/historical-execution-views.spec.js
+```
+
+All applicable regression tests must pass before the implementation is accepted.
