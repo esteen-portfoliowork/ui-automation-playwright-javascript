@@ -621,7 +621,7 @@ jobs:
 
                   lines.push(
 
-                      '| Test or Source | Error Type | Details |',
+                      '| Test or Source | Error Type | Diagnostic Information |',
 
                       '|---|---|---|'
                   );
@@ -632,11 +632,11 @@ jobs:
 
                       lines.push(
 
-                          `| ${escapeCell(error.name || error.file)} | ` +
+                        `| ${escapeCell(error.name || 'Execution source')} | ` +
 
-                          `${escapeCell(error.failure?.failureType || error.kind)} | ` +
+                        `${escapeCell(error.failure?.failureType || error.kind)} | ` +
 
-                          `${escapeCell(error.failure?.message || error.message)} |`
+                        'Review execution diagnostics. |'
                       );
                   }
 
@@ -665,7 +665,7 @@ jobs:
 
                   '',
 
-                  `Reason: ${escapeCell(error.message)}`,
+                  'Reason: Structured reporting evidence is missing or invalid.',
 
                   '',
 
