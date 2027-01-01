@@ -757,7 +757,7 @@ test(
 
             REQUIRED_PUBLICATION_CONDITION,
 
-            'Pages artifact upload must require successful evidence, archive integrity, and publication security validation.'
+            'Pages artifact upload must require successful dashboard generation, dedicated suite views generation, historical execution views generation, evidence validation, archive integrity validation, staged dataset verification, and publication security validation.'
         );
     }
 );
@@ -792,7 +792,7 @@ test(
 
             REQUIRED_DEPLOYMENT_CONDITION,
 
-            'Pages deployment must require successful dashboard generation, dashboard verification, evidence validation, archive integrity, publication security, supersession validation and artifact upload.'
+            'Pages deployment must require successful dashboard, dedicated suite views, and historical execution views generation and verification, evidence validation, archive integrity validation, publication security, supersession validation, and artifact upload.'
         );
     }
 );
@@ -1714,7 +1714,7 @@ test(
 
             REQUIRED_HISTORY_PERSISTENCE_CONDITION,
 
-            'Historical Allure persistence must require all mandatory validations and successful deployment.'
+            'Historical Allure persistence must require all mandatory reporting generation and verification outcomes, publication security validation, and successful Pages deployment.'
         );
 
         const deploymentIndex =
