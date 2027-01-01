@@ -11,29 +11,33 @@ on:
     branches:
       - main
     paths:
-      - '.github/scripts/**'
       - '.github/config/**'
+      - '.github/scripts/**'
+      - '.github/workflows/official-reporting.yml'
       - '.github/workflows/playwright-test.yml'
       - '.github/workflows/reporting-integration.yml'
+      - '.github/workflows/reusable-official-suite.yml'
+      - 'config/**'
+      - 'site/**'
       - 'tests/reporting-integration/**'
-      - 'site/assets/js/**'
       - 'package.json'
       - 'package-lock.json'
-      - 'config/**'
 
   push:
     branches:
       - main
     paths:
-      - '.github/scripts/**'
       - '.github/config/**'
+      - '.github/scripts/**'
+      - '.github/workflows/official-reporting.yml'
       - '.github/workflows/playwright-test.yml'
       - '.github/workflows/reporting-integration.yml'
+      - '.github/workflows/reusable-official-suite.yml'
+      - 'config/**'
+      - 'site/**'
       - 'tests/reporting-integration/**'
-      - 'site/assets/js/**'
       - 'package.json'
       - 'package-lock.json'
-      - 'config/**'
 
   workflow_dispatch:
 
@@ -50,28 +54,18 @@ on:
         type: choice
 
         options:
-
           - all
-
           - report-generation
-
           - metrics
-
           - quality-intelligence
-
           - governance
-
           - execution-context
-
           - availability
-
           - dashboard-adapter
-
           - notifications
-
           - stale-artifacts
-
           - allure-retention
+          - suite-results
 
       concurrency:
 
@@ -84,9 +78,7 @@ on:
         type: choice
 
         options:
-
           - '1'
-
           - '2'
 
 permissions:
@@ -157,64 +149,71 @@ jobs:
             "$OUTPUT_DIRECTORY/results.json" \
             "$OUTPUT_DIRECTORY/execution.log"
 
-          # ---------- Resolve Test Scope ----------
+            # ---------- Resolve Test Scope ----------
 
-          BASE="tests/reporting-integration"
+            BASE="tests/reporting-integration"
 
-          shopt -s nullglob
+            shopt -s nullglob
 
-          case "$TEST_SCOPE" in
+            case "$TEST_SCOPE" in
 
             all)
-              FILES=("$BASE"/*.test.js)
-              ;;
+                FILES=("$BASE"/*.test.js)
+                ;;
 
             report-generation)
-              FILES=("$BASE/report-generation.test.js")
-              ;;
+                FILES=("$BASE/report-generation.test.js")
+                ;;
 
             metrics)
-              FILES=("$BASE/metrics-consistency.test.js")
-              ;;
+                FILES=("$BASE/metrics-consistency.test.js")
+                ;;
 
             quality-intelligence)
-              FILES=("$BASE/quality-intelligence.test.js")
-              ;;
+                FILES=("$BASE/quality-intelligence.test.js")
+                ;;
 
             governance)
-              FILES=("$BASE/governance-integration.test.js")
-              ;;
+                FILES=("$BASE/governance-integration.test.js")
+                ;;
 
             execution-context)
-              FILES=("$BASE/execution-context.test.js")
-              ;;
+                FILES=("$BASE/execution-context.test.js")
+                ;;
 
             availability)
-              FILES=("$BASE/availability-integration.test.js")
-              ;;
+                FILES=("$BASE/availability-integration.test.js")
+                ;;
 
             dashboard-adapter)
-              FILES=("$BASE/dashboard-adapter.test.js")
-              ;;
+                FILES=("$BASE/dashboard-adapter.test.js")
+                ;;
 
             notifications)
-              FILES=("$BASE/notification-consistency.test.js")
-              ;;
+                FILES=("$BASE/notification-consistency.test.js")
+                ;;
 
             stale-artifacts)
-              FILES=("$BASE/stale-artifacts.test.js")
-              ;;
+                FILES=("$BASE/stale-artifacts.test.js")
+                ;;
 
             allure-retention)
                 FILES=("$BASE/allure-retention.test.js")
                 ;;
 
-            *)
-              echo "::error::Unsupported integration scope: $TEST_SCOPE"
-              exit 1
-              ;;
+            suite-results)
+                FILES=(
+                "$BASE/suite-result-views.test.js"
+                "$BASE/suite-result-views-publication.test.js"
+                )
+                ;;
 
-          esac
+            *)
+                echo "::error::Unsupported integration scope: $TEST_SCOPE"
+                exit 1
+                ;;
+
+            esac
 
           # ---------- Validate Selected Test Files ----------
 
