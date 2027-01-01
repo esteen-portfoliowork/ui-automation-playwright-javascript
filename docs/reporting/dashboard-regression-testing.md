@@ -438,3 +438,34 @@ npm run test:dashboard
 ```
 
 Historical reporting regression tests must remain independent of live GitHub Pages availability and previously published official reporting data.
+
+### Historical Execution and Release Reporting Regression
+
+Historical execution reporting regression tests validate scheduled execution history, release version filtering, test suite filtering, unavailable metrics, archived report navigation, responsive behavior, and reporting failure isolation.
+
+**Test location:** `tests/reporting-portal/historical-execution-views.spec.js`
+
+**Test identifiers:** HEP-001 through HEP-022.
+
+The tests are automatically discovered by `playwright.dashboard.config.js` and included in the complete QA Dashboard Validation workflow.
+
+#### Local Execution
+
+```bash
+npm run test:historical-execution-views:portal
+```
+
+#### GitHub Actions Execution
+
+1. Open the repository's Actions tab.
+2. Select QA Dashboard Validation.
+3. Select Run workflow.
+4. Set `test_scope` to `historical-execution`.
+5. Select the execution mode and worker count.
+6. Execute the workflow.
+
+The historical execution scope selects tests using the `HEP-` identifier.
+
+Pull request and push validation continue to execute the complete reporting portal regression suite.
+
+Historical reporting regression tests use controlled fixture data and must retain the approved test data-source annotations.

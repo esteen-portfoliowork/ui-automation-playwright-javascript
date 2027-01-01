@@ -258,3 +258,21 @@ npm run test:historical-execution-views:all
 ```
 
 All applicable regression tests must pass before the historical reporting implementation is accepted.
+
+## Continuous Integration and Regression Validation
+
+Historical execution and release reporting validation is integrated into existing repository validation workflows.
+
+| Workflow | Coverage |
+|---|---|
+| Local Unit Validation | Historical dataset generation, historical reporting contracts, deployment ownership, and publication validation |
+| QA Dashboard Validation | Historical execution and release reporting browser regression tests |
+| Official Reporting Execution | Official historical dataset generation, staged dataset verification, and protected publication |
+
+The Local Unit Validation workflow executes registered Node.js tests through the centralized unit test runner.
+
+The QA Dashboard Validation workflow automatically discovers historical reporting portal tests. Manual execution supports the `historical-execution` test scope, which selects tests using the `HEP-` identifier.
+
+Historical reporting validation does not introduce an additional GitHub Pages deployment workflow or modify the existing Quality Gate and release governance policies.
+
+Historical dataset generation and verification remain mandatory prerequisites for protected official publication operations.

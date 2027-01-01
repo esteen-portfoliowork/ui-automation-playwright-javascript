@@ -12,6 +12,9 @@ import { createRequire } from 'node:module';
 import { buildHistoricalExecutions, generateHistoricalExecutions } from '../reporting/generate-historical-execution-views.mjs';
 import { archiveUrl, validateHistoricalExecutions, selectHistoricalExecutions, historicalChartPoints }
     from '../../../site/assets/js/dashboard/historical-execution-contract.js';
+import {
+    validIdentity
+} from '../../../site/assets/js/dashboard/multi-suite-contract.js';
 const require = createRequire(import.meta.url);
 // ---------- Structural Publication Validation ----------
 
@@ -206,6 +209,8 @@ test(
 
     async t => {
 
+        // ---------- Forged Commit Identity ----------
+
         await t.test(
 
             'Forged commit SHA is rejected',
@@ -227,6 +232,8 @@ test(
             }
         );
 
+        // ---------- Cross-Repository Identity ----------
+
         await t.test(
 
             'Cross-repository archive is rejected',
@@ -235,14 +242,56 @@ test(
 
                 const w = workspace(subtest);
 
-                w.detailedArchives.entries[0].repository =
+                const entry =
+                    w.detailedArchives.entries[0];
+
+                // Preserve the original trusted repository.
+
+                const trustedRepository =
+                    w.identity.repository;
+
+                // Simulate an archive from another repository.
+
+                entry.repository =
                     'unauthorized-repository/foreign-project';
+
+                // Maintain a structurally valid publication identity.
+
+                entry.publicationId =
+                    `foreign-project-${entry.runId}-${entry.runAttempt}`;
+
+                // Confirm that the archive belongs to another repository.
+
+                assert.notEqual(
+
+                    entry.repository,
+
+                    trustedRepository
+
+                );
+
+                assert.equal(
+
+                    validIdentity(entry),
+
+                    true,
+
+                    'Foreign archive fixture must have a structurally valid identity.'
+
+                );
+
+                // Reject the foreign archive even though its
+                // publication identity is structurally consistent.
 
                 assert.throws(
 
                     () => buildHistoricalExecutions(w),
 
-                    /repository|identity mismatch/i
+                    {
+                        name: 'AssertionError',
+                        code: 'ERR_ASSERTION',
+                        message: 'Invalid detailed archive identity.'
+                    }
 
                 );
             }
