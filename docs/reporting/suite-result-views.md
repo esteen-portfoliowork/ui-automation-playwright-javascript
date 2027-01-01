@@ -583,3 +583,33 @@ and security checks before GitHub Pages deployment.
 
 Development validation workflows do not perform
 official website publication.
+
+### Targeted Reporting Integration Execution
+
+The Reporting Pipeline Integration workflow supports
+the suite-results manual execution scope.
+
+This scope executes:
+
+- tests/reporting-integration/suite-result-views.test.js
+- tests/reporting-integration/suite-result-views-publication.test.js
+
+The default concurrency is one test file at a time.
+
+The all scope automatically discovers all top-level
+Reporting Integration .test.js files.
+
+Execution evidence includes:
+
+- Structured JSON results
+- Raw TAP results
+- Execution logs
+- GitHub Actions execution summary
+
+Regular Reporting Integration executions do not
+publish official QA Reporting Portal datasets or
+modify authoritative historical reporting records.
+
+#### Local Execution
+
+npm run test:suite-result-views:integration:all

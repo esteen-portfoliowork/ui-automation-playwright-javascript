@@ -134,3 +134,24 @@ Publication integration tests validate staged publication
 behavior. Deployment ownership tests separately enforce
 the workflow guards that prevent invalid evidence from
 replacing the deployed website.
+
+## Dedicated Suite Result Views Integration
+
+| Test IDs | Coverage |
+|---|---|
+| SVI-001–004 | Playwright individual result extraction |
+| SVI-005–007 | Node.js individual result normalization |
+| SVI-012–013 | Official metric reconciliation |
+| SVGI-001–020 | Dataset generation and publication integrity |
+
+### GitHub Actions Execution
+
+Workflow: Reporting Pipeline Integration
+
+Supported scopes:
+
+- all
+- suite-results
+
+Both dedicated result integration test files are
+included in automatic full-suite discovery.git
