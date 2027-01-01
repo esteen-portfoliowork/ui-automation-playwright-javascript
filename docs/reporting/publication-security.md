@@ -1245,3 +1245,28 @@ Historical execution reporting does not modify:
 - Application release governance policy.
 
 The historical reporting feature extends reporting visibility without weakening existing security boundaries.
+
+### Historical Execution Dataset Security
+
+The historical execution dataset (`data/historical-executions.json`) is subject to the existing public publication security policy.
+
+Historical execution dataset generation and staged dataset verification are mandatory prerequisites for:
+
+- GitHub Pages artifact upload.
+- Publication recovery artifact upload.
+- GitHub Pages deployment.
+- Historical detailed report persistence.
+
+The publication security scanner inspects historical execution datasets for prohibited sensitive content before publication.
+
+#### Historical Execution Security Regression Coverage
+
+| Test ID | Validation |
+|---|---|
+| PSC-119 | Safe historical execution datasets are permitted |
+| PSC-120 | GitHub token content in historical datasets is rejected |
+| PSC-121 | Private key content in historical datasets is rejected |
+
+Existing publication security tests PSC-089, PSC-090, and PSC-094 through PSC-097 enforce the updated mandatory publication conditions, including historical execution dataset generation and verification.
+
+Historical execution reporting does not bypass repository authorization, archive integrity validation, publication security validation, or deployment ownership protections.

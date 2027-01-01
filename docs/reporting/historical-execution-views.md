@@ -276,3 +276,87 @@ The QA Dashboard Validation workflow automatically discovers historical reportin
 Historical reporting validation does not introduce an additional GitHub Pages deployment workflow or modify the existing Quality Gate and release governance policies.
 
 Historical dataset generation and verification remain mandatory prerequisites for protected official publication operations.
+
+## Historical Reporting Frontend Regression Coverage
+
+Historical execution and release reporting browser regression tests are maintained in:
+
+`tests/reporting-portal/historical-execution-views.spec.js`
+
+Controlled historical execution fixtures are maintained in:
+
+`tests/reporting-portal/fixtures/historical-executions.js`
+
+### Regression Coverage
+
+| Test ID | Validation Scenario |
+|---|---|
+| HEP-001 | Displays retained scheduled and release-tag executions |
+| HEP-002 | Filters executions by execution type |
+| HEP-003 | Filters executions by release version |
+| HEP-004 | Handles unavailable historical suite metrics |
+| HEP-005 | Handles unsupported Node.js flaky metrics |
+| HEP-006 | Displays valid archived report links |
+| HEP-007 | Handles empty historical execution collections |
+| HEP-008 | Handles unavailable historical datasets |
+| HEP-009 | Rejects invalid historical datasets and unsafe report URLs |
+| HEP-010 | Preserves genuine zero metric values |
+| HEP-011 | Historical reporting remains functional when application analytics fails |
+| HEP-012 | Official multi-suite reporting remains functional when historical reporting fails |
+| HEP-013 | Historical filters support mobile layouts |
+| HEP-014 | Historical execution tables support horizontal scrolling |
+| HEP-015 | Historical reporting controls support keyboard navigation |
+| HEP-016 | Historical controls remain hidden when reporting is unavailable |
+| HEP-017 | Historical filters can be reset |
+| HEP-018 | Archived report links correspond to the selected test suite |
+| HEP-019 | Handles valid unavailable placeholder datasets |
+| HEP-020 | Handles malformed historical JSON |
+| HEP-021 | Archived report navigation preserves execution identity |
+| HEP-022 | Historical charts display a maximum of 30 matching executions |
+
+Parameterized regression scenarios may produce more executed test cases than the number of unique test identifiers.
+
+All historical frontend regression tests use controlled fixture data and must identify their reporting data source.
+
+### Local Execution
+
+```bash
+npm run test:historical-execution-views:portal
+```
+
+### GitHub Actions Execution
+
+Historical frontend regression tests execute automatically through the QA Dashboard Validation workflow.
+
+For targeted manual validation, select the `historical-execution` test scope.
+
+Historical frontend regression testing does not publish official reporting data or modify persistent historical records.
+
+## Consolidated Historical Reporting Regression Coverage
+
+| Test Category | Test Identifiers | Unique Test IDs |
+|---|---|---:|
+| Historical dataset generation and validation | HEV-001–HEV-024 | 24 |
+| Historical frontend regression | HEP-001–HEP-022 | 22 |
+| Historical publication workflow validation | HEW-001–HEW-012 | 12 |
+| Historical structural publication validation | HPV-001–HPV-003 | 3 |
+| Total | | 61 |
+
+The total represents unique historical reporting test identifiers. Parameterized scenarios and nested tests may increase the actual number of executed test cases.
+
+Existing historical retention, release archive, archive integrity, publication security, deployment ownership, and dashboard regression tests remain applicable.
+
+### Validation Commands
+
+```bash
+npm run test:historical-execution-views:all
+npm run test:pages-publication
+npm run test:publication-security
+npm run test:dashboard
+npm run validate:syntax
+npm run test:unit
+```
+
+All applicable regression tests must pass before the historical reporting implementation is accepted.
+
+Platform-specific symbolic link test skips must be reviewed and covered on a compatible CI runner.

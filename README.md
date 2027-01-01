@@ -47,10 +47,22 @@ npx playwright test --grep @filter
 
 ## 🖥️ QA Reporting Portal
 
-The QA Reporting Portal provides interactive
-visualization of application execution metrics,
-quality intelligence, risk analysis and release
-governance.
+The QA Reporting Portal provides centralized quality engineering visibility across application End-to-End automation, Reporting Integration validation, and Reporting Portal regression testing.
+
+The portal combines:
+
+- Interactive application execution analytics.
+- Application and module health visualization.
+- Quality intelligence and risk analysis.
+- Quality Gate and release governance reporting.
+- Centralized multi-suite execution summaries.
+- Dedicated individual test result views.
+- Official scheduled execution history.
+- Version-specific release reporting.
+- Historical quality metric visualization.
+- Validated detailed and archived report navigation.
+
+Official reporting datasets preserve execution identity, source revision, reporting availability, and independent suite metrics.
 
 ### Local Website
 
@@ -72,6 +84,98 @@ npm run report:dashboard
 | [GitHub Pages Deployment](docs/reporting/github-pages-deployment.md) | Website publication and deployment |
 | [Multi-Suite Detailed Report Publishing](docs/reporting/multi-suite-allure-publishing.md) | Allure and Node HTML report generation, safety and publication |
 | [Dashboard Regression Testing](docs/reporting/dashboard-regression-testing.md) | Local and CI/CD regression validation |
+| [Centralized Multi-Suite Dashboard](docs/reporting/multi-suite-dashboard.md) | Official execution and independent suite reporting |
+| [Dedicated Test Suite Result Views](docs/reporting/suite-result-views.md) | Individual test results and detailed evidence |
+| [Historical Execution and Release Reporting](docs/reporting/historical-execution-views.md) | Historical execution navigation, release filtering and archived reports |
+| [Dashboard Data Contract](docs/reporting/dashboard-data-contract.md) | Reporting dataset contracts and availability semantics |
+| [Publication Validation](docs/reporting/publication-validation.md) | Official publication evidence and dataset verification |
+| [Publication Security](docs/reporting/publication-security.md) | Trusted execution, public reporting safety and archive protection |
+
+## 📈 Historical Execution and Release Reporting
+
+The framework provides centralized historical quality reporting for retained official scheduled and release-tag executions.
+
+Historical reporting enables quality engineers to review previous execution outcomes, analyze independent test suite metrics, compare observed historical results, and navigate validated archived detailed reports.
+
+### Historical Reporting Capabilities
+
+| Capability | Description |
+|---|---|
+| Scheduled Execution History | Review retained official scheduled executions |
+| Release Version History | Navigate retained stable release-tag executions |
+| Execution Type Filtering | Select scheduled, release-tag, or all executions |
+| Test Suite Filtering | Independently analyze End-to-End, Reporting Integration, and Reporting Portal results |
+| Release Version Filtering | Select a retained framework release |
+| Historical Visualization | Visualize pass rate, failure rate, and flaky rate |
+| Historical Execution Table | Review retained execution identities, statuses, and metrics |
+| Archived Report Navigation | Access validated retained detailed reports |
+| Availability Handling | Distinguish unavailable metrics from measured zero values |
+| Failure Isolation | Preserve independent reporting components when historical reporting is unavailable |
+
+### Historical Reporting Architecture
+
+| Component | Responsibility |
+|---|---|
+| Official Reporting Execution | Trusted scheduled and release-tag reporting |
+| `qa-reporting-history` | Persistent structured execution history and release archives |
+| `qa-allure-history` | Persistent detailed report archives |
+| Historical Dataset Generator | Validated public historical dataset projection |
+| Historical Frontend Contract | Browser-side historical dataset validation |
+| Historical Reporting Views | Interactive filtering, charts, tables, and archive navigation |
+| Publication Security | Trusted identity, public reporting safety, and archive integrity |
+
+### Published Dataset
+
+`data/historical-executions.json`
+
+The dataset contains retained official historical execution records, independent suite metrics, execution identities, and validated archived report references.
+
+Historical reporting does not expose the complete internal persistent historical store.
+
+### Historical Reporting Validation
+
+| Command | Purpose |
+|---|---|
+| `npm run test:historical-execution-views` | Validate historical dataset generation and contracts |
+| `npm run test:historical-execution-views:workflow` | Validate mandatory publication workflow protections |
+| `npm run test:historical-execution-views:portal` | Execute historical reporting browser regression tests |
+| `npm run test:historical-execution-views:all` | Execute the dedicated historical dataset, workflow, and frontend regression suites |
+| `npm run test:pages-publication` | Validate unified Pages publication and deployment ownership |
+| `npm run test:publication-security` | Validate publication security and archive protection |
+
+### CI/CD Integration
+
+Historical reporting validation is integrated into existing GitHub Actions workflows:
+
+- Local Unit Validation.
+- QA Dashboard Validation.
+- Official Reporting Execution.
+
+Historical dataset generation and read-only verification are mandatory prerequisites for protected official publication operations.
+
+No additional GitHub Pages deployment workflow is introduced.
+
+### Historical Reporting and Quality Governance
+
+Historical reporting is informational and remains independent of:
+
+- Test Stability Index calculations.
+- Quality Gate evaluation and enforcement.
+- Release Quality Score calculations.
+- Release recommendations.
+- Release governance decisions.
+- Application deployment authorization.
+
+Historical charts represent observed execution results and do not establish configuration-compatible regression comparisons.
+
+### Documentation
+
+- [Historical Execution and Release Reporting Views](docs/reporting/historical-execution-views.md)
+- [Dashboard Data Contract](docs/reporting/dashboard-data-contract.md)
+- [GitHub Pages Deployment](docs/reporting/github-pages-deployment.md)
+- [Dashboard Regression Testing](docs/reporting/dashboard-regression-testing.md)
+- [Publication Validation](docs/reporting/publication-validation.md)
+- [Publication Security](docs/reporting/publication-security.md)
 
 ## 🔗 Reporting Pipeline Integration
 
@@ -1858,7 +1962,8 @@ The framework provides visibility through:
 
 Planned areas for future development include:
 
-- Multi-Run Historical Analytics
+- Advanced Configuration-Compatible Historical Analytics
+- Advanced Interactive Quality Trend Visualizations
 - Quality Score Trend Dashboards
 - Predictive Quality Analytics
 - Trend-Based Quality Gates
@@ -1902,6 +2007,13 @@ These are roadmap items and should not be interpreted as completed v0.7.2 capabi
 | Slack Integration | ✅ Implemented |
 | GitLab Integration | ✅ Implemented |
 | GitHub Pages | ✅ Implemented |
+| Centralized Multi-Suite QA Dashboard | Implemented |
+| Dedicated Test Suite Result Views | Implemented |
+| Historical Execution and Release Reporting | Implemented — validation pending |
+| Historical Execution Filtering | Implemented — validation pending |
+| Historical Metric Visualization | Implemented — validation pending |
+| Archived Detailed Report Navigation | Implemented — validation pending |
+| Historical Publication Validation | Implemented — validation pending |
 
 ## Author
 
