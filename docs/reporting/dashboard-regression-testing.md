@@ -370,3 +370,27 @@ Historical reporting regression validation must not weaken existing application 
 Frontend regression results and Node.js workflow regression results must be reported through their existing approved test reporting mechanisms.
 
 Test coverage descriptions represent expected validation requirements and must not be interpreted as successful execution results until the corresponding tests have been executed.
+
+### Historical Structural Publication Regression Coverage
+
+| Test ID | Validation Scenario |
+|---|---|
+| HEV-016 | Required historical reporting files are registered for publication validation. |
+| HEV-017 | Missing historical dataset is rejected. |
+| HEV-018 | Empty historical dataset file is rejected. |
+| HEV-019 | Malformed historical JSON is rejected. |
+| HEV-020 | Valid empty-state historical dataset is accepted. |
+| HEV-021 | Generated historical dataset passes structural publication validation. |
+| HEV-022 | Invalid historical dataset structures are rejected. |
+| HEV-023 | Missing historical frontend publication files are rejected. |
+| HEV-024 | Symbolic historical dataset files are rejected. |
+
+Symbolic link regression tests may be explicitly skipped on Windows when operating system permissions prevent symbolic link creation.
+
+Unexpected filesystem errors must not be silently ignored.
+
+The historical dataset regression suite is registered in the centralized approved unit test configuration and can be executed independently using:
+
+```bash
+npm run test:historical-execution-views
+```

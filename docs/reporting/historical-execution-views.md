@@ -212,3 +212,49 @@ Historical execution reporting is informational and does not modify:
 - Application deployment authorization.
 
 Historical reporting publication validation protects the integrity of the reporting website and does not replace application release governance.
+
+## Historical Dataset Structural Publication Validation
+
+The unified GitHub Pages publication validator requires the following historical reporting files:
+
+- `assets/js/dashboard/historical-execution-contract.js`
+- `assets/js/dashboard/historical-execution-views.js`
+- `data/historical-executions.json`
+
+Required publication files must exist, contain non-empty content, and must not be symbolic links.
+
+Historical dataset structural validation checks the JSON structure, schema version, availability flag, and execution collection.
+
+Valid empty-state historical datasets are supported.
+
+Complete historical execution identity, metric, archive association, and source evidence validation remain the responsibility of the dedicated historical dataset generator and verification process.
+
+### Node.js Regression Coverage
+
+Historical dataset and structural publication validation are covered by HEV-001 through HEV-024.
+
+Execute the historical dataset regression tests:
+
+```bash
+npm run test:historical-execution-views
+```
+
+Execute historical workflow regression tests:
+
+```bash
+npm run test:historical-execution-views:workflow
+```
+
+Execute historical frontend regression tests:
+
+```bash
+npm run test:historical-execution-views:portal
+```
+
+Execute all dedicated historical reporting regression tests:
+
+```bash
+npm run test:historical-execution-views:all
+```
+
+All applicable regression tests must pass before the historical reporting implementation is accepted.

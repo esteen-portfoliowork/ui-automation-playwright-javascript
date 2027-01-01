@@ -553,3 +553,32 @@ tests/reporting-portal/historical-execution-views.spec.js
 ```
 
 All applicable regression tests must pass before the implementation is accepted.
+
+### Historical Execution Structural Validation
+
+The unified Pages publication validator includes historical reporting files in its mandatory website file configuration.
+
+The `validateHistoricalExecutionDataset()` function verifies the staged historical dataset before publication.
+
+Structural validation rejects:
+
+- Missing required publication files.
+- Empty historical dataset files.
+- Symbolic historical dataset files.
+- Malformed JSON.
+- Unsupported schema versions.
+- Invalid availability metadata.
+- Invalid historical execution collections.
+- Unavailable datasets containing execution records.
+
+Valid empty-state datasets are permitted.
+
+Structural validation does not replace the dedicated historical dataset verification command:
+
+```bash
+node .github/scripts/reporting/generate-historical-execution-views.mjs --check
+```
+
+Both structural publication validation and dedicated historical dataset verification must complete successfully.
+
+Structural publication regression coverage is maintained through HEV-016 to HEV-024.
