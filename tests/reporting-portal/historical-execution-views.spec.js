@@ -2,12 +2,12 @@ const { test, expect } = require('@playwright/test');
 const { identifyDataSource, DATA_SOURCES } = require('./helpers/data-source');
 const { history } = require('./fixtures/historical-executions');
 const {
-    multiSuiteDashboard
-} = require('./fixtures/multi-suite-dashboard');
+    createSuiteResultViewsFixture
+} = require('./fixtures/suite-result-views');
 
 const {
-    suiteResultViews
-} = require('./fixtures/suite-result-views');
+    createDashboardData
+} = require('./fixtures/dashboard-data');
 
 test.beforeEach(async ({}, testInfo) => identifyDataSource(testInfo, DATA_SOURCES.FIXTURE));
 async function open(page, data = history) {
@@ -28,35 +28,54 @@ test(
 
         // ---------- Release Execution ----------
 
-        await expect(
-            rows(page).first()
-        ).toContainText('v0.8.0');
+        const releaseRow = rows(page).first();
 
-        await expect(
-            rows(page).first()
-        ).toContainText('PASSED');
+        await expect(releaseRow)
+            .toHaveAttribute('data-run-id', '102');
 
-        await expect(
-            rows(page).first()
-        ).toContainText(/release/i);
+        await expect(releaseRow)
+            .toHaveAttribute(
+                'data-execution-type',
+                'RELEASE_TAG'
+            );
 
-        // ---------- Scheduled Executions ----------
+        await expect(releaseRow)
+            .toContainText('v0.8.0');
 
-        await expect(
-            rows(page).nth(1)
-        ).toContainText(/scheduled/i);
+        await expect(releaseRow)
+            .toContainText('PASSED');
 
-        await expect(
-            rows(page).nth(1)
-        ).toContainText('FAILED');
+        // ---------- Failed Scheduled Execution ----------
 
-        await expect(
-            rows(page).last()
-        ).toContainText(/scheduled/i);
+        const scheduledRow = rows(page).nth(1);
 
-        await expect(
-            rows(page).last()
-        ).toContainText('PASSED');
+        await expect(scheduledRow)
+            .toHaveAttribute('data-run-id', '101');
+
+        await expect(scheduledRow)
+            .toHaveAttribute(
+                'data-execution-type',
+                'SCHEDULED'
+            );
+
+        await expect(scheduledRow)
+            .toContainText('FAILED');
+
+        // ---------- Legacy Scheduled Execution ----------
+
+        const legacyRow = rows(page).last();
+
+        await expect(legacyRow)
+            .toHaveAttribute('data-run-id', '100');
+
+        await expect(legacyRow)
+            .toHaveAttribute(
+                'data-execution-type',
+                'SCHEDULED'
+            );
+
+        await expect(legacyRow)
+            .toContainText('PASSED');
     }
 );
 test('HEP-002: execution type filters scheduled and release rows', async ({ page }) => {
@@ -105,8 +124,10 @@ test(
 
                 'link',
 
-                { name: 'Archived report' }
-
+                {
+                    name: 'Archived report',
+                    exact: true
+                }
             )
 
         ).toHaveAttribute(
@@ -114,7 +135,6 @@ test(
             'href',
 
             'reports/history/run-102-attempt-1/reporting-integration/index.html'
-
         );
 
         // ---------- Scheduled Archive ----------
@@ -125,8 +145,10 @@ test(
 
                 'link',
 
-                { name: 'Archived report' }
-
+                {
+                    name: 'Archived report',
+                    exact: true
+                }
             )
 
         ).toHaveAttribute(
@@ -134,20 +156,34 @@ test(
             'href',
 
             'reports/history/run-101-attempt-1/reporting-integration/index.html'
-
         );
 
         // ---------- Unavailable Legacy Archive ----------
 
+        const legacyRow = rows(page).last();
+
+        await expect(legacyRow)
+            .toContainText('Detailed archive unavailable');
+
         await expect(
 
-            rows(page).last()
+            legacyRow.getByRole(
 
-        ).toContainText('Detailed archive unavailable');
+                'link',
+
+                {
+                    name: 'Archived report',
+                    exact: true
+                }
+            )
+
+        ).toHaveCount(0);
+
+        // Reject unexpected historical archive destinations.
 
         await expect(
 
-            rows(page).last().locator('a')
+            legacyRow.locator('a[href*="reports/history/"]')
 
         ).toHaveCount(0);
 
@@ -162,8 +198,10 @@ test(
 
                 'link',
 
-                { name: 'Archived report' }
-
+                {
+                    name: 'Archived report',
+                    exact: true
+                }
             )
 
         ).toHaveAttribute(
@@ -171,12 +209,47 @@ test(
             'href',
 
             'reports/history/run-102-attempt-1/reporting-portal/index.html'
-
         );
 
         await expect(
 
-            rows(page).last().locator('a')
+            rows(page).nth(1).getByRole(
+
+                'link',
+
+                {
+                    name: 'Archived report',
+                    exact: true
+                }
+            )
+
+        ).toHaveAttribute(
+
+            'href',
+
+            'reports/history/run-101-attempt-1/reporting-portal/index.html'
+        );
+
+        await expect(legacyRow)
+            .toContainText('Detailed archive unavailable');
+
+        await expect(
+
+            legacyRow.getByRole(
+
+                'link',
+
+                {
+                    name: 'Archived report',
+                    exact: true
+                }
+            )
+
+        ).toHaveCount(0);
+
+        await expect(
+
+            legacyRow.locator('a[href*="reports/history/"]')
 
         ).toHaveCount(0);
     }
@@ -477,9 +550,225 @@ test(
 );
 
 test(
+
     'HEP-012: latest official suite results remain functional when historical reporting fails',
 
     async ({ page }) => {
+
+        // ---------- Create Synchronized Official Fixtures ----------
+
+        const fixture =
+            createSuiteResultViewsFixture();
+
+        const multiSuiteDashboard =
+            fixture.dashboard;
+
+        const suiteResultViews =
+            fixture.results;
+
+        // ---------- Synchronize Official Dashboard Contract ----------
+
+        const {
+            readMultiSuiteDashboard,
+            summarizeSuites
+        } = await import(
+            '../../site/assets/js/dashboard/multi-suite-contract.js'
+        );
+
+        // Use the same aggregation function as the official
+        // multi-suite dashboard publication generator.
+
+        const overall = summarizeSuites(
+            multiSuiteDashboard.suites
+        );
+
+        expect(
+            overall,
+            'Official suite metrics must produce a valid overall summary'
+        ).not.toBeNull();
+
+        // ---------- Verify Expected Overall Fixture Metrics ----------
+
+        expect(overall).toEqual({
+
+            status: 'FAILED',
+
+            total: 12,
+
+            executed: 10,
+
+            passed: 7,
+
+            failed: 2,
+
+            skipped: 1,
+
+            successful: 8,
+
+            playwrightFlaky: 1,
+
+            nodeTodo: 1,
+
+            nodeCancelled: 0,
+
+            passRate: 66.67
+
+        });
+
+        // Replace the overall summary instead of merging
+        // additional or outdated fixture properties.
+
+        multiSuiteDashboard.overall = overall;
+
+        // Derive the completion timestamp from the latest
+        // completed official suite execution.
+
+        multiSuiteDashboard.completedAt = new Date(
+
+            Math.max(
+
+                ...multiSuiteDashboard.suites.map(
+
+                    suite => Date.parse(suite.completedAt)
+
+                )
+            )
+
+        ).toISOString();
+
+        // ---------- Validate Official Frontend Contract ----------
+
+        const validatedDashboard =
+            readMultiSuiteDashboard(multiSuiteDashboard);
+
+        console.log(
+
+            'Calculated Overall Metrics:',
+
+            JSON.stringify(overall, null, 2)
+        );
+
+        console.log(
+
+            'Official Dashboard Validation:',
+
+            JSON.stringify({
+
+                available: validatedDashboard.available,
+
+                state: validatedDashboard.state,
+
+                availableSuites: validatedDashboard.availableSuites,
+
+                completedAt: validatedDashboard.completedAt,
+
+                overall: validatedDashboard.overall
+
+            }, null, 2)
+        );
+
+        expect(
+            validatedDashboard.available
+        ).toBe(true);
+
+        expect(
+            validatedDashboard.availableSuites
+        ).toBe(3);
+
+        expect(
+            validatedDashboard.overall
+        ).not.toBeNull();
+
+        expect(
+            validatedDashboard.completedAt
+        ).toBe(multiSuiteDashboard.completedAt);
+
+        expect(
+
+            validatedDashboard.state,
+
+            'Synchronized fixture must satisfy the official multi-suite frontend contract'
+
+        ).toBe('COMPLETE');
+
+        // ---------- Validate Regression Fixtures ----------
+
+        expect(
+
+            multiSuiteDashboard,
+
+            'Official multi-suite dashboard fixture must be defined'
+
+        ).toBeDefined();
+
+        expect(
+            multiSuiteDashboard.available
+        ).toBe(true);
+
+        expect(
+
+            suiteResultViews,
+
+            'Dedicated suite result views fixture must be defined'
+
+        ).toBeDefined();
+
+        expect(
+            suiteResultViews.available
+        ).toBe(true);
+
+        expect(
+            multiSuiteDashboard.suites
+        ).toHaveLength(3);
+
+        expect(
+            suiteResultViews.suites
+        ).toHaveLength(3);
+
+        // ---------- Verify Shared Execution Identity ----------
+
+        const identityFields = [
+
+            'publicationId',
+
+            'repository',
+
+            'runId',
+
+            'runAttempt',
+
+            'commitSha',
+
+            'executionType',
+
+            'releaseTag'
+        ];
+
+        for (const field of identityFields) {
+
+            expect(
+
+                suiteResultViews.identity[field],
+
+                `Official fixture identity mismatch: ${field}`
+
+            ).toBe(
+
+                multiSuiteDashboard.execution[field]
+            );
+        }
+
+        // ---------- Provide Valid Application Analytics ----------
+
+        await page.route(
+
+            '**/data/dashboard.json',
+
+            route => route.fulfill({
+
+                json: createDashboardData()
+            })
+        );
 
         // ---------- Simulate Historical Reporting Failure ----------
 
@@ -494,7 +783,9 @@ test(
                 contentType: 'application/json',
 
                 body: JSON.stringify({
-                    error: 'Simulated historical reporting failure'
+
+                    error:
+                        'Simulated historical reporting failure'
                 })
             })
         );
@@ -525,7 +816,52 @@ test(
 
         // ---------- Open QA Reporting Portal ----------
 
-        await page.goto('/');
+        const [
+
+            dashboardResponse,
+
+            suiteViewsResponse
+
+        ] = await Promise.all([
+
+            page.waitForResponse(response =>
+
+                new URL(response.url()).pathname.endsWith(
+
+                    '/data/multi-suite-dashboard.json'
+                )
+            ),
+
+            page.waitForResponse(response =>
+
+                new URL(response.url()).pathname.endsWith(
+
+                    '/data/suite-result-views.json'
+                )
+            ),
+
+            page.goto('/')
+        ]);
+
+        expect(
+            dashboardResponse.status()
+        ).toBe(200);
+
+        expect(
+            suiteViewsResponse.status()
+        ).toBe(200);
+
+        expect(
+
+            await dashboardResponse.json()
+
+        ).toEqual(multiSuiteDashboard);
+
+        expect(
+
+            await suiteViewsResponse.json()
+
+        ).toEqual(suiteResultViews);
 
         // ---------- Verify Historical Reporting Failure ----------
 
@@ -556,85 +892,206 @@ test(
 
         ).toHaveCount(0);
 
+        await expect(
+
+            page.locator('#history-table a')
+
+        ).toHaveCount(0);
+
         // ---------- Verify Official Multi-Suite Dashboard ----------
 
         const officialDashboard =
             page.locator('#multi-suite-content');
 
         await expect(
-
             officialDashboard
-
         ).toBeVisible();
 
         await expect(
 
             officialDashboard
 
-        ).toHaveAttribute('data-state', 'available');
+        ).toHaveAttribute(
+
+            'data-state',
+
+            'complete'
+        );
 
         await expect(
 
-            officialDashboard
+            page.locator('#multi-suite-overall')
 
-        ).toContainText('End-to-End');
+        ).toContainText(
 
-        await expect(
+            '3 of 3 suite summaries available'
+        );
 
-            officialDashboard
+        // ---------- Verify Individual Official Suite Cards ----------
 
-        ).toContainText('Reporting Integration');
+        const suiteIds = [
 
-        await expect(
+            'end-to-end',
 
-            officialDashboard
+            'reporting-integration',
 
-        ).toContainText('Reporting Portal');
+            'reporting-portal'
+        ];
+
+        for (const suiteId of suiteIds) {
+
+            const card = officialDashboard.locator(
+
+                `.multi-suite-card[data-suite-id="${suiteId}"]`
+            );
+
+            await expect(card)
+                .toBeVisible();
+
+            await expect(card)
+                .not.toContainText(
+                    'Suite results unavailable.'
+                );
+
+            await expect(
+
+                card.getByRole('link', {
+
+                    name: /View Test Results/
+                })
+
+            ).toHaveAttribute(
+
+                'href',
+
+                `#suite-${suiteId}`
+            );
+        }
 
         // ---------- Verify Dedicated Test Suite Results ----------
 
         const suiteResults =
-            page.locator('#suite-result-views-content');
+
+            page.locator(
+                '#suite-result-views-content'
+            );
+
+        await expect(
+            suiteResults
+        ).toBeVisible();
 
         await expect(
 
             suiteResults
 
-        ).toBeVisible();
+        ).toHaveAttribute(
+
+            'data-state',
+
+            'complete'
+        );
+
+        // ---------- Verify Actual Individual Test Results ----------
+
+        const expectedSuiteCounts = {
+
+            'end-to-end': 5,
+
+            'reporting-integration': 4,
+
+            'reporting-portal': 3
+        };
+
+        async function verifyDedicatedSuites() {
+
+            for (const suiteId of suiteIds) {
+
+                const suite = suiteResults.locator(
+
+                    `#suite-${suiteId}`
+                );
+
+                await expect(suite)
+                    .toBeVisible();
+
+                await expect(suite)
+                    .toHaveAttribute(
+
+                        'data-state',
+
+                        'available'
+                    );
+
+                await expect(
+
+                    suite.locator(
+                        '.suite-result-table tbody tr'
+                    )
+
+                ).toHaveCount(
+
+                    expectedSuiteCounts[suiteId]
+                );
+            }
+        }
+
+        await verifyDedicatedSuites();
+
+        // ---------- Verify Suite Filtering Still Works ----------
+
+        const endToEndSuite = suiteResults.locator(
+
+            '#suite-end-to-end'
+        );
+
+        const statusFilter = endToEndSuite.getByRole(
+
+            'combobox',
+
+            {
+                name: 'Status',
+                exact: true
+            }
+        );
+
+        await statusFilter.selectOption('FAILED');
 
         await expect(
 
-            suiteResults
+            endToEndSuite.locator(
+                '.suite-result-table tbody tr'
+            )
 
-        ).toHaveAttribute('data-state', 'available');
-
-        await expect(
-
-            page.locator('#suite-end-to-end')
-
-        ).toBeVisible();
+        ).toHaveCount(1);
 
         await expect(
 
-            page.locator('#suite-reporting-integration')
+            endToEndSuite.locator(
+                '.suite-result-table tbody tr'
+            ).first()
 
-        ).toBeVisible();
+        ).toContainText('SD-002');
+
+        // Restore the original suite filter.
+
+        await statusFilter.selectOption('ALL');
 
         await expect(
 
-            page.locator('#suite-reporting-portal')
+            endToEndSuite.locator(
+                '.suite-result-table tbody tr'
+            )
 
-        ).toBeVisible();
+        ).toHaveCount(5);
 
         // ---------- Verify Official Results Refresh Action ----------
 
         const refreshButton =
+
             page.locator('#refresh-multi-suite');
 
         await expect(
-
             refreshButton
-
         ).toBeEnabled();
 
         // Confirm that both official datasets are requested again.
@@ -643,15 +1100,19 @@ test(
 
             page.waitForResponse(response =>
 
-                response.url().endsWith(
+                new URL(response.url()).pathname.endsWith(
+
                     '/data/multi-suite-dashboard.json'
+
                 ) && response.ok()
             ),
 
             page.waitForResponse(response =>
 
-                response.url().endsWith(
+                new URL(response.url()).pathname.endsWith(
+
                     '/data/suite-result-views.json'
+
                 ) && response.ok()
             ),
 
@@ -659,30 +1120,67 @@ test(
         ]);
 
         await expect(
-
             refreshButton
-
         ).toBeEnabled();
+
+        // ---------- Verify Official Results After Refresh ----------
 
         await expect(
 
             officialDashboard
 
-        ).toHaveAttribute('data-state', 'available');
+        ).toHaveAttribute(
+
+            'data-state',
+
+            'complete'
+        );
 
         await expect(
 
             suiteResults
 
-        ).toHaveAttribute('data-state', 'available');
+        ).toHaveAttribute(
 
-        // Historical reporting remains independently unavailable.
+            'data-state',
+
+            'complete'
+        );
+
+        await verifyDedicatedSuites();
+
+        // ---------- Verify Continued Historical Isolation ----------
+
+        await expect(
+
+            page.locator('#history-message')
+
+        ).toContainText(
+
+            /currently unavailable|could not be loaded/i
+        );
 
         await expect(
 
             page.locator('#history-controls')
 
         ).toBeHidden();
+
+        await expect(
+            rows(page)
+        ).toHaveCount(0);
+
+        await expect(
+
+            page.locator('#history-chart meter')
+
+        ).toHaveCount(0);
+
+        await expect(
+
+            page.locator('#history-table a')
+
+        ).toHaveCount(0);
     }
 );
 
@@ -1184,8 +1682,7 @@ test(
 
             'reports/history/run-102-attempt-1/reporting-integration/index.html';
 
-        // Synthetic archive destination.
-        // No dependency on deployed historical reports.
+        // ---------- Synthetic Archive Destination ----------
 
         await context.route(
 
@@ -1195,22 +1692,33 @@ test(
 
                 status: 200,
 
-                contentType: 'text/html',
+                contentType: 'text/html; charset=utf-8',
 
                 body: `
                     <!DOCTYPE html>
                     <html lang="en">
                         <head>
+                            <meta charset="UTF-8">
                             <title>Archived Integration Report</title>
                         </head>
                         <body>
                             <h1>Archived Integration Report</h1>
-                            <p>Run 102 — Attempt 1</p>
+
+                            <p
+                                id="archive-identity"
+                                data-run-id="102"
+                                data-run-attempt="1"
+                                data-suite-id="reporting-integration"
+                            >
+                                Run 102 - Attempt 1
+                            </p>
                         </body>
                     </html>
                 `
             })
         );
+
+        // ---------- Open Historical Reporting ----------
 
         await open(page);
 
@@ -1225,8 +1733,10 @@ test(
 
                 'link',
 
-                { name: 'Archived report' }
-
+                {
+                    name: 'Archived report',
+                    exact: true
+                }
             );
 
         await expect(link).toHaveAttribute(
@@ -1234,8 +1744,9 @@ test(
             'href',
 
             archivePath
-
         );
+
+        // ---------- Open Archived Report ----------
 
         const target =
             await link.getAttribute('target');
@@ -1249,7 +1760,6 @@ test(
                 page.waitForEvent('popup'),
 
                 link.click()
-
             ]);
 
         } else {
@@ -1259,11 +1769,18 @@ test(
             reportPage = page;
         }
 
+        // ---------- Verify Archive Navigation ----------
+
         await expect(reportPage).toHaveURL(
 
-            new RegExp(`${archivePath}$`)
+            url => url.pathname.endsWith(
 
+                `/${archivePath}`
+            )
         );
+
+        await expect(reportPage)
+            .toHaveTitle('Archived Integration Report');
 
         await expect(
 
@@ -1271,17 +1788,38 @@ test(
 
                 'heading',
 
-                { name: 'Archived Integration Report' }
-
+                {
+                    name: 'Archived Integration Report'
+                }
             )
 
         ).toBeVisible();
 
-        await expect(
+        // ---------- Verify Exact Archive Identity ----------
 
-            reportPage.getByText('Run 102 — Attempt 1')
+        const archiveIdentity =
 
-        ).toBeVisible();
+            reportPage.locator('#archive-identity');
+
+        await expect(archiveIdentity)
+            .toBeVisible();
+
+        await expect(archiveIdentity)
+            .toHaveText('Run 102 - Attempt 1');
+
+        await expect(archiveIdentity)
+            .toHaveAttribute('data-run-id', '102');
+
+        await expect(archiveIdentity)
+            .toHaveAttribute('data-run-attempt', '1');
+
+        await expect(archiveIdentity)
+            .toHaveAttribute(
+                'data-suite-id',
+                'reporting-integration'
+            );
+
+        // ---------- Close Archived Report ----------
 
         if (reportPage !== page) {
 
