@@ -355,3 +355,57 @@ Valid reporting evidence containing sensitive
 information must not be published.
 
 See [Publication Security](publication-security.md).
+
+## Normalized Individual Test Evidence Validation
+
+Official publication evidence validation independently
+reconstructs individual test results from the native
+test reports.
+
+The reconstructed results are compared against the
+individual-test-results.json artifact for each official
+test suite:
+
+- End-to-End
+- Reporting Integration
+- Reporting Portal
+
+### Validation Requirements
+
+The normalized individual evidence must:
+
+- Exist in the current official suite artifact.
+- Contain valid JSON.
+- Match the current official execution identity.
+- Match the expected individual test count.
+- Preserve native test identifiers.
+- Preserve native test statuses.
+- Preserve native test durations.
+- Contain only approved normalized evidence fields.
+
+Correct aggregate counts alone are insufficient.
+Individual test records must also match native evidence.
+
+### Failure Handling
+
+Missing, malformed, stale or modified individual
+evidence causes publication evidence validation to fail.
+
+Mandatory publication guards prevent deployment of
+the rejected publication.
+
+The validator does not modify existing website files
+or perform a Pages deployment.
+
+### Regression Coverage
+
+| Test ID | Scenario |
+|---|---|
+| PVE-026 | Valid normalized evidence |
+| PVE-027 | Missing normalized artifact |
+| PVE-028 | Malformed normalized artifact |
+| PVE-029 | Stale execution identity |
+| PVE-030 | Incorrect individual test counts |
+| PVE-031 | Modified individual test statuses |
+| PVE-032 | Modified individual test duration |
+| PVE-033 | Unexpected private evidence fields |

@@ -19,6 +19,36 @@ const { generateSuiteHistoricalTrends } = require('../analytics/generate-suite-h
 const { buildReleaseArchiveCatalog } = require('../core/release-archive-catalog');
 const { buildReleaseArchive, getArchiveFilename } = require('../core/release-archive');
 const { buildDashboardData } = require('../reporting/generate-dashboard-data');
+const {
+
+    buildIndividualTestResults
+
+} = require(
+    '../reporting/individual-test-results'
+);
+
+const {
+
+    extractPlaywrightTests
+
+} = require(
+    '../reporting/playwright-individual-results'
+);
+
+const {
+
+    extractNodeTests
+
+} = require(
+    '../reporting/node-individual-results'
+);
+const {
+
+    validateIndividualEvidence
+
+} = require(
+    '../reporting/validate-publication-evidence'
+);
 const config = require('../../config/official-reporting.json');
 const suites = require('../../config/reporting-suites.json');
 const retention = require('../../config/historical-retention.json');
@@ -82,6 +112,36 @@ function fixture(t, { failed = false, failedSuite = null, release = false } = {}
             metrics: readSuiteMetrics(suite, path.join(dir, 'results.json')), reportAvailable: true
         });
         put(path.join(dir, 'suite-result.json'), result);
+        // ---------- Normalized Individual Test Evidence ----------
+
+        const individualTests = isNode
+
+            ? extractNodeTests(raw.tests)
+
+            : extractPlaywrightTests(raw);
+
+        const individualEvidence = buildIndividualTestResults({
+
+            suiteId: suite.id,
+
+            runner: isNode
+                ? 'NODE_TEST'
+                : 'PLAYWRIGHT',
+
+            identity,
+
+            tests: individualTests
+        });
+
+        put(
+
+            path.join(
+                dir,
+                'individual-test-results.json'
+            ),
+
+            individualEvidence
+        );
         if (isNode) {
             put(path.join(dir, 'results.tap'), 'TAP version 13\n' + (fail ? 'not ok' : 'ok') + ' 1 - Fixture\n1..1\n');
             put(path.join(dir, 'execution.log'), 'Fixture completed');
@@ -307,6 +367,399 @@ test(
             () => validatePublicationEvidence(f),
 
             'The multi-suite dashboard must not replace required application dashboard evidence.'
+        );
+    }
+);
+
+// ==========================================
+// NORMALIZED INDIVIDUAL TEST EVIDENCE
+// ==========================================
+
+function individualEvidenceFile(f, suiteId) {
+
+    return path.join(
+
+        f.dirs[suiteId],
+
+        'individual-test-results.json'
+    );
+}
+
+test(
+
+    'PVE-026: accepts valid normalized evidence for all official suites',
+
+    t => {
+
+        const f = fixture(t);
+
+        for (const suiteId of [
+
+            'end-to-end',
+
+            'reporting-integration',
+
+            'reporting-portal'
+
+        ]) {
+
+            assert.ok(
+
+                fs.existsSync(
+                    individualEvidenceFile(f, suiteId)
+                )
+            );
+        }
+
+        const checks = [];
+
+        const result = validatePublicationEvidence({
+
+            ...f,
+
+            onCheck: check => checks.push(check)
+        });
+
+        assert.equal(
+            result.evidenceStatus,
+            'VALID'
+        );
+
+        assert.equal(
+            result.suites.length,
+            3
+        );
+
+        assert.ok(
+
+            checks.includes(
+                'NORMALIZED_INDIVIDUAL_TEST_EVIDENCE'
+            )
+        );
+    }
+);
+
+test(
+
+    'PVE-027: rejects missing normalized individual test evidence',
+
+    t => {
+
+        const f = fixture(t);
+
+        fs.rmSync(
+
+            individualEvidenceFile(
+                f,
+                'reporting-integration'
+            )
+        );
+
+        assert.throws(
+
+            () => validatePublicationEvidence(f),
+
+            /Missing individual test evidence: reporting-integration/
+        );
+    }
+);
+
+test(
+
+    'PVE-028: rejects malformed normalized individual test evidence',
+
+    t => {
+
+        const f = fixture(t);
+
+        put(
+
+            individualEvidenceFile(
+                f,
+                'reporting-portal'
+            ),
+
+            '{invalid JSON'
+        );
+
+        assert.throws(
+
+            () => validatePublicationEvidence(f),
+
+            /Malformed JSON: individual-test-results\.json/
+        );
+    }
+);
+
+test(
+
+    'PVE-029: rejects stale normalized individual test identity',
+
+    t => {
+
+        const f = fixture(t);
+
+        mutate(
+
+            individualEvidenceFile(
+                f,
+                'end-to-end'
+            ),
+
+            report => {
+
+                report.identity.runAttempt = '2';
+            }
+        );
+
+        assert.throws(
+
+            () => validatePublicationEvidence(f),
+
+            /Individual test evidence: end-to-end identity mismatch: runAttempt/
+        );
+    }
+);
+
+test(
+
+    'PVE-030: rejects inconsistent normalized individual test counts',
+
+    t => {
+
+        const f = fixture(t);
+
+        mutate(
+
+            individualEvidenceFile(
+                f,
+                'end-to-end'
+            ),
+
+            report => {
+
+                report.tests.push(
+
+                    structuredClone(
+                        report.tests[0]
+                    )
+                );
+            }
+        );
+
+        assert.throws(
+
+            () => validatePublicationEvidence(f),
+
+            /Individual test count mismatch: end-to-end/
+        );
+    }
+);
+
+test(
+
+    'PVE-031: rejects modified individual statuses with unchanged aggregate counts',
+
+    t => {
+
+        const f = fixture(t);
+
+        const artifact = f.dirs['end-to-end'];
+
+        const context = read(
+
+            path.join(
+                f.output,
+                'execution-context.json'
+            )
+        );
+
+        const identity =
+            createPublicationIdentity(context);
+
+        const suite = suites.suites.find(
+
+            item => item.id === 'end-to-end'
+        );
+
+        const nativeReport = {
+
+            suites: [
+
+                {
+
+                    specs: [
+
+                        {
+
+                            title: 'SD-001: Login',
+
+                            tests: [
+
+                                {
+
+                                    status: 'expected',
+
+                                    results: [
+                                        { duration: 1000 }
+                                    ]
+                                }
+                            ]
+                        },
+
+                        {
+
+                            title: 'SD-002: Invalid Login',
+
+                            tests: [
+
+                                {
+
+                                    status: 'unexpected',
+
+                                    results: [
+                                        { duration: 1500 }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+
+            stats: {
+
+                expected: 1,
+
+                unexpected: 1,
+
+                flaky: 0,
+
+                skipped: 0
+            },
+
+            errors: []
+        };
+
+        put(
+
+            path.join(
+                artifact,
+                suite.reportFile
+            ),
+
+            nativeReport
+        );
+
+        const normalized = buildIndividualTestResults({
+
+            suiteId: suite.id,
+
+            runner: 'PLAYWRIGHT',
+
+            identity,
+
+            tests: extractPlaywrightTests(nativeReport)
+        });
+
+        // Swap statuses while preserving one passed
+        // test and one failed test.
+
+        normalized.tests[0].status = 'FAILED';
+
+        normalized.tests[1].status = 'PASSED';
+
+        put(
+
+            individualEvidenceFile(f, suite.id),
+
+            normalized
+        );
+
+        assert.throws(
+
+            () => validateIndividualEvidence({
+
+                suite,
+
+                artifact,
+
+                identity
+            }),
+
+            /Individual test evidence differs from native results: end-to-end/
+        );
+    }
+);
+
+test(
+
+    'PVE-032: rejects modified normalized individual test duration',
+
+    t => {
+
+        const f = fixture(t);
+
+        mutate(
+
+            individualEvidenceFile(
+                f,
+                'reporting-portal'
+            ),
+
+            report => {
+
+                report.tests[0].durationMs = 999999;
+            }
+        );
+
+        assert.throws(
+
+            () => validatePublicationEvidence(f),
+
+            /Individual test evidence differs from native results: reporting-portal/
+        );
+    }
+);
+
+test(
+
+    'PVE-033: rejects unexpected private fields in normalized individual evidence',
+
+    t => {
+
+        const f = fixture(t);
+
+        mutate(
+
+            individualEvidenceFile(
+                f,
+                'reporting-integration'
+            ),
+
+            report => {
+
+                report.tests[0].error =
+                    'Synthetic private diagnostic';
+
+                report.tests[0].stack =
+                    'Synthetic private stack trace';
+
+                report.tests[0].attachments = [
+
+                    {
+
+                        name: 'Synthetic evidence'
+                    }
+                ];
+            }
+        );
+
+        assert.throws(
+
+            () => validatePublicationEvidence(f),
+
+            /Individual test evidence differs from native results: reporting-integration/
         );
     }
 );

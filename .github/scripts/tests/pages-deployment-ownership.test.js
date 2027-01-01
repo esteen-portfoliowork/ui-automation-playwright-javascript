@@ -34,11 +34,15 @@ const REQUIRED_PUBLICATION_CONDITION = [
 
     "steps.multi_suite_dashboard.outcome == 'success' &&",
 
+    "steps.generate_suite_result_views.outcome == 'success' &&",
+
     "steps.publication_evidence_validation.outcome == 'success' &&",
 
     "steps.archive_integrity_validation.outcome == 'success' &&",
 
     "steps.verify_multi_suite_dashboard.outcome == 'success' &&",
+
+    "steps.verify_suite_result_views.outcome == 'success' &&",
 
     "steps.publication_security.outcome == 'success' }}"
 
@@ -50,11 +54,15 @@ const REQUIRED_DEPLOYMENT_CONDITION = [
 
     "steps.multi_suite_dashboard.outcome == 'success' &&",
 
+    "steps.generate_suite_result_views.outcome == 'success' &&",
+
     "steps.publication_evidence_validation.outcome == 'success' &&",
 
     "steps.archive_integrity_validation.outcome == 'success' &&",
 
     "steps.verify_multi_suite_dashboard.outcome == 'success' &&",
+
+    "steps.verify_suite_result_views.outcome == 'success' &&",
 
     "steps.publication_security.outcome == 'success' &&",
 
@@ -70,11 +78,15 @@ const REQUIRED_HISTORY_PERSISTENCE_CONDITION = [
 
     "steps.multi_suite_dashboard.outcome == 'success' &&",
 
+    "steps.generate_suite_result_views.outcome == 'success' &&",
+
     "steps.publication_evidence_validation.outcome == 'success' &&",
 
     "steps.archive_integrity_validation.outcome == 'success' &&",
 
     "steps.verify_multi_suite_dashboard.outcome == 'success' &&",
+
+    "steps.verify_suite_result_views.outcome == 'success' &&",
 
     "steps.publication_security.outcome == 'success' &&",
 
@@ -1197,7 +1209,7 @@ test(
 
 test(
 
-    'PDO-019: artifact upload requires successful security validation',
+    'PDO-019: artifact upload requires validated individual results and security validation',
 
     () => {
 
@@ -1226,6 +1238,8 @@ test(
 
             "${{ !cancelled() &&",
 
+            "steps.individual_results_validation.outcome == 'success' &&",
+
             "steps.suite_artifact_security.outcome == 'success' &&",
 
             "steps.detailed_report.outcome == 'success' &&",
@@ -1246,7 +1260,7 @@ test(
 
             expectedCondition,
 
-            'Artifact upload must require valid and secure reporting evidence.'
+            'Artifact upload must require valid individual results and secure reporting evidence.'
         );
     }
 );
@@ -2132,6 +2146,931 @@ test(
             /BLOCKED BY MULTI-SUITE DASHBOARD VERIFICATION/,
 
             'Publication summary must identify dashboard verification failures.'
+        );
+    }
+);
+
+// ==========================================
+// DEDICATED SUITE RESULT VIEWS PUBLICATION
+// ==========================================
+
+// ---------- Publication Ordering Utility ----------
+
+function assertSuiteViewsPublicationOrder(first, second) {
+
+    assert.ok(
+
+        getPublicationStepIndex(first) <
+            getPublicationStepIndex(second),
+
+        `${first} must execute before ${second}.`
+    );
+}
+
+// ---------- Mandatory Validation Utility ----------
+
+function assertMandatorySuiteViewsStep(stepId) {
+
+    const step =
+        getParsedPublicationStep(stepId);
+
+    assert.ok(
+
+        step['continue-on-error'] === undefined ||
+
+        step['continue-on-error'] === false,
+
+        `${stepId} must not ignore failures.`
+    );
+
+    assert.equal(
+
+        step.if,
+
+        undefined,
+
+        `${stepId} must not have a conditional bypass.`
+    );
+
+    assert.equal(
+
+        step.shell,
+
+        'bash'
+    );
+
+    assert.match(
+
+        step.run,
+
+        /set -euo pipefail/,
+
+        `${stepId} must stop on command failure.`
+    );
+
+    assert.doesNotMatch(
+
+        step.run,
+
+        /\|\|\s*(?:true|exit\s+0)\b/,
+
+        `${stepId} must not suppress command failures.`
+    );
+
+    return step;
+}
+
+// ---------- Dataset Generation ----------
+
+test(
+
+    'DSV-001: dedicated suite result views generation exists',
+
+    () => {
+
+        const step = getParsedPublicationStep(
+
+            'generate_suite_result_views'
+        );
+
+        assert.equal(
+
+            typeof step.run,
+
+            'string',
+
+            'Dedicated suite views generation script is missing.'
+        );
+
+        assert.match(
+
+            step.run,
+
+            /^[ \t]*node[ \t]+\.github\/scripts\/reporting\/generate-suite-result-views\.js[ \t]*\r?$/m,
+
+            'Dedicated suite views generation command is incorrect.'
+        );
+
+        assert.match(
+
+            step.run,
+
+            /official-reporting-results\/pages\/data\/suite-result-views\.json/,
+
+            'Dedicated suite views must be generated inside the Pages staging directory.'
+        );
+
+        assert.doesNotMatch(
+
+            step.run,
+
+            /generate-suite-result-views\.js\s+--check/,
+
+            'Generation must not execute in verification mode.'
+        );
+    }
+);
+
+test(
+
+    'DSV-002: dedicated suite views generation cannot ignore errors',
+
+    () => {
+
+        assertMandatorySuiteViewsStep(
+
+            'generate_suite_result_views'
+
+        );
+    }
+);
+
+test(
+
+    'DSV-003: suite views generation follows multi-suite dashboard generation',
+
+    () => {
+
+        assertSuiteViewsPublicationOrder(
+
+            'multi_suite_dashboard',
+
+            'generate_suite_result_views'
+
+        );
+    }
+);
+
+test(
+
+    'DSV-004: suite views generation precedes evidence validation',
+
+    () => {
+
+        assertSuiteViewsPublicationOrder(
+
+            'generate_suite_result_views',
+
+            'publication_evidence_validation'
+
+        );
+    }
+);
+
+// ---------- Dataset Verification ----------
+
+test(
+
+    'DSV-005: staged suite result views use check mode',
+
+    () => {
+
+        const step = getParsedPublicationStep(
+
+            'verify_suite_result_views'
+        );
+
+        assert.equal(
+
+            typeof step.run,
+
+            'string',
+
+            'Dedicated suite views verification script is missing.'
+        );
+
+        assert.match(
+
+            step.run,
+
+            /^[ \t]*node[ \t]+\.github\/scripts\/reporting\/generate-suite-result-views\.js[ \t]+--check[ \t]*\r?$/m,
+
+            'Staged suite result views must be verified in check mode.'
+        );
+
+        assert.doesNotMatch(
+
+            step.run,
+
+            /^[ \t]*node[ \t]+\.github\/scripts\/reporting\/generate-suite-result-views\.js[ \t]*\r?$/m,
+
+            'Verification must not regenerate the staged dataset.'
+        );
+    }
+);
+
+test(
+
+    'DSV-006: staged suite views verification cannot ignore errors',
+
+    () => {
+
+        assertMandatorySuiteViewsStep(
+
+            'verify_suite_result_views'
+
+        );
+    }
+);
+
+test(
+
+    'DSV-007: suite views verification precedes publication security',
+
+    () => {
+
+        assertSuiteViewsPublicationOrder(
+
+            'verify_multi_suite_dashboard',
+
+            'verify_suite_result_views'
+
+        );
+
+        assertSuiteViewsPublicationOrder(
+
+            'verify_suite_result_views',
+
+            'publication_security'
+
+        );
+    }
+);
+
+test(
+
+    'DSV-008: suite views verification precedes Pages artifact upload',
+
+    () => {
+
+        assertSuiteViewsPublicationOrder(
+
+            'verify_suite_result_views',
+
+            'upload_pages_artifact'
+
+        );
+    }
+);
+
+// ---------- Mandatory Publication Guards ----------
+
+const SUITE_VIEWS_PROTECTED_STEPS = [
+
+    {
+
+        id: 'upload_pages_artifact',
+
+        testId: 'DSV-009',
+
+        condition: REQUIRED_PUBLICATION_CONDITION
+
+    },
+
+    {
+
+        id: 'upload_publication_recovery',
+
+        testId: 'DSV-010',
+
+        condition: REQUIRED_PUBLICATION_CONDITION
+
+    },
+
+    {
+
+        id: 'deployment',
+
+        testId: 'DSV-011',
+
+        condition: REQUIRED_DEPLOYMENT_CONDITION
+
+    },
+
+    {
+
+        id: 'persist_allure_history',
+
+        testId: 'DSV-012',
+
+        condition: REQUIRED_HISTORY_PERSISTENCE_CONDITION
+
+    }
+
+];
+
+for (const definition of SUITE_VIEWS_PROTECTED_STEPS) {
+
+    test(
+
+        `${definition.testId}: ${definition.id} requires validated suite result views`,
+
+        () => {
+
+            const condition =
+                getPublicationStepCondition(
+                    definition.id
+                );
+
+            assert.equal(
+
+                condition,
+
+                definition.condition,
+
+                'Publication must retain every mandatory validation condition.'
+
+            );
+
+            assert.doesNotMatch(
+
+                condition,
+
+                /\|\|/,
+
+                'Publication conditions must not contain alternative bypasses.'
+
+            );
+        }
+    );
+}
+
+// ---------- Deployment Protection ----------
+
+test(
+
+    'DSV-013: deployment retains superseded execution protection',
+
+    () => {
+
+        const condition =
+            getPublicationStepCondition(
+                'deployment'
+            );
+
+        assert.ok(
+
+            condition.includes(
+
+                "steps.superseded_execution_check.outcome == 'success'"
+
+            )
+        );
+
+        assert.ok(
+
+            condition.includes(
+
+                "steps.upload_pages_artifact.outcome == 'success'"
+
+            )
+        );
+
+        assertSuiteViewsPublicationOrder(
+
+            'superseded_execution_check',
+
+            'deployment'
+
+        );
+
+        assertSuiteViewsPublicationOrder(
+
+            'upload_pages_artifact',
+
+            'deployment'
+
+        );
+    }
+);
+
+test(
+
+    'DSV-014: historical persistence requires successful deployment',
+
+    () => {
+
+        const condition =
+            getPublicationStepCondition(
+
+                'persist_allure_history'
+
+            );
+
+        assert.ok(
+
+            condition.includes(
+
+                "steps.deployment.outcome == 'success'"
+
+            )
+        );
+
+        assertSuiteViewsPublicationOrder(
+
+            'deployment',
+
+            'persist_allure_history'
+
+        );
+    }
+);
+
+// ---------- Unified Publication Summary Utility ----------
+
+function getSuiteViewsPublicationSummary() {
+
+    const job =
+        getParsedPublicationJob();
+
+    const matches = job.steps.filter(
+
+        step => step.name?.includes(
+
+            'Generate Unified Publication Summary'
+
+        )
+    );
+
+    assert.equal(
+
+        matches.length,
+
+        1,
+
+        'Expected exactly one unified publication summary.'
+
+    );
+
+    return matches[0];
+}
+
+// ---------- Publication Summary ----------
+
+test(
+
+    'DSV-015: publication summary exposes dedicated suite view outcomes',
+
+    () => {
+
+        const summary =
+            getSuiteViewsPublicationSummary();
+
+        assert.equal(
+
+            normalizeWorkflowCondition(summary.if),
+
+            '${{ !cancelled() }}'
+
+        );
+
+        assert.equal(
+
+            summary.env?.SUITE_VIEWS_GENERATION_OUTCOME,
+
+            '${{ steps.generate_suite_result_views.outcome }}'
+
+        );
+
+        assert.equal(
+
+            summary.env?.SUITE_VIEWS_VERIFICATION_OUTCOME,
+
+            '${{ steps.verify_suite_result_views.outcome }}'
+
+        );
+
+        assert.match(
+
+            summary.run,
+
+            /BLOCKED BY SUITE RESULT VIEWS GENERATION/
+
+        );
+
+        assert.match(
+
+            summary.run,
+
+            /BLOCKED BY SUITE RESULT VIEWS VERIFICATION/
+
+        );
+
+        assert.match(
+
+            summary.run,
+
+            /Dedicated Suite Result Views Generation/
+
+        );
+
+        assert.match(
+
+            summary.run,
+
+            /Dedicated Suite Result Views Verification/
+
+        );
+    }
+);
+
+test(
+
+    'DSV-016: publication summary includes all dedicated result links',
+
+    () => {
+
+        const summary =
+            getSuiteViewsPublicationSummary();
+
+        for (const anchor of [
+
+            '#suite-results',
+
+            '#suite-end-to-end',
+
+            '#suite-reporting-integration',
+
+            '#suite-reporting-portal'
+
+        ]) {
+
+            assert.ok(
+
+                summary.run.includes(anchor),
+
+                `Missing dedicated result view link: ${anchor}`
+
+            );
+        }
+    }
+);
+
+// ---------- Final Publication Enforcement ----------
+
+test(
+
+    'DSV-017: final publication enforcement requires suite views validation',
+
+    () => {
+
+        const step =
+            getParsedPublicationStep(
+
+                'enforce_publication_status'
+
+            );
+
+        assert.equal(
+
+            normalizeWorkflowCondition(step.if),
+
+            '${{ !cancelled() }}'
+
+        );
+
+        assert.equal(
+
+            step.env?.SUITE_VIEWS_GENERATION_OUTCOME,
+
+            '${{ steps.generate_suite_result_views.outcome }}'
+
+        );
+
+        assert.equal(
+
+            step.env?.SUITE_VIEWS_VERIFICATION_OUTCOME,
+
+            '${{ steps.verify_suite_result_views.outcome }}'
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /require_success\s+\\\s*"Dedicated suite result views generation"/
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /require_success\s+\\\s*"Dedicated suite result views verification"/
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /exit 1/
+
+        );
+
+        assert.ok(
+
+            step['continue-on-error'] === undefined ||
+
+            step['continue-on-error'] === false
+
+        );
+
+        assertSuiteViewsPublicationOrder(
+
+            'deployment',
+
+            'enforce_publication_status'
+
+        );
+
+        assertSuiteViewsPublicationOrder(
+
+            'persist_allure_history',
+
+            'enforce_publication_status'
+
+        );
+    }
+);
+
+// ---------- Additional Publication Protection ----------
+
+test(
+
+    'DSV-018: suite views generation follows archive integrity validation',
+
+    () => {
+
+        assertSuiteViewsPublicationOrder(
+
+            'archive_integrity_validation',
+
+            'generate_suite_result_views'
+
+        );
+    }
+);
+
+test(
+
+    'DSV-019: suite views verification follows final Pages validation',
+
+    () => {
+
+        assertSuiteViewsPublicationOrder(
+
+            'unified_pages_validation',
+
+            'verify_suite_result_views'
+
+        );
+    }
+);
+
+test(
+
+    'DSV-020: suite views verification precedes recovery artifact upload',
+
+    () => {
+
+        assertSuiteViewsPublicationOrder(
+
+            'verify_suite_result_views',
+
+            'upload_publication_recovery'
+
+        );
+    }
+);
+
+test(
+
+    'DSV-021: suite views verification precedes historical persistence',
+
+    () => {
+
+        assertSuiteViewsPublicationOrder(
+
+            'verify_suite_result_views',
+
+            'persist_allure_history'
+
+        );
+    }
+);
+
+test(
+
+    'DSV-022: security summary exposes dedicated suite validation outcomes',
+
+    () => {
+
+        const step =
+            getParsedPublicationStep(
+
+                'publication_security_summary'
+
+            );
+
+        assert.equal(
+
+            step.env?.SUITE_VIEWS_GENERATION_OUTCOME,
+
+            '${{ steps.generate_suite_result_views.outcome }}'
+
+        );
+
+        assert.equal(
+
+            step.env?.SUITE_VIEWS_VERIFICATION_OUTCOME,
+
+            '${{ steps.verify_suite_result_views.outcome }}'
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /Dedicated Suite Result Views Generation/
+
+        );
+
+        assert.match(
+
+            step.run,
+
+            /Dedicated Suite Result Views Verification/
+
+        );
+    }
+);
+
+// ==========================================
+// REUSABLE SUITE INDIVIDUAL RESULT PROTECTION
+// ==========================================
+
+test(
+
+    'DSV-023: individual result validation precedes security and artifact upload',
+
+    () => {
+
+        const workflow =
+            getReusableSuiteWorkflow();
+
+        const validation =
+            getReusableSuiteStep(
+
+                'individual_results_validation'
+            );
+
+        const security =
+            getReusableSuiteStep(
+
+                'suite_artifact_security'
+            );
+
+        const upload =
+            getReusableSuiteStep(
+
+                'upload_suite_results'
+            );
+
+        const validationIndex =
+            workflow.indexOf(validation);
+
+        const securityIndex =
+            workflow.indexOf(security);
+
+        const uploadIndex =
+            workflow.indexOf(upload);
+
+        assert.ok(
+
+            validationIndex >= 0,
+
+            'Individual result validation is missing.'
+        );
+
+        assert.ok(
+
+            validationIndex < securityIndex,
+
+            'Individual results must be validated before artifact security inspection.'
+        );
+
+        assert.ok(
+
+            securityIndex < uploadIndex,
+
+            'Artifact upload must follow security validation.'
+        );
+    }
+);
+
+test(
+
+    'DSV-024: individual result validation cannot ignore failures',
+
+    () => {
+
+        const step =
+            getReusableSuiteStep(
+
+                'individual_results_validation'
+            );
+
+        assert.doesNotMatch(
+
+            step,
+
+            /^\s*continue-on-error:\s*(?!false\s*$).+/m,
+
+            'Individual result validation must not ignore failures.'
+        );
+
+        assert.match(
+
+            step,
+
+            /set -euo pipefail/,
+
+            'Individual result validation must stop on command failure.'
+        );
+
+        assert.doesNotMatch(
+
+            step,
+
+            /\|\|\s*(?:true|exit\s+0)\b/,
+
+            'Individual result validation must not suppress command failures.'
+        );
+
+        assert.match(
+
+            step,
+
+            /individual-test-results\.json/,
+
+            'Individual result validation must inspect the normalized test evidence.'
+        );
+    }
+);
+
+test(
+
+    'DSV-025: suite artifact security requires validated individual results',
+
+    () => {
+
+        const workflow = YAML.parse(
+
+            getReusableSuiteWorkflow()
+        );
+
+        const steps = Object.values(
+
+            workflow.jobs || {}
+
+        ).flatMap(job => job.steps || []);
+
+        const matches = steps.filter(
+
+            step => step.id === 'suite_artifact_security'
+        );
+
+        assert.equal(
+
+            matches.length,
+
+            1,
+
+            'Expected exactly one suite artifact security step.'
+        );
+
+        const condition =
+            normalizeWorkflowCondition(matches[0].if);
+
+        assert.match(
+
+            condition,
+
+            /steps\.individual_results_validation\.outcome\s*==\s*'success'/,
+
+            'Artifact security must require successful individual result validation.'
+        );
+
+        assert.match(
+
+            condition,
+
+            /steps\.detailed_report\.outcome\s*==\s*'success'/,
+
+            'Artifact security must require a successfully generated detailed report.'
         );
     }
 );

@@ -96,6 +96,12 @@ import {
 
 } from './dashboard/multi-suite-dashboard.js';
 
+import {
+
+    initializeSuiteResultViews
+
+} from './dashboard/suite-result-views.js';
+
 // ==================================================
 // 5. Dashboard Configuration
 // ==================================================
@@ -1239,28 +1245,132 @@ if (document.readyState === 'loading') {
 
 // ==================================================
 // 16. Initialize Official Multi-Suite Dashboard
+//     and Dedicated Test Suite Result Views
 // ==================================================
+
+let isOfficialResultsLoading = false;
+
+// ---------- Load Official Reporting Results ----------
+
+async function loadOfficialSuiteResults() {
+
+    // Prevent concurrent refresh requests.
+
+    if (isOfficialResultsLoading) {
+
+        return;
+    }
+
+    isOfficialResultsLoading = true;
+
+    const refreshButton =
+        $('refresh-multi-suite');
+
+    if (refreshButton) {
+
+        refreshButton.disabled = true;
+    }
+
+    try {
+
+        // Load both official reporting datasets independently.
+
+        const results = await Promise.allSettled([
+
+            Promise.resolve().then(
+                () => initializeMultiSuiteDashboard()
+            ),
+
+            Promise.resolve().then(
+                () => initializeSuiteResultViews()
+            )
+        ]);
+
+        // ---------- Handle Independent Loading Failures ----------
+
+        const sections = [
+
+            {
+                name: 'Official Multi-Suite Dashboard',
+                containerId: 'multi-suite-content'
+            },
+
+            {
+                name: 'Dedicated Test Suite Result Views',
+                containerId: 'suite-result-views-content'
+            }
+        ];
+
+        results.forEach((result, index) => {
+
+            if (result.status !== 'rejected') {
+
+                return;
+            }
+
+            const section = sections[index];
+
+            console.error(
+
+                `${section.name} initialization failed:`,
+
+                result.reason
+            );
+
+            const container =
+                $(section.containerId);
+
+            if (container) {
+
+                container.dataset.state = 'error';
+
+                const message =
+                    document.createElement('p');
+
+                message.className = 'empty-state';
+
+                message.textContent =
+                    'Official reporting data could not be loaded. Please refresh the official results.';
+
+                container.replaceChildren(message);
+            }
+        });
+
+    } finally {
+
+        // Restore the refresh action.
+
+        isOfficialResultsLoading = false;
+
+        if (refreshButton) {
+
+            refreshButton.disabled = false;
+        }
+    }
+}
+
+// ---------- Initialize Official Reporting ----------
 
 function initializeOfficialSuiteResults() {
 
     const refreshButton =
         $('refresh-multi-suite');
 
-
-    // Connect official results refresh action.
+    // Connect the shared official results refresh action.
 
     refreshButton?.addEventListener(
 
         'click',
 
-        initializeMultiSuiteDashboard
+        loadOfficialSuiteResults
     );
-
 
     // Perform initial official results loading.
 
-    initializeMultiSuiteDashboard();
+    loadOfficialSuiteResults();
 }
+
+// ---------- DOM Initialization ----------
 
 if (document.readyState === 'loading') {
 

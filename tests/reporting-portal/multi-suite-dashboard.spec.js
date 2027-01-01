@@ -1,18 +1,49 @@
 const { test, expect } = require('@playwright/test');
+
 const { identifyDataSource, DATA_SOURCES } = require('./helpers/data-source');
+
 const { createDashboardData } = require('./fixtures/dashboard-data');
+
 const { createMultiSuiteData } = require('./fixtures/multi-suite-dashboard');
 
+// ---------- Test Setup ----------
+
 test.beforeEach(async ({ page }, testInfo) => {
+
     identifyDataSource(testInfo, DATA_SOURCES.FIXTURE);
-    await page.route('**/data/dashboard.json', route => route.fulfill({ json: createDashboardData() }));
+
+    await page.route(
+        '**/data/dashboard.json',
+        route => route.fulfill({
+            json: createDashboardData()
+        })
+    );
 });
+
+// ---------- Test Helpers ----------
+
 async function open(page, data = createMultiSuiteData()) {
-    await page.route('**/data/multi-suite-dashboard.json', route => route.fulfill({ json: data }));
+
+    await page.route(
+        '**/data/multi-suite-dashboard.json',
+        route => route.fulfill({
+            json: data
+        })
+    );
+
     await page.goto('/');
+
     return page.locator('#multi-suite-content');
 }
-function suite(page, id) { return page.locator('[data-suite-id="' + id + '"]'); }
+
+function suite(page, id) {
+
+    return page.locator(
+
+        `#multi-suite-content .multi-suite-card[data-suite-id="${id}"]`
+
+    );
+}
 
 test('MSP-001: overall summary displays weighted pass rate and failed status', async ({ page }) => {
     const content = await open(page);
@@ -132,4 +163,120 @@ test('MSP-012: scheduled version unavailable is not fabricated', async ({ page }
     await expect(content).toHaveAttribute('data-state', 'complete');
     await expect(content).toContainText('Latest reachable stable tag');
     await expect(content.locator('dd').filter({ hasText: /^N\/A$/ })).toHaveCount(1);
+});
+
+// ---------- Dedicated Suite Result Navigation ----------
+
+test('MSP-013: End-to-End card links to dedicated results', async ({ page }) => {
+
+    await open(page);
+
+    const link = suite(page, 'end-to-end').getByRole('link', {
+
+        name: /View Test Results/
+    });
+
+    await expect(link).toBeVisible();
+
+    await expect(link).toHaveAttribute(
+
+        'href',
+
+        '#suite-end-to-end'
+    );
+});
+
+test('MSP-014: Reporting Integration card links to dedicated results', async ({ page }) => {
+
+    await open(page);
+
+    const link = suite(page, 'reporting-integration').getByRole('link', {
+
+        name: /View Test Results/
+    });
+
+    await expect(link).toBeVisible();
+
+    await expect(link).toHaveAttribute(
+
+        'href',
+
+        '#suite-reporting-integration'
+    );
+});
+
+test('MSP-015: Reporting Portal card links to dedicated results', async ({ page }) => {
+
+    await open(page);
+
+    const link = suite(page, 'reporting-portal').getByRole('link', {
+
+        name: /View Test Results/
+    });
+
+    await expect(link).toBeVisible();
+
+    await expect(link).toHaveAttribute(
+
+        'href',
+
+        '#suite-reporting-portal'
+    );
+});
+
+test('MSP-016: unavailable suite cards retain dedicated navigation', async ({ page }) => {
+
+    await page.route(
+
+        '**/data/multi-suite-dashboard.json',
+
+        route => route.fulfill({
+
+            status: 404,
+
+            contentType: 'application/json',
+
+            body: '{}'
+        })
+    );
+
+    await page.goto('/');
+
+    const cards = page.locator(
+
+        '#multi-suite-content .multi-suite-card'
+    );
+
+    await expect(cards).toHaveCount(3);
+
+    for (const suiteId of [
+
+        'end-to-end',
+
+        'reporting-integration',
+
+        'reporting-portal'
+    ]) {
+
+        const card = suite(page, suiteId);
+
+        await expect(card).toContainText(
+
+            'Suite results unavailable.'
+        );
+
+        await expect(
+
+            card.getByRole('link', {
+
+                name: /View Test Results/
+            })
+
+        ).toHaveAttribute(
+
+            'href',
+
+            `#suite-${suiteId}`
+        );
+    }
 });

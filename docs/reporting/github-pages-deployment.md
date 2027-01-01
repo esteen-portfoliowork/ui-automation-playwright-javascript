@@ -1,267 +1,228 @@
 # GitHub Pages Deployment
 
-## Current workflow architecture
+> Release target: v0.8.0
+
+## 1. Authoritative workflow architecture
 
 | Workflow | Responsibility |
 |---|---|
-| playwright-test.yml | Regular CI tests and troubleshooting artifacts; never official Pages publication. |
-| dashboard-validation.yml | Independent portal regression validation. |
-| reusable-official-suite.yml | Current-attempt detailed reports for each official suite. |
-| official-reporting.yml | Eligibility, suite aggregation, durable history, release catalog and publication to Pages. |
-| deploy-pages.yml | Legacy regular-CI consumer, intentionally disabled. Do not re-enable it. |
+| playwright-test.yml | Regular CI tests and troubleshooting artifacts; never official Pages publication |
+| local-unit-validation.yml | Approved Windows unit validation |
+| Reporting Pipeline Integration workflow | Independent reporting pipeline integration validation |
+| dashboard-validation.yml | Reporting Portal browser regression validation |
+| reusable-official-suite.yml | Current-attempt suite execution, detailed report generation, normalized individual evidence, validation and artifact security |
+| official-reporting.yml | Trusted eligibility, suite aggregation, durable history, release catalogs, unified website generation, validation and Pages deployment |
 
-## Setup and deployment
+The sole authoritative publication owner is `.github/workflows/official-reporting.yml`, job `publish-official-reports`. Exactly one authoritative Pages artifact upload and Pages deployment action must remain. Dedicated views do not introduce a separate Pages deployment, standalone dashboard deployment or publishing branch.
 
-Follow [Automated multi-suite detailed report publishing](multi-suite-allure-publishing.md)
-for dependency installation, Pages source configuration, environment protection,
-explicit public evidence review, and the QA_PUBLISH_DETAILED_REPORTS repository variable.
+The legacy independent `deploy-pages.yml` and direct Allure deployment mechanisms are retired. Do not reintroduce them. Review and preserve any necessary legacy reports before deleting obsolete deployment branches.
 
-Only policy-eligible scheduled and newly created stable release tags can
-publish. The publication job copies the full HTML report trees and builds
-a report catalog from the same current-attempt manifest and suite artifacts.
-Invalid or incomplete evidence leaves the previous site unchanged. Completed,
-valid failed tests can be published without authorizing application deployment.
+## 2. Setup and publication eligibility
 
-The source snapshot does not produce a complete official legacy dashboard.json.
-The official publication job replaces local/fixture dashboard data with explicit
-unavailable values, publishes detailed report links and the durable release
-archive catalog. Full analytics visualization requires a subsequent official
-dashboard-data integration. Never use a regular CI dashboard artifact as a
-substitute for an official dataset.
+Follow [Multi-Suite Detailed Report Publishing](multi-suite-allure-publishing.md) for dependencies, Pages source setup, environment protection, opt-in and public evidence review.
 
-The report URLs are relative to the GitHub Pages project base. Report links
-have stable paths to the most recent published execution; historical structured
-release archives are separate from detailed HTML historical retention.
+- Configure the Pages source as GitHub Actions.
+- Configure the `github-pages` deployment environment to permit authorized scheduled and stable release-tag executions.
+- Review the `QA_PUBLISH_DETAILED_REPORTS` repository variable and enable detailed publication only after review.
+- Verify repository access controls, trusted main and release tag rules, least-privilege workflow permissions, and history branch protections.
 
-## Verification
+Only trusted, policy-eligible scheduled and newly created stable release-tag executions can publish. Stable release tags require verified source identity and main-branch ancestry. Pull requests, ordinary pushes, manual validation and untrusted executions may create normal validation artifacts but cannot deploy the official site.
 
-- The official execution is policy-eligible.
-- All three suite HTML report trees exist and match the same run/attempt.
-- The unified manifest is ready for reporting validation.
-- The release archive catalog is valid and history retention succeeds.
-- The Pages artifact is staged, the stale-run check passes and deployment succeeds.
-- The portal's Detailed QA Reports section shows the originating execution
-  and all three links open correctly.
-- No secrets, personal data, synthetic metrics, or application deployment
-  authorization are exposed.
+Valid completed ordinary failed tests remain publishable when all reporting evidence is complete, consistent and public-safe. Application release decisions are independent of website publication.
 
-For troubleshooting, inspect the report generator, suite artifact, manifest,
-history/catalog and publication job in that order.
+## 3. Official suite artifacts
 
-## Historical Detailed Report Publication
+The three required suites run independently from the same verified source revision.
 
-The official GitHub Pages publication includes:
+| Suite ID | Runner | Detailed report |
+|---|---|---|
+| end-to-end | Playwright | Allure |
+| reporting-integration | Node.js node:test | HTML |
+| reporting-portal | Playwright | Allure |
 
-- Latest End-to-End Allure report.
-- Latest Reporting Integration HTML report.
-- Latest Reporting Portal Allure report.
-- Retained historical detailed reports.
-- Historical report navigation page.
+Each reusable suite produces standardized summaries, detailed reports and normalized `individual-test-results.json`. Individual validation checks schema, suite, runner, full publication identity, statuses, durations and count reconciliation before artifact security validation and upload.
 
-Historical reports are available at:
+The existing artifacts are associated with the workflow attempt:
 
-reports/history/index.html
+```text
+official-reporting-results/downloaded-suites/
+  official-suite-end-to-end-attempt-<attempt>/
+  official-suite-reporting-integration-attempt-<attempt>/
+  official-suite-reporting-portal-attempt-<attempt>/
+```
 
-The official publication job restores the persistent
-historical archive, applies retention limits, and
-includes the retained reports in the Pages artifact.
+Missing, malformed, stale, conflicting, cancelled or insecure execution evidence must not reach protected publication. Cross-run evidence and local fixtures cannot substitute for actual official artifacts.
 
-Persistent historical storage is updated after
-successful deployment.
+## 4. Unified publication artifact
 
-The qa-allure-history branch must exist and permit
-authorized GitHub Actions updates.
+The fresh website is assembled under `official-reporting-results/pages/`. It contains the portal frontend, validated datasets, three latest detailed HTML report trees, release archive catalog, retained historical detailed reports and historical navigation.
 
-## Unified Publication Summary
+### Required reporting files
 
-The Official Reporting Execution workflow generates a unified publication summary for each eligible publication job that reaches the summary step.
-
-The summary includes:
-
-- Official execution identity and source revision.
-- Scheduled or release-tag execution classification.
-- Publication eligibility and policy status.
-- Website and historical report preparation results.
-- Frontend contract and publication validation results.
-- GitHub Pages deployment status.
-- Published dashboard and detailed report links.
-- Historical Allure report persistence status.
-- Historical publication recovery artifact availability.
-
-### Publication Status
-
-| Status | Description |
+| File relative to staging root | Responsibility |
 |---|---|
-| SUCCESS | Website deployment and historical persistence completed successfully. |
-| PARTIAL SUCCESS | Website deployment succeeded, but historical persistence did not complete. |
-| BLOCKED BY SUPERSESSION CHECK | The superseded execution check prevented deployment. |
-| NOT COMPLETED | The current execution did not successfully complete publication. |
+| data/dashboard.json | Verified application analytics or explicit unavailable data |
+| data/multi-suite-dashboard.json | Official overall and independent suite summaries |
+| data/suite-result-views.json | Public individual test result views |
+| data/detailed-reports.json | Validated latest detailed report catalog |
+| data/release-archives.json | Durable release archive catalog |
+| assets/js/dashboard/multi-suite-contract.js | Centralized dashboard contract |
+| assets/js/dashboard/multi-suite-dashboard.js | Centralized dashboard renderer |
+| assets/js/dashboard/suite-result-views.js | Dedicated result rendering and filtering |
 
-Publication success is independent of automated test execution status, quality gate decisions, and release governance authorization.
+Required files must exist, be nonempty regular files and satisfy their respective validation contracts. Symbolic links, unsafe filesystem entries and prohibited content are rejected.
 
-Published report links are displayed only after successful GitHub Pages deployment.
+The centralized generator populates verified base End-to-End metrics where appropriate. Richer application analytics require authoritative current-execution sources; unavailable quality, risk and historical metrics remain unavailable. Neither framework regression metrics nor fixture data may be used to fabricate application analytics.
 
-Historical publication recovery artifacts are retained for 14 days when successfully uploaded and support manual recovery if post-deployment historical persistence fails.
+## 5. Dedicated suite result generation and verification
 
-Executions that are ineligible for publication retain their eligibility summary without running the publication job.
+The generator reads the verified execution context, current-attempt normalized individual artifacts, staged centralized dashboard and detailed report catalog, plus the reviewed public catalog:
 
-## Authoritative GitHub Pages Deployment
+```text
+.github/config/public-test-catalog.json
+```
 
-The Official Reporting Execution workflow (`.github/workflows/official-reporting.yml`) is the sole authoritative GitHub Pages deployment workflow.
+Generation and independent read-only verification:
 
-The `publish-official-reports` job is responsible for preparing, validating, and deploying the complete QA Reporting Portal.
+```bash
+node .github/scripts/reporting/generate-suite-result-views.js
+node .github/scripts/reporting/generate-suite-result-views.js --check
+```
 
-Independent dashboard and Allure deployment mechanisms are no longer supported.
+The generator CLI requires official GitHub Actions identity. Check mode reconstructs expected results and compares against the existing staged dataset; it must not silently replace a tampered file.
 
-## Publication Eligibility
+Only approved public test metadata, normalized statuses, durations and safe failure classifications are projected. Unapproved metadata is replaced with generic descriptions, while actual counts remain accurate. Raw errors, stack traces, private source paths, credentials and unapproved attachments are prohibited from the public projection.
 
-GitHub Pages publication is restricted to eligible official executions:
+## 6. Mandatory publication workflow ordering
 
-- Scheduled reporting executions.
-- Stable release-tag reporting executions.
+The official publication job requires the following protected sequence:
 
-Pull request, regular push, and manual validation executions may generate reporting artifacts but cannot deploy the official QA Reporting Portal.
+1. Verify trusted eligibility, source revision and current-attempt context/manifest; download suite artifacts.
+2. Prepare a fresh Pages stage including current detailed reports and release archives.
+3. Restore historical report archives, build navigation and validate historical archive integrity.
+4. Generate the centralized multi-suite dashboard and verified application projection.
+5. Generate dedicated suite result views (step `generate_suite_result_views`).
+6. Validate unified publication evidence, including independent native individual test evidence reconciliation.
+7. Validate frontend contract and unified Pages structure.
+8. Verify the staged centralized dashboard and application projection in check mode.
+9. Verify the staged dedicated dataset in check mode (step `verify_suite_result_views`).
+10. Perform final publication security inspection of the entire staged site.
+11. Complete remaining staged site inspection and Pages configuration; upload the unified Pages artifact.
+12. Check for a superseded execution before the protected deployment operations.
+13. Upload authorized historical publication recovery evidence.
+14. Deploy the unified website.
+15. Persist authorized historical Allure evidence after successful deployment.
 
-Completed executions containing failed tests may be published when all required reporting evidence is complete and valid.
+The precise workflow syntax and job dependencies remain authoritative. The two dedicated step outcomes must be success for protected Pages upload, recovery upload, deployment and historical Allure persistence. Do not suppress generator/check failures with continue-on-error or bypass mandatory guards.
 
-## Unified Publication Artifact
+Unified evidence validation, structural validation, dataset verification, security and supersession protection have different responsibilities; none substitutes for another. See [Unified Publication Validation](publication-validation.md).
 
-The complete website is assembled under:
+## 7. Concurrency and persistence
 
-`official-reporting-results/pages/`
+The Pages job uses the shared `qa-reporting-pages` concurrency group with active deployment cancellation disabled. Official executions are independently controlled by the official workflow concurrency policy. GitHub Actions concurrency does not guarantee FIFO ordering of pending executions; retain supersession checks.
 
-The publication artifact contains:
+Structured historical metrics and release records persist on `qa-reporting-history`. Historical detailed reports and suite-specific Allure history persist on `qa-allure-history`. These branches are data stores, not deployment sources. The workflow must have appropriately restricted permissions to update them.
 
-- QA Reporting Portal frontend.
-- Validated dashboard dataset or explicit unavailable-state dataset.
-- Release archive catalog.
-- Latest End-to-End Allure report.
-- Latest Reporting Integration HTML report.
-- Latest Reporting Portal Allure report.
-- Retained historical detailed reports.
-- Historical report navigation.
+The latest HTML report trees are published with retained historical reports and a historical navigation page. Archive retention and integrity checks preserve immutable retained evidence while allowing authorized pruning.
 
-Only the complete unified website artifact is deployed.
+## 8. Published navigation
 
-## Publication Validation
+Report links are project-relative and identify the current successful publication.
 
-Before deployment, the official publication workflow validates:
+| Destination | Path or anchor |
+|---|---|
+| Dedicated suite view section | #suite-results |
+| End-to-End results | #suite-end-to-end |
+| Reporting Integration results | #suite-reporting-integration |
+| Reporting Portal results | #suite-reporting-portal |
+| End-to-End detailed report | reports/end-to-end/index.html |
+| Reporting Integration detailed report | reports/reporting-integration/index.html |
+| Reporting Portal detailed report | reports/reporting-portal/index.html |
+| Historical detailed reports | reports/history/index.html |
 
-- Official execution eligibility.
-- Publication identity and workflow attempt.
-- Required website files.
-- Frontend dashboard contract.
-- Detailed report availability.
-- Stable report URLs.
-- Historical archive catalog.
-- Historical archive content integrity.
-- Retention limits.
-- Superseded execution protection.
+Each dedicated view provides official metrics, approved test identifiers and titles, status, duration, module, failure classification, suite-specific filtering and detailed navigation. A link must not point to unrelated evidence.
 
-Incomplete or invalid publication artifacts are rejected.
+## 9. Failure and recovery
 
-## Deployment Concurrency
+If a required identity, suite, normalized evidence, archive, dataset, frontend, security or supersession check fails before deployment, publication is blocked and the last successfully published website remains available. Ordinary failed tests are not by themselves a publication validation failure.
 
-The Pages deployment job uses the shared `qa-reporting-pages` concurrency group with cancellation of active deployments disabled.
+A historical persistence failure *after* successful deployment is a distinct reporting infrastructure failure. It does not automatically roll back the deployed website. Authorized recovery artifacts may support reconciliation before subsequent publication. The configured recovery retention is 14 days when the recovery upload succeeds.
 
-Official reporting executions are independently controlled through the official reporting concurrency group.
+Publication success does not override Quality Gates, Release Governance or application release restrictions.
 
-GitHub Actions concurrency does not guarantee FIFO processing of pending executions.
+## 10. Workflow publication summary
 
-## Persistent Reporting Storage
+The eligible publication job's summary should identify source revision, official execution type, eligibility, website/archives preparation, centralized dashboard and dedicated result generation/verification, evidence and frontend validation, archive integrity, security, supersession outcome, Pages deployment and post-deployment history persistence.
 
-Structured historical metrics are stored in the `qa-reporting-history` branch.
-
-Historical detailed reports are stored in the `qa-allure-history` branch.
-
-These branches are persistent reporting storage mechanisms and are not independent GitHub Pages deployment sources.
-
-## GitHub Pages Configuration
-
-The repository Pages source must be configured as GitHub Actions.
-
-The `github-pages` deployment environment must permit authorized official scheduled and release-tag executions.
-
-Publication is controlled by the `QA_PUBLISH_DETAILED_REPORTS` repository variable.
-
-## Legacy Deployment Retirement
-
-The independent `deploy-pages.yml` workflow has been retired.
-
-Legacy Allure deployment actions and direct deployment branch publishing must not be reintroduced.
-
-Existing legacy reports must be reviewed and preserved before deleting an obsolete deployment branch.
-
-## Failure and Recovery
-
-A failed publication validation prevents deployment of an incomplete website.
-
-A failed historical storage update after successful Pages deployment is treated as a reporting infrastructure failure.
-
-Historical publication recovery artifacts may be used to reconcile missing persistent archive evidence before subsequent publication.
-
-## Local Validation
-
-Run the unified publication and deployment ownership tests:
-
-`npm run test:pages-publication`
-
-Run the existing framework unit tests, frontend contract validation, and Reporting Portal regression tests before merging deployment-related changes.
-
-## Unified Publication Validation
-
-Before a GitHub Pages deployment is permitted,
-the official publication pipeline validates:
-
-- Official execution eligibility
-- Source workflow identity
-- Required suite results
-- Standardized reporting datasets
-- Allure and HTML report integrity
-- Historical reporting records
-- Release archive metadata
-- Complete Pages staging content
-
-A completed execution containing failed tests
-may still be published when all reporting
-evidence is valid.
-
-Invalid publication evidence prevents deployment
-and preserves the previously published website.
-
-For the complete validation and failure handling
-contract, see:
-
-[Unified Publication Validation](publication-validation.md)
-
-## Publication Security
-
-The official GitHub Pages deployment requires
-successful publication evidence validation,
-website structure validation, and publication
-security validation.
-
-Security validation is performed before the
-Pages artifact is uploaded.
-
-Untrusted executions and reports containing
-prohibited sensitive information are rejected.
-
-See [Publication Security](publication-security.md).
-
-## Multi-Suite Dashboard Publication
-
-The multi-suite dashboard dataset is generated
-after official report site preparation.
-
-The dataset is verified against the official
-manifest before publication security validation
-and GitHub Pages artifact upload.
-
-Scheduled execution version information is resolved
-from stable release tags reachable from the verified
-source commit.
-
-Missing or inconsistent required suite evidence
-prevents deployment and preserves the previously
-published website.
+| Diagnostic state | Meaning |
+|---|---|
+| SUCCESS | Website deployed and historical persistence completed |
+| PARTIAL SUCCESS | Website deployed but historical persistence did not complete |
+| BLOCKED BY MULTI-SUITE DASHBOARD GENERATION | Centralized generation failed |
+| BLOCKED BY MULTI-SUITE DASHBOARD VERIFICATION | Centralized staged verification failed |
+| BLOCKED BY SUITE RESULT VIEWS GENERATION | Dedicated generation failed |
+| BLOCKED BY SUITE RESULT VIEWS VERIFICATION | Dedicated staged verification failed |
+| BLOCKED BY EVIDENCE VALIDATION | Required evidence failed validation |
+| BLOCKED BY SECURITY VALIDATION | Security inspection rejected the site |
+| BLOCKED BY SUPERSESSION CHECK | Supersession protection prevented deployment |
+| NOT COMPLETED | Publication did not complete |
+
+These states describe reporting publication, not test execution outcomes. Actual workflow labels should match its implemented summary. Publish current report links only after successful Pages deployment. Ineligible executions retain the eligibility summary without running the protected publication job.
+
+## 11. Local validation
+
+Run from the repository root:
+
+```powershell
+npm ci
+npx playwright install chromium
+node --test .github/scripts/tests/pages-deployment-ownership.test.js
+node --test .github/scripts/tests/individual-results-workflow.test.js
+node --test .github/scripts/tests/individual-test-results.test.js
+node --test .github/scripts/tests/suite-result-views.test.js
+node --test .github/scripts/tests/validate-pages-publication.test.js
+node --test .github/scripts/tests/validate-publication-evidence.test.js
+npm run test:publication-security
+node --test tests/reporting-integration/suite-result-views.test.js
+node --test tests/reporting-integration/suite-result-views-publication.test.js
+npm run test:suite-result-views:portal
+npm run test:multi-suite-dashboard
+npm run validate:syntax
+npm run validate:frontend-contract
+npm run test:unit
+```
+
+Local integration tests use temporary workspaces. They do not deploy Pages. Review platform-specific symlink skips and verify safety coverage on a compatible CI runner.
+
+## 12. Official deployment verification checklist
+
+### Before deployment
+
+- [ ] Trusted repository, commit, run and attempt match.
+- [ ] All three required suites provide reportable evidence.
+- [ ] Normalized individual results match native runner evidence and standardized metrics.
+- [ ] Suite artifact security passed before upload.
+- [ ] The central summary, individual results and detailed reports match.
+- [ ] Historical archives, required frontend files and catalogs are valid.
+- [ ] Both dataset generation and verification steps succeeded.
+- [ ] Unified evidence, frontend, structural and security checks passed.
+- [ ] The supersession guard permits deployment.
+
+### After deployment
+
+- [ ] Pages deployment succeeded and the latest links work.
+- [ ] All three dedicated views are present and filter independently.
+- [ ] Failed evidence and missing metrics render correctly.
+- [ ] No unapproved sensitive evidence, synthetic metrics or deployment authorization appears.
+- [ ] Historical persistence succeeded or the recovery path is documented.
+- [ ] Verify actual eligible scheduled and stable release-tag executions.
+
+If a check fails, trace from suite execution and normalization through artifact validation, aggregation, historical preparation, dataset generation, native evidence reconciliation, staged verification, security, deployment and persistence.
+
+## Related documentation
+
+- [Dedicated Suite Result Views](suite-result-views.md)
+- [Centralized Multi-Suite Dashboard](multi-suite-dashboard.md)
+- [Unified Publication Validation](publication-validation.md)
+- [Publication Security](publication-security.md)
+- [Multi-Suite Detailed Report Publishing](multi-suite-allure-publishing.md)

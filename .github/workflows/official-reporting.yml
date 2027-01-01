@@ -1521,6 +1521,28 @@ jobs:
               id: multi_suite_dashboard
               run: node .github/scripts/reporting/generate-multi-suite-dashboard.mjs
 
+            # ---------- Dedicated Test Suite Result Views ----------
+
+            - name: 📋 Generate Dedicated Suite Result Views
+              id: generate_suite_result_views
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                node .github/scripts/reporting/generate-suite-result-views.js
+
+                DATASET="official-reporting-results/pages/data/suite-result-views.json"
+
+                if [[ ! -f "$DATASET" || ! -s "$DATASET" || -L "$DATASET" ]]; then
+
+                    echo "::error::Dedicated suite result views dataset is missing or invalid."
+
+                    exit 1
+
+                fi
+
+                echo "Dedicated suite result views generated successfully."
+
             # ---------- Unified Website Validation ----------
 
             - name: 🛡️ Validate Unified Publication Evidence
@@ -1561,6 +1583,18 @@ jobs:
             - name: 🛡️ Verify Staged Multi-Suite Dashboard
               id: verify_multi_suite_dashboard
               run: node .github/scripts/reporting/generate-multi-suite-dashboard.mjs --check
+
+            # ---------- Dedicated Suite Result Views Verification ----------
+
+            - name: 🛡️ Verify Staged Suite Result Views
+              id: verify_suite_result_views
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                node .github/scripts/reporting/generate-suite-result-views.js --check
+
+                echo "Staged dedicated suite result views verified successfully."
 
             # ---------- Publication Security Validation ----------
 
@@ -1636,9 +1670,11 @@ jobs:
                 ${{
                     success() &&
                     steps.multi_suite_dashboard.outcome == 'success' &&
+                    steps.generate_suite_result_views.outcome == 'success' &&
                     steps.publication_evidence_validation.outcome == 'success' &&
                     steps.archive_integrity_validation.outcome == 'success' &&
                     steps.verify_multi_suite_dashboard.outcome == 'success' &&
+                    steps.verify_suite_result_views.outcome == 'success' &&
                     steps.publication_security.outcome == 'success'
                 }}
               uses: actions/upload-pages-artifact@v3
@@ -1672,9 +1708,11 @@ jobs:
                 ${{
                     success() &&
                     steps.multi_suite_dashboard.outcome == 'success' &&
+                    steps.generate_suite_result_views.outcome == 'success' &&
                     steps.publication_evidence_validation.outcome == 'success' &&
                     steps.archive_integrity_validation.outcome == 'success' &&
                     steps.verify_multi_suite_dashboard.outcome == 'success' &&
+                    steps.verify_suite_result_views.outcome == 'success' &&
                     steps.publication_security.outcome == 'success'
                 }}
               uses: actions/upload-artifact@v4
@@ -1692,9 +1730,11 @@ jobs:
                 ${{
                     success() &&
                     steps.multi_suite_dashboard.outcome == 'success' &&
+                    steps.generate_suite_result_views.outcome == 'success' &&
                     steps.publication_evidence_validation.outcome == 'success' &&
                     steps.archive_integrity_validation.outcome == 'success' &&
                     steps.verify_multi_suite_dashboard.outcome == 'success' &&
+                    steps.verify_suite_result_views.outcome == 'success' &&
                     steps.publication_security.outcome == 'success' &&
                     steps.superseded_execution_check.outcome == 'success' &&
                     steps.upload_pages_artifact.outcome == 'success'
@@ -1709,9 +1749,11 @@ jobs:
                 ${{
                     success() &&
                     steps.multi_suite_dashboard.outcome == 'success' &&
+                    steps.generate_suite_result_views.outcome == 'success' &&
                     steps.publication_evidence_validation.outcome == 'success' &&
                     steps.archive_integrity_validation.outcome == 'success' &&
                     steps.verify_multi_suite_dashboard.outcome == 'success' &&
+                    steps.verify_suite_result_views.outcome == 'success' &&
                     steps.publication_security.outcome == 'success' &&
                     steps.deployment.outcome == 'success'
                 }}
@@ -1776,6 +1818,11 @@ jobs:
                 MULTI_SUITE_GENERATION_OUTCOME: ${{ steps.multi_suite_dashboard.outcome }}
                 MULTI_SUITE_VERIFICATION_OUTCOME: ${{ steps.verify_multi_suite_dashboard.outcome }}
 
+                # ---------- Dedicated Suite Result Views ----------
+
+                SUITE_VIEWS_GENERATION_OUTCOME: ${{ steps.generate_suite_result_views.outcome }}
+                SUITE_VIEWS_VERIFICATION_OUTCOME: ${{ steps.verify_suite_result_views.outcome }}
+
                 # ---------- Publication Validation ----------
 
                 EVIDENCE_VALIDATION_OUTCOME: ${{ steps.publication_evidence_validation.outcome }}
@@ -1837,6 +1884,20 @@ jobs:
                         echo "**Publication Status: BLOCKED BY MULTI-SUITE DASHBOARD VERIFICATION**"
                         echo ""
                         echo "The staged multi-suite dashboard dataset failed verification."
+                        echo "The last successfully deployed website remains unchanged."
+
+                    elif [[ "$SUITE_VIEWS_GENERATION_OUTCOME" == "failure" ]]; then
+
+                        echo "**Publication Status: BLOCKED BY SUITE RESULT VIEWS GENERATION**"
+                        echo ""
+                        echo "The dedicated test suite result views dataset could not be generated."
+                        echo "The last successfully deployed website remains unchanged."
+
+                    elif [[ "$SUITE_VIEWS_VERIFICATION_OUTCOME" == "failure" ]]; then
+
+                        echo "**Publication Status: BLOCKED BY SUITE RESULT VIEWS VERIFICATION**"
+                        echo ""
+                        echo "The staged dedicated test suite result views failed verification."
                         echo "The last successfully deployed website remains unchanged."
 
                     elif [[ "$EVIDENCE_VALIDATION_OUTCOME" == "failure" ]]; then
@@ -1930,11 +1991,13 @@ jobs:
                     echo "| Official Website Preparation | ${PREPARATION_OUTCOME:-skipped} |"
                     echo "| Historical Report Preparation | ${HISTORY_PREPARATION_OUTCOME:-skipped} |"
                     echo "| Multi-Suite Dashboard Generation | ${MULTI_SUITE_GENERATION_OUTCOME:-skipped} |"
+                    echo "| Dedicated Suite Result Views Generation | ${SUITE_VIEWS_GENERATION_OUTCOME:-skipped} |"
                     echo "| Unified Publication Evidence Validation | ${EVIDENCE_VALIDATION_OUTCOME:-skipped} |"
                     echo "| Publication Diagnostics Upload | ${DIAGNOSTICS_UPLOAD_OUTCOME:-skipped} |"
                     echo "| Frontend Contract Validation | ${FRONTEND_OUTCOME:-skipped} |"
                     echo "| Unified Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
                     echo "| Multi-Suite Dashboard Verification | ${MULTI_SUITE_VERIFICATION_OUTCOME:-skipped} |"
+                    echo "| Dedicated Suite Result Views Verification | ${SUITE_VIEWS_VERIFICATION_OUTCOME:-skipped} |"
                     echo "| Publication Security Validation | ${SECURITY_OUTCOME:-skipped} |"
                     echo "| Security Diagnostics Upload | ${SECURITY_DIAGNOSTICS_OUTCOME:-skipped} |"
                     echo "| Artifact Inspection | ${INSPECTION_OUTCOME:-skipped} |"
@@ -1957,6 +2020,7 @@ jobs:
                     echo "| Frontend Validation | ${FRONTEND_OUTCOME:-skipped} |"
                     echo "| Pages Validation | ${VALIDATION_OUTCOME:-skipped} |"
                     echo "| Multi-Suite Dashboard Verification | ${MULTI_SUITE_VERIFICATION_OUTCOME:-skipped} |"
+                    echo "| Dedicated Suite Result Views Verification | ${SUITE_VIEWS_VERIFICATION_OUTCOME:-skipped} |"
                     echo "| Security Validation | ${SECURITY_OUTCOME:-skipped} |"
                     echo "| Security Diagnostics Upload | ${SECURITY_DIAGNOSTICS_OUTCOME:-skipped} |"
                     echo "| Archive Integrity Validation | ${ARCHIVE_INTEGRITY_OUTCOME:-skipped} |"
@@ -2009,6 +2073,53 @@ jobs:
                     else
 
                         echo "Unified publication evidence validation did not complete."
+
+                    fi
+
+                    echo ""
+
+                    # ---------- Dedicated Test Suite Result Views ----------
+
+                    echo "### 📋 Dedicated Test Suite Result Views"
+                    echo ""
+
+                    echo "| Reporting Component | Status |"
+                    echo "|---|---|"
+                    echo "| Dataset Generation | ${SUITE_VIEWS_GENERATION_OUTCOME:-skipped} |"
+                    echo "| Dataset Verification | ${SUITE_VIEWS_VERIFICATION_OUTCOME:-skipped} |"
+
+                    if [[ "$SUITE_VIEWS_GENERATION_OUTCOME" == "success" &&
+                          "$SUITE_VIEWS_VERIFICATION_OUTCOME" == "success" ]]; then
+
+                        echo "| Individual Test Results Dataset | Validated |"
+
+                    else
+
+                        echo "| Individual Test Results Dataset | Unavailable or invalid |"
+
+                    fi
+
+                    if [[ "$DEPLOYMENT_OUTCOME" == "success" &&
+                          "$SUITE_VIEWS_VERIFICATION_OUTCOME" == "success" ]]; then
+
+                        echo "| Publication Status | Published |"
+
+                    else
+
+                        echo "| Publication Status | Not published |"
+
+                    fi
+
+                    echo ""
+
+                    if [[ "$SUITE_VIEWS_GENERATION_OUTCOME" == "success" &&
+                          "$SUITE_VIEWS_VERIFICATION_OUTCOME" == "success" ]]; then
+
+                        echo "Individual test execution records passed dedicated result views validation."
+
+                    else
+
+                        echo "> Dedicated suite result views validation did not complete successfully."
 
                     fi
 
@@ -2077,6 +2188,10 @@ jobs:
                         echo "| Report | Format | Link |"
                         echo "|---|---|---|"
                         echo "| QA Reporting Portal | Dashboard | [Open Portal]($BASE/) |"
+                        echo "| Dedicated Suite Results | Interactive Dashboard | [View All Suite Results]($BASE/#suite-results) |"
+                        echo "| End-to-End Test Results | Individual Results | [View Tests]($BASE/#suite-end-to-end) |"
+                        echo "| Reporting Integration Test Results | Individual Results | [View Tests]($BASE/#suite-reporting-integration) |"
+                        echo "| Reporting Portal Test Results | Individual Results | [View Tests]($BASE/#suite-reporting-portal) |"
                         echo "| Detailed Reports | Report Navigation | [Open Reports]($BASE/#allure) |"
                         echo "| End-to-End | Allure | [Open Report]($BASE/reports/end-to-end/index.html) |"
                         echo "| Reporting Integration | Node.js HTML | [Open Report]($BASE/reports/reporting-integration/index.html) |"
@@ -2174,6 +2289,9 @@ jobs:
                 DEPLOYMENT_OUTCOME: ${{ steps.deployment.outcome }}
                 HISTORY_OUTCOME: ${{ steps.persist_allure_history.outcome }}
 
+                SUITE_VIEWS_GENERATION_OUTCOME: ${{ steps.generate_suite_result_views.outcome }}
+                SUITE_VIEWS_VERIFICATION_OUTCOME: ${{ steps.verify_suite_result_views.outcome }}
+
               run: |
                 set -euo pipefail
 
@@ -2209,6 +2327,8 @@ jobs:
                     echo "| Public Reporting Mode | Enabled |"
                     echo "| Historical Archive Integrity | ${ARCHIVE_INTEGRITY_OUTCOME:-skipped} |"
                     echo "| Publication Evidence Validation | ${EVIDENCE_OUTCOME:-skipped} |"
+                    echo "| Dedicated Suite Result Views Generation | ${SUITE_VIEWS_GENERATION_OUTCOME:-skipped} |"
+                    echo "| Dedicated Suite Result Views Verification | ${SUITE_VIEWS_VERIFICATION_OUTCOME:-skipped} |"
                     echo "| Publication Security Validation | ${SECURITY_OUTCOME:-skipped} |"
                     echo "| Security Diagnostics Upload | ${DIAGNOSTICS_OUTCOME:-skipped} |"
                     echo "| Pages Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
@@ -2274,3 +2394,108 @@ jobs:
                     echo ""
 
                 } >> "$GITHUB_STEP_SUMMARY"
+
+            # ---------- Final Publication Enforcement ----------
+
+            - name: 🔒 Enforce Official Publication Status
+              id: enforce_publication_status
+              if: ${{ !cancelled() }}
+              shell: bash
+              env:
+                MULTI_SUITE_GENERATION_OUTCOME: ${{ steps.multi_suite_dashboard.outcome }}
+                MULTI_SUITE_VERIFICATION_OUTCOME: ${{ steps.verify_multi_suite_dashboard.outcome }}
+                SUITE_VIEWS_GENERATION_OUTCOME: ${{ steps.generate_suite_result_views.outcome }}
+                SUITE_VIEWS_VERIFICATION_OUTCOME: ${{ steps.verify_suite_result_views.outcome }}
+                EVIDENCE_OUTCOME: ${{ steps.publication_evidence_validation.outcome }}
+                ARCHIVE_INTEGRITY_OUTCOME: ${{ steps.archive_integrity_validation.outcome }}
+                FRONTEND_OUTCOME: ${{ steps.frontend_contract_validation.outcome }}
+                PAGES_VALIDATION_OUTCOME: ${{ steps.unified_pages_validation.outcome }}
+                SECURITY_OUTCOME: ${{ steps.publication_security.outcome }}
+                SUPERSEDED_OUTCOME: ${{ steps.superseded_execution_check.outcome }}
+                UPLOAD_OUTCOME: ${{ steps.upload_pages_artifact.outcome }}
+                DEPLOYMENT_OUTCOME: ${{ steps.deployment.outcome }}
+                HISTORY_OUTCOME: ${{ steps.persist_allure_history.outcome }}
+              run: |
+                set -euo pipefail
+
+                FAILED=0
+
+                require_success() {
+
+                    local component="$1"
+                    local outcome="$2"
+
+                    if [[ "$outcome" != "success" ]]; then
+
+                        echo "::error::$component did not complete successfully."
+
+                        FAILED=1
+
+                    else
+
+                        echo "$component: PASSED"
+
+                    fi
+                }
+
+                require_success \
+                    "Multi-suite dashboard generation" \
+                    "$MULTI_SUITE_GENERATION_OUTCOME"
+
+                require_success \
+                    "Dedicated suite result views generation" \
+                    "$SUITE_VIEWS_GENERATION_OUTCOME"
+
+                require_success \
+                    "Publication evidence validation" \
+                    "$EVIDENCE_OUTCOME"
+
+                require_success \
+                    "Historical archive integrity" \
+                    "$ARCHIVE_INTEGRITY_OUTCOME"
+
+                require_success \
+                    "Frontend contract validation" \
+                    "$FRONTEND_OUTCOME"
+
+                require_success \
+                    "Unified Pages validation" \
+                    "$PAGES_VALIDATION_OUTCOME"
+
+                require_success \
+                    "Multi-suite dashboard verification" \
+                    "$MULTI_SUITE_VERIFICATION_OUTCOME"
+
+                require_success \
+                    "Dedicated suite result views verification" \
+                    "$SUITE_VIEWS_VERIFICATION_OUTCOME"
+
+                require_success \
+                    "Publication security validation" \
+                    "$SECURITY_OUTCOME"
+
+                require_success \
+                    "Superseded execution validation" \
+                    "$SUPERSEDED_OUTCOME"
+
+                require_success \
+                    "GitHub Pages artifact upload" \
+                    "$UPLOAD_OUTCOME"
+
+                require_success \
+                    "GitHub Pages deployment" \
+                    "$DEPLOYMENT_OUTCOME"
+
+                require_success \
+                    "Historical Allure persistence" \
+                    "$HISTORY_OUTCOME"
+
+                if [[ "$FAILED" -ne 0 ]]; then
+
+                    echo "::error::Official publication did not complete successfully."
+
+                    exit 1
+
+                fi
+
+                echo "Official publication completed successfully."

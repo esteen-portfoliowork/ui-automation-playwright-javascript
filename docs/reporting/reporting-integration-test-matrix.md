@@ -1,12 +1,16 @@
 # Reporting Integration Test Matrix
 
+> Release target: v0.8.0
+
 ## 1. Purpose
 
-Define the reporting integration scenarios required to validate reporting accuracy, data consistency, availability, execution traceability and governance integrity.
+Define reporting integration scenarios for reporting accuracy, data consistency, availability, execution traceability, governance integrity and safe official publication.
 
-## 2. Initial Test Inventory
+## 2. Initial baseline inventory
 
-| Test Suite | Test Count |
+The original inventory represents a baseline, not the current total across all files.
+
+| Test suite | Test count |
 |---|---:|
 | Report Generation | 4 |
 | Metrics Consistency | 6 |
@@ -17,9 +21,9 @@ Define the reporting integration scenarios required to validate reporting accura
 | Dashboard Adapter | 5 |
 | Notification Consistency | 3 |
 | Stale Artifacts | 3 |
-| Total | 40 |
+| **Baseline total** | **40** |
 
-## 3. Execution Scenarios
+## 3. Execution scenarios
 
 | Scenario | Passed | Failed | Flaky | Skipped | Total |
 |---|---:|---:|---:|---:|---:|
@@ -30,78 +34,117 @@ Define the reporting integration scenarios required to validate reporting accura
 | All Skipped | 0 | 0 | 0 | 4 | 4 |
 | Mixed Results | 5 | 2 | 2 | 1 | 10 |
 
-## 4. Validation Requirements
+## 4. Validation requirements
 
-- Required reporting artifacts are generated.
-- Generated JSON files are valid.
-- Execution metrics remain consistent.
-- Available zero values are preserved.
-- Unavailable metrics remain null.
-- Quality scores match authoritative reporting sources.
-- Release governance restrictions remain enforced.
+- Required artifacts are generated and contain valid JSON.
+- Metrics match authoritative inputs; zero is preserved and unavailable metrics remain null.
+- Quality scores, gate evaluations and governance decisions remain consistent.
 - Execution identity and timestamps remain traceable.
-- Invalid reporting sources are rejected or isolated.
-- Generated dashboard data satisfies the frontend contract.
-- Independent executions remain isolated.
+- Invalid, missing, stale and mixed-execution sources are rejected or isolated.
+- Reporting datasets satisfy the frontend contract.
+- Independent runs and suites remain isolated.
+- Complete safe failed-test evidence stays reportable.
+- Invalid normalized or staged evidence blocks protected publication.
 
-## 5. Additional Coverage Requirements
+Additional cross-component coverage includes historical baseline and Test Stability Index, Quality Gate decisions, release recommendations, actual Slack/PR/workflow-summary payloads, and live Pages verification. A controlled integration test does not prove actual notification delivery or production website publication.
 
-- Historical baseline and Test Stability Index integration.
-- Explicit Quality Gate decision consistency.
-- Release recommendation and governance decision consistency.
-- Missing and malformed required input handling.
-- Mixed-execution source rejection.
-- Actual Slack, PR Comment and Workflow Summary payload consistency.
-- Live GitHub Pages publication verification.
+## 5. Dedicated suite result integration
 
-## 6. Execution Evidence
+### Result extraction and reconciliation
 
-Integration execution evidence should record the workflow run, commit SHA, test results, identified failures and outstanding corrective actions.
+File: `tests/reporting-integration/suite-result-views.test.js`
 
-The initial test inventory represents planned implementation and must not be treated as a confirmed passing result until the tests have been executed.
+| Test ID | Scenario |
+|---|---|
+| SVI-001 | Extract nested Playwright results |
+| SVI-002 | Consolidate flaky retries into one logical result |
+| SVI-003 | Preserve failed and skipped Playwright results |
+| SVI-004 | Reject unsupported Playwright outcomes |
+| SVI-005 | Reconcile Node.js individual results with standardized summary |
+| SVI-006 | Exclude nested Node.js suite containers from duplicate counting |
+| SVI-007 | Preserve skipped, cancelled and TODO Node.js records |
+| SVI-012 | Reject inconsistent Node.js individual result counts |
+| SVI-013 | Reconcile Playwright individual results with official metrics |
 
-## Unified Publication Validation Coverage
+**Test inventory: 9.** SVI-008–011 were proposed publication scenarios covered instead by the SVGI and deployment ownership groups. Do not renumber existing IDs or add duplicate cases merely to fill gaps.
 
-| Test IDs | Coverage | Test file |
-| --- | --- | --- |
-| PVE-001 to PVE-024 | Unified publication evidence validation | validate-publication-evidence.test.js |
-| PDO-009 | Publication validation ordering | pages-deployment-ownership.test.js |
-| DRP-004 | Failed suite visibility | detailed-reports.spec.js |
-| DRP-005 | Missing metric availability handling | detailed-reports.spec.js |
+### Publication integration
 
-## Reusable Official Suite Security Coverage
+File: `tests/reporting-integration/suite-result-views-publication.test.js`
 
-| Test ID | Validation |
-| --- | --- |
-| PDO-017 | Allure attachment validation ordering |
-| PDO-018 | Suite artifact security validation ordering |
-| PDO-019 | Mandatory artifact security upload guards |
-| PDO-020 | Security validation failure enforcement |
-| PDO-021 | Official checkout credential protection |
-| PDO-022 | Final suite security enforcement |
+| Test group | IDs | Coverage |
+|---|---|---|
+| Generation | SVGI-001–002 | Official dataset generation and verification |
+| Evidence | SVGI-003–006 | Missing, stale and inconsistent evidence |
+| Verification | SVGI-007–008 | Tampering and read-only verification |
+| Filesystem | SVGI-009–010 | Malformed JSON and symbolic links |
+| Reconciliation | SVGI-011–014 | Metrics, identity and report formats |
+| Schema | SVGI-015–016 | Unsupported reporting schemas |
+| Security and isolation | SVGI-017–020 | Private metadata, missing staged data, previous attempts and cancellation |
 
-Official suite artifacts must pass security validation
-before upload.
+**Test inventory: 20.** The generator executes against isolated temporary workspaces. A rejected generation must not overwrite an existing staged dataset. Actual deployment prevention is separately protected by workflow guards.
 
-Failed QA executions remain eligible for artifact
-upload when their reporting evidence is valid and safe.
+| Dedicated integration test file | Test count |
+|---|---:|
+| suite-result-views.test.js | 9 |
+| suite-result-views-publication.test.js | 20 |
+| **Dedicated addition** | **29** |
 
-Security validation failures prevent artifact upload
-and cause official suite enforcement to fail.
+These counts describe the feature inventory, not the full integration-suite total or an assertion of passing results.
 
-## Publication Security Coverage
+## 6. Related unit and browser regression groups
 
-| Test IDs | Coverage |
-| --- | --- |
-| PSC-001 to PSC-028 | Publication security unit validation |
-| PDO-010 to PDO-014 | Deployment security regression |
-| PSI-001 to PSI-007 | Unified report security integration |
-| PSI-009 | Rejected publication preservation |
+The following are cross-references, not additional Reporting Integration tests to count in the preceding totals.
 
-## Centralized Multi-Suite Dashboard Coverage
+| Group | Test IDs | Coverage | File |
+|---|---|---|---|
+| Dedicated dataset unit validation | SRV-001–060 | Public projection and deterministic verification | .github/scripts/tests/suite-result-views.test.js |
+| Unified publication evidence | PVE-001–033 | Official evidence validation, including native individual evidence | .github/scripts/tests/validate-publication-evidence.test.js |
+| Pages structure | UPV-001–032 | Required assets, datasets and file safety | .github/scripts/tests/validate-pages-publication.test.js |
+| Deployment ownership | PDO and DSV | Ordering, sole ownership, generation/verification guards | .github/scripts/tests/pages-deployment-ownership.test.js |
+| Reusable artifact security | PDO-017–022 | Attachment/artifact ordering, credential protection and enforcement | .github/scripts/tests/pages-deployment-ownership.test.js |
+| Centralized dashboard unit | MSD-001–024 | Generation, aggregation and validation | .github/scripts/tests/multi-suite-dashboard.test.mjs |
+| Centralized dashboard browser | MSP-001–016 | Independent summaries, availability and navigation | tests/reporting-portal/multi-suite-dashboard.spec.js |
+| Dedicated browser views | SVP-001–048 | Individual results, filtering, responsive and safe rendering | tests/reporting-portal/suite-result-views.spec.js |
+| Detailed report browser | DRP-010–011 | Failed evidence visibility and missing counts | tests/reporting-portal/detailed-reports.spec.js |
+| Publication security | PSC-113–118 | Dedicated/normalized result dataset security | .github/scripts/tests/publication-security.test.js |
 
-| Test IDs | Coverage | Test File |
-| --- | --- | --- |
-| MSD-001–024 | Dashboard generation, aggregation and validation | multi-suite-dashboard.test.mjs |
-| MSP-001–012 | Multi-suite dashboard frontend regression | multi-suite-dashboard.spec.js |
-| PDO-015 | Dashboard publication workflow ordering | pages-deployment-ownership.test.js |
+Existing PSI publication security integration scenarios continue to validate security and rejection preservation independently. Confirm their exact inventory through source discovery rather than assuming sequential IDs.
+
+## 7. Execution and isolation
+
+The integration suite uses Node.js `node:test`, synthetic evidence, actual reporting generators and temporary directories. Nested reporter fixtures run in isolated child processes. Tests must not mutate official artifacts, persistent historical storage, checked-in website datasets or live GitHub Pages. Clean temporary evidence at test completion.
+
+Run full integration validation:
+
+```powershell
+npm ci
+npm run test:reporting-integration
+npm run test:reporting-integration:serial
+```
+
+Run the dedicated integration tests:
+
+```powershell
+node --test tests/reporting-integration/suite-result-views.test.js
+node --test tests/reporting-integration/suite-result-views-publication.test.js
+```
+
+The dedicated publication npm shortcut is `npm run test:suite-result-views:publication`. The extraction shortcut is `npm run test:suite-result-views:integration` if present in package.json. The direct commands above do not depend on optional shortcuts.
+
+Integration tests do not belong in the centralized unit allowlist. The official suite and regular integration runner must discover the relevant tests in their own folder.
+
+## 8. CI and execution evidence
+
+The Reporting Pipeline Integration workflow runs independent reporting tests and retains its configured logs, structured results, TAP evidence and workflow summary.
+
+The full `all` scope must include both new top-level .test.js files. Where configured, manual `suite-results` scope selects both dedicated files for targeted execution. Validate discovery and artifacts in GitHub Actions. Official scheduled and release-tag executions run the complete official Reporting Integration suite; ordinary integration workflows cannot deploy official Pages content or modify authoritative history.
+
+Record the workflow run, attempt, commit SHA, test counts, failures, skips and corrective actions. Confirm successful runs before treating planned inventory as verified coverage.
+
+## Related documentation
+
+- [Dedicated Test Suite Result Views](suite-result-views.md)
+- [Dashboard Regression Testing](dashboard-regression-testing.md)
+- [Publication Security](publication-security.md)
+- [GitHub Pages Deployment](github-pages-deployment.md)

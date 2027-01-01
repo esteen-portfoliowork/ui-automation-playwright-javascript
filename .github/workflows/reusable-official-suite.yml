@@ -406,6 +406,7 @@ jobs:
                 const requiredFiles = [
                     'official-reporting-results/execution-context.json',
                     'official-reporting-results/suites/end-to-end/suite-result.json',
+                    'official-reporting-results/suites/end-to-end/individual-test-results.json',
                     'official-reporting-results/suites/end-to-end/results.json',
                     'official-reporting-results/suites/end-to-end/analytics.json',
                     'official-reporting-results/suites/end-to-end/end-to-end-report.json'
@@ -482,6 +483,223 @@ jobs:
               continue-on-error: true
               run: npm run generate:portal-report
 
+            # ---------- Individual Test Results Validation ----------
+
+            - name: 🔍 Validate Individual Test Results
+              id: individual_results_validation
+              if: >-
+                ${{
+                    !cancelled() &&
+                    (
+                        steps.suite_execution.outcome == 'success' ||
+                        steps.suite_execution.outcome == 'failure'
+                    )
+                }}
+              shell: bash
+              run: |
+                set -euo pipefail
+
+                node --input-type=commonjs <<'NODE'
+
+                const fs = require('node:fs');
+                const path = require('node:path');
+                const assert = require('node:assert/strict');
+
+                const {
+                    buildIndividualTestResults
+                } = require(
+                    './.github/scripts/reporting/individual-test-results'
+                );
+
+                const {
+                    createPublicationIdentity
+                } = require(
+                    './.github/scripts/core/suite-execution'
+                );
+
+                const {
+                    validateIndividualResultCounts
+                } = require(
+                    './.github/scripts/testing/run-official-suite'
+                );
+
+                const suiteId = process.env.SUITE_ID;
+
+                const supportedRunners = {
+                    'end-to-end': 'PLAYWRIGHT',
+                    'reporting-integration': 'NODE_TEST',
+                    'reporting-portal': 'PLAYWRIGHT'
+                };
+
+                function readJson(file) {
+
+                    const stat = fs.lstatSync(file);
+
+                    if (
+                        !stat.isFile() ||
+                        stat.isSymbolicLink() ||
+                        stat.size === 0
+                    ) {
+
+                        throw new Error(
+                            'Invalid reporting artifact.'
+                        );
+                    }
+
+                    return JSON.parse(
+                        fs.readFileSync(file, 'utf8')
+                    );
+                }
+
+                try {
+
+                    // ---------- Validate Suite Identity ----------
+
+                    assert.ok(
+                        Object.hasOwn(supportedRunners, suiteId),
+                        'Unsupported official suite.'
+                    );
+
+                    const runner = supportedRunners[suiteId];
+
+                    const suiteDirectory = path.join(
+                        'official-reporting-results',
+                        'suites',
+                        suiteId
+                    );
+
+                    const context = readJson(
+                        'official-reporting-results/execution-context.json'
+                    );
+
+                    const summary = readJson(
+                        path.join(
+                            suiteDirectory,
+                            'suite-result.json'
+                        )
+                    );
+
+                    const individualResults = readJson(
+                        path.join(
+                            suiteDirectory,
+                            'individual-test-results.json'
+                        )
+                    );
+
+                    // ---------- Validate Suite Status ----------
+
+                    assert.ok(
+                        ['PASSED', 'FAILED'].includes(summary.status),
+                        'Suite execution evidence is unavailable.'
+                    );
+
+                    assert.equal(
+                        summary.suiteId,
+                        suiteId,
+                        'Suite summary identity mismatch.'
+                    );
+
+                    assert.equal(
+                        individualResults.suiteId,
+                        suiteId,
+                        'Individual results suite mismatch.'
+                    );
+
+                    assert.equal(
+                        individualResults.runner,
+                        runner,
+                        'Individual results runner mismatch.'
+                    );
+
+                    assert.equal(
+                        individualResults.schemaVersion,
+                        '1.0.0',
+                        'Unsupported individual results schema.'
+                    );
+
+                    // ---------- Validate Publication Identity ----------
+
+                    const identity =
+                        createPublicationIdentity(context);
+
+                    assert.equal(
+                        identity.repository,
+                        process.env.GITHUB_REPOSITORY
+                    );
+
+                    assert.equal(
+                        identity.runId,
+                        process.env.GITHUB_RUN_ID
+                    );
+
+                    assert.equal(
+                        identity.runAttempt,
+                        process.env.GITHUB_RUN_ATTEMPT
+                    );
+
+                    assert.equal(
+                        identity.commitSha,
+                        process.env.SOURCE_SHA
+                    );
+
+                    assert.deepStrictEqual(
+                        individualResults.identity,
+                        identity,
+                        'Individual results publication identity mismatch.'
+                    );
+
+                    for (const [key, value] of Object.entries(identity)) {
+
+                        assert.equal(
+                            summary[key],
+                            value,
+                            `Suite summary identity mismatch: ${key}`
+                        );
+                    }
+
+                    // ---------- Validate Normalized Test Records ----------
+
+                    const validated = buildIndividualTestResults({
+                        suiteId,
+                        runner,
+                        identity,
+                        tests: individualResults.tests
+                    });
+
+                    assert.deepStrictEqual(
+                        individualResults,
+                        validated,
+                        'Unexpected individual result fields detected.'
+                    );
+
+                    // ---------- Reconcile Summary Metrics ----------
+
+                    validateIndividualResultCounts({
+                        tests: validated.tests,
+                        metrics: summary.metrics,
+                        runner
+                    });
+
+                    console.log(
+                        'Individual test results validation passed.'
+                    );
+
+                    console.log(`Suite: ${suiteId}`);
+                    console.log(`Runner: ${runner}`);
+                    console.log(`Status: ${summary.status}`);
+                    console.log(`Total tests: ${validated.tests.length}`);
+
+                } catch {
+
+                    console.error(
+                        '::error::Individual test results validation FAILED.'
+                    );
+
+                    process.exitCode = 1;
+                }
+
+                NODE
+
             # ---------- Official Suite Artifact Security ----------
 
             - name: 🔐 Validate Official Suite Artifact Security
@@ -489,6 +707,7 @@ jobs:
               if: >-
                 ${{
                     !cancelled() &&
+                    steps.individual_results_validation.outcome == 'success' &&
                     steps.detailed_report.outcome == 'success'
                 }}
               shell: bash
@@ -700,6 +919,7 @@ jobs:
               if: >-
                 ${{
                     !cancelled() &&
+                    steps.individual_results_validation.outcome == 'success' &&
                     steps.suite_artifact_security.outcome == 'success' &&
                     steps.detailed_report.outcome == 'success' &&
                     (
@@ -729,6 +949,7 @@ jobs:
                 INTEGRATION_REPORT_OUTCOME: ${{ steps.standardized_integration_report.outcome }}
                 PORTAL_REPORT_OUTCOME: ${{ steps.standardized_portal_report.outcome }}
                 SECURITY_OUTCOME: ${{ steps.suite_artifact_security.outcome }}
+                INDIVIDUAL_RESULTS_OUTCOME: ${{ steps.individual_results_validation.outcome }}
               run: |
                 {
                     echo "## 🧪 Official QA Suite Execution"
@@ -741,8 +962,45 @@ jobs:
                     echo "| Run Attempt | $GITHUB_RUN_ATTEMPT |"
                     echo "| Source Revision | $SOURCE_SHA |"
                     echo "| Execution Result | ${TEST_OUTCOME:-skipped} |"
+                    echo "| Individual Test Results Validation | ${INDIVIDUAL_RESULTS_OUTCOME:-skipped} |"
                     echo "| Artifact Security Validation | ${SECURITY_OUTCOME:-skipped} |"
                     echo "| Artifact Upload | ${UPLOAD_OUTCOME:-skipped} |"
+                    echo ""
+
+                    # ---------- Individual Test Results Summary ----------
+
+                    echo "### 📋 Individual Test Results"
+                    echo ""
+
+                    echo "| Reporting Component | Result |"
+                    echo "|---|---|"
+                    echo "| Individual Results Validation | ${INDIVIDUAL_RESULTS_OUTCOME:-skipped} |"
+
+                    if [[ "$INDIVIDUAL_RESULTS_OUTCOME" == "success" ]]; then
+
+                        echo "| Individual Results Dataset | Validated |"
+
+                    else
+
+                        echo "| Individual Results Dataset | Unavailable or invalid |"
+
+                    fi
+
+                    echo ""
+
+                    if [[ "$INDIVIDUAL_RESULTS_OUTCOME" == "success" &&
+                          "$UPLOAD_OUTCOME" == "success" &&
+                          -n "$SUITE_ARTIFACT_URL" ]]; then
+
+                        echo "- [Download Official Suite Artifacts]($SUITE_ARTIFACT_URL)"
+                        echo "- Individual test results: \`individual-test-results.json\`"
+
+                    else
+
+                        echo "> Individual test results are not available as validated official artifacts."
+
+                    fi
+
                     echo ""
 
                     # ---------- Public Reporting Security Summary ----------
@@ -1006,22 +1264,48 @@ jobs:
                 TEST_OUTCOME: ${{ steps.suite_execution.outcome }}
                 UPLOAD_OUTCOME: ${{ steps.upload_suite_results.outcome }}
                 SECURITY_OUTCOME: ${{ steps.suite_artifact_security.outcome }}
+                INDIVIDUAL_RESULTS_OUTCOME: ${{ steps.individual_results_validation.outcome }}
               run: |
                 set -euo pipefail
 
-                if [[ "$SECURITY_OUTCOME" != "success" ]]; then
-                    echo "::error::Official suite artifact security validation did not pass."
+                # ---------- Individual Results Enforcement ----------
+
+                if [[ "$INDIVIDUAL_RESULTS_OUTCOME" != "success" ]]; then
+
+                    echo "::error::Individual test results validation did not pass."
+
                     exit 1
+
                 fi
+
+                # ---------- Artifact Security Enforcement ----------
+
+                if [[ "$SECURITY_OUTCOME" != "success" ]]; then
+
+                    echo "::error::Official suite artifact security validation did not pass."
+
+                    exit 1
+
+                fi
+
+                # ---------- Artifact Availability Enforcement ----------
 
                 if [[ "$UPLOAD_OUTCOME" != "success" ]]; then
+
                     echo "::error::Official suite artifacts are unavailable."
+
                     exit 1
+
                 fi
 
+                # ---------- Test Execution Enforcement ----------
+
                 if [[ "$TEST_OUTCOME" != "success" ]]; then
+
                     echo "::error::Official suite execution did not pass."
+
                     exit 1
+
                 fi
 
                 echo "Official suite execution completed successfully."

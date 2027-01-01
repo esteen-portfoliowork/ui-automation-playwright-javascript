@@ -17,6 +17,8 @@ const {
 
     validatePublicationContext,
 
+    createPublicationIdentity,
+
     resolveSuite,
 
     resolveSuiteOutputDirectory,
@@ -37,6 +39,32 @@ const {
 
 } = require(
     '../core/reporting-integration-results'
+);
+
+// ---------- Individual Test Result Utilities ----------
+
+const {
+
+    writeIndividualTestResults
+
+} = require(
+    '../reporting/individual-test-results'
+);
+
+const {
+
+    readPlaywrightIndividualResults
+
+} = require(
+    '../reporting/playwright-individual-results'
+);
+
+const {
+
+    extractNodeTests
+
+} = require(
+    '../reporting/node-individual-results'
 );
 
 // ---------- Repository Paths ----------
@@ -477,6 +505,169 @@ function verifyWorkflowIdentity(context) {
     }
 }
 
+// ---------- Individual Result Execution Identity ----------
+
+function createIndividualResultIdentity(context) {
+
+    return createPublicationIdentity(
+        context
+    );
+}
+
+// ---------- Individual Result Count Reconciliation ----------
+
+function validateIndividualResultCounts({
+    tests,
+    metrics,
+    runner
+}) {
+
+    if (
+
+        !Array.isArray(tests) ||
+
+        !metrics ||
+
+        typeof metrics !== 'object' ||
+
+        Array.isArray(metrics)
+    ) {
+
+        throw new Error(
+            'Individual result reconciliation data is unavailable.'
+        );
+    }
+
+    // ---------- Supported Runner Statuses ----------
+
+    const runnerStatuses = {
+
+        PLAYWRIGHT: [
+            'PASSED',
+            'FAILED',
+            'FLAKY',
+            'SKIPPED'
+        ],
+
+        NODE_TEST: [
+            'PASSED',
+            'FAILED',
+            'SKIPPED',
+            'CANCELLED',
+            'TODO'
+        ]
+    };
+
+    if (!Object.hasOwn(runnerStatuses, runner)) {
+
+        throw new Error(
+            `Unsupported individual result runner: ${runner}`
+        );
+    }
+
+    // ---------- Initialize Counts ----------
+
+    const counts = {
+
+        total: tests.length,
+
+        passed: 0,
+
+        failed: 0,
+
+        flaky: 0,
+
+        skipped: 0,
+
+        cancelled: 0,
+
+        todo: 0
+    };
+
+    // ---------- Count Individual Results ----------
+
+    for (const test of tests) {
+
+        if (
+
+            !test ||
+
+            typeof test.status !== 'string' ||
+
+            !runnerStatuses[runner].includes(
+                test.status
+            )
+        ) {
+
+            throw new Error(
+                'Unsupported individual test status.'
+            );
+        }
+
+        const key =
+            test.status.toLowerCase();
+
+        counts[key]++;
+    }
+
+    // ---------- Required Metrics ----------
+
+    const requiredFields = [
+
+        'total',
+
+        'passed',
+
+        'failed',
+
+        'skipped'
+    ];
+
+    if (runner === 'PLAYWRIGHT') {
+
+        requiredFields.push(
+            'flaky'
+        );
+
+    } else {
+
+        requiredFields.push(
+
+            'cancelled',
+
+            'todo'
+        );
+    }
+
+    // ---------- Reconcile Official Counts ----------
+
+    for (const field of requiredFields) {
+
+        if (
+
+            !Number.isSafeInteger(
+                metrics[field]
+            ) ||
+
+            metrics[field] < 0 ||
+
+            counts[field] !== metrics[field]
+        ) {
+
+            throw new Error(
+
+                `Individual result count mismatch: ${field}. ` +
+
+                `Expected ${metrics[field]}, ` +
+
+                `received ${counts[field]}.`
+            );
+        }
+    }
+
+    return true;
+}
+
 // ---------- Run Individual Suite ----------
 
 async function runOfficialSuite(suiteId) {
@@ -550,6 +741,12 @@ async function runOfficialSuite(suiteId) {
     let status = SUITE_STATUS.ERROR;
 
     let reportAvailable = false;
+
+    // ---------- Individual Test Result State ----------
+
+    let individualTests = null;
+
+    let individualRunner = null;
 
     try {
 
@@ -643,7 +840,27 @@ async function runOfficialSuite(suiteId) {
                         : 'Reporting Integration execution and result status are inconsistent.';
             }
 
+            // ---------- Individual Node.js Results ----------
+
+            if (
+
+                status === SUITE_STATUS.PASSED ||
+
+                status === SUITE_STATUS.FAILED
+            ) {
+
+                individualRunner =
+                    'NODE_TEST';
+
+                individualTests =
+                    extractNodeTests(
+                        structuredReport.tests
+                    );
+            }
+
         } else {
+
+            // ---------- Playwright Status Classification ----------
 
             status = determineSuiteStatus({
 
@@ -653,6 +870,24 @@ async function runOfficialSuite(suiteId) {
 
                 executionError: error
             });
+
+            // ---------- Individual Playwright Results ----------
+
+            if (
+
+                status === SUITE_STATUS.PASSED ||
+
+                status === SUITE_STATUS.FAILED
+            ) {
+
+                individualRunner =
+                    'PLAYWRIGHT';
+
+                individualTests =
+                    readPlaywrightIndividualResults(
+                        reportFile
+                    );
+            }
         }
 
         if (
@@ -662,6 +897,59 @@ async function runOfficialSuite(suiteId) {
 
             error =
                 'Suite process and reporting results are inconsistent.';
+        }
+
+        // ---------- Generate Individual Test Results ----------
+
+        if (
+
+            status === SUITE_STATUS.PASSED ||
+
+            status === SUITE_STATUS.FAILED
+        ) {
+
+            if (
+
+                !individualRunner ||
+
+                !Array.isArray(individualTests)
+            ) {
+
+                throw new Error(
+                    'Required individual test results are unavailable.'
+                );
+            }
+
+            // ---------- Reconcile Official Suite Metrics ----------
+
+            validateIndividualResultCounts({
+
+                tests: individualTests,
+
+                metrics,
+
+                runner: individualRunner
+            });
+
+            // ---------- Generate Normalized Artifact ----------
+
+            writeIndividualTestResults({
+
+                suiteDirectory:
+                    outputDirectory,
+
+                suiteId:
+                    suite.id,
+
+                runner:
+                    individualRunner,
+
+                identity:
+                    createIndividualResultIdentity(context),
+
+                tests:
+                    individualTests
+            });
         }
 
     } catch (executionError) {
@@ -779,6 +1067,10 @@ module.exports = {
     executeProcess,
 
     verifyWorkflowIdentity,
+
+    createIndividualResultIdentity,
+
+    validateIndividualResultCounts,
 
     runOfficialSuite
 };

@@ -1,125 +1,169 @@
 # QA Reporting Portal Regression Testing
 
+> Release target: v0.8.0
+
 ## 1. Objective
 
-Automated dashboard regression tests verify that the QA Reporting Portal correctly displays reporting information, supports interactive analysis and handles unavailable or invalid reporting datasets.
+Automated portal regression tests verify rendering of reporting information, interactive analysis, independent suite results, safe navigation and recovery when evidence is missing or invalid. Reporting Portal tests execute independently from application automation.
 
-The regression suite executes independently from application automation tests.
-
-## 2. Test Architecture
+## 2. Test architecture
 
 | Component | Location |
 |---|---|
-| Playwright configuration | playwright.dashboard.config.js |
-| Regression tests | tests/reporting-portal/dashboard.spec.js |
-| Reporting fixture | tests/reporting-portal/fixtures/dashboard-data.js |
-| CI workflow | .github/workflows/dashboard-validation.yml |
-| HTML report | dashboard-test-report/ |
-| Failure evidence | dashboard-test-results/ |
+| Playwright configuration | `playwright.dashboard.config.js` |
+| Regression tests | `tests/reporting-portal/` |
+| Application analytics fixture | `tests/reporting-portal/fixtures/dashboard-data.js` |
+| Centralized suite fixture | `tests/reporting-portal/fixtures/multi-suite-dashboard.js` |
+| Dedicated result fixture | `tests/reporting-portal/fixtures/suite-result-views.js` |
+| CI workflow | `.github/workflows/dashboard-validation.yml` |
+| HTML report | `dashboard-test-report/` |
+| Failure evidence | `dashboard-test-results/` |
 
-## 3. Test Coverage
+## 3. Regression inventory
 
-| Test Suite | Test Count |
+The original application dashboard regression group remains separate.
+
+| dashboard.spec.js group | Tests |
 |---|---:|
 | Execution Metrics | 6 |
 | Module Health | 7 |
 | Risk and Governance | 5 |
 | Availability | 4 |
 | Responsive Layout | 1 |
-| Total | 23 |
+| **Application dashboard subtotal** | **23** |
 
-## 4. Test Data Strategy
+The expanded inventory after the dedicated result feature is:
 
-Dashboard regression tests intercept the dashboard JSON request and provide controlled reporting datasets.
+| Test file | IDs/group | Expected tests |
+|---|---|---:|
+| dashboard.spec.js | Application dashboard | 23 |
+| detailed-reports.spec.js | DRP-001–011 | 11 |
+| multi-suite-dashboard.spec.js | MSP-001–016 | 16 |
+| portal-regression.spec.js | RPD-001–002 | 2 |
+| release-archives.spec.js | RAP-001–008 | 8 |
+| suite-result-views.spec.js | SVP-001–048 | 48 |
+| **Expected total** | | **108** |
 
-This allows deterministic validation without executing application tests or generating external reporting data.
+This inventory is conditional on all listed regression additions being present. Use Playwright discovery to confirm actual test counts; the table is not a passing execution report.
 
-The fixture supports execution metrics, zero values, unavailable scores, module health, risk analysis, Quality Gates and release governance.
+### Existing and expanded regression coverage
 
-## 5. Local Setup
+- Application analytics: zero and unavailable values, module health, filtering, risk and release governance, responsive layout and refresh recovery.
+- Detailed reports: three distinct validated report links, missing/malformed and unsafe catalog behavior, preserved failed evidence (DRP-010), unavailable test counts (DRP-011), and historical navigation.
+- Centralized multi-suite dashboard: weighted overall metrics, independent suites, version and execution metadata, missing evidence, refresh, legacy analytics isolation, and dedicated result anchors (MSP-013–016).
+- Portal regression: independent Reporting Portal metrics and unavailable state.
+- Release archives: archived version selection, all three summaries, empty/unavailable/malformed archives, unsupported metrics and workflow navigation.
 
-Install repository dependencies:
+### Dedicated suite result views
 
-    npm ci
+| Test IDs | Coverage |
+|---|---|
+| SVP-001–004 | Dedicated views and failure review |
+| SVP-005–010 | Suite-specific filtering |
+| SVP-011–012 | Detailed report navigation |
+| SVP-013–018 | Availability, metrics and public safety |
+| SVP-019–026 | Responsive design and accessibility |
+| SVP-027–028 | Multiple associated test case IDs |
+| SVP-029–036 | Refresh, navigation and timeout recovery |
+| SVP-037–039 | Official evidence reconciliation |
+| SVP-040–041 | Duplicate evidence protection |
+| SVP-042–044 | Dataset and runner contract validation |
+| SVP-045–046 | Runner metrics and public metadata |
+| SVP-047–048 | Network and dataset failure recovery |
 
-Install Chromium:
+## 4. Test data strategy
 
-    npx playwright install chromium
+Browser tests intercept JSON requests and serve controlled datasets. These fixtures are marked as FIXTURE evidence and must never be published as official data.
 
-## 6. Discover Regression Tests
+Dedicated result fixtures must agree with centralized execution identity, reporting metrics and validated report paths except when a test intentionally introduces inconsistent evidence. Regression coverage should include missing and malformed JSON, stale identities, unknown statuses and duplicate records. Multiple test IDs must remain one logical result. Rendering must not reveal private metadata or interpret test titles as HTML.
 
-    npx playwright test --config=playwright.dashboard.config.js --list
+## 5. Local setup
 
-The current regression suite contains 23 tests.
+From the repository root:
 
-## 7. Execute All Dashboard Regression Tests
+```powershell
+npm ci
+npx playwright install chromium
+```
 
-    npm run test:dashboard
+## 6. Discover tests
 
-The dedicated Playwright configuration starts the local reporting portal automatically.
+```powershell
+npx playwright test --config=playwright.dashboard.config.js --list
+```
 
-## 8. Execute Availability Regression Tests
+Discover dedicated result tests only:
 
-    npx playwright test --config=playwright.dashboard.config.js --grep "QA Dashboard - Availability"
+```powershell
+npx playwright test --config=playwright.dashboard.config.js tests/reporting-portal/suite-result-views.spec.js --list
+```
 
-## 9. Re-execute Failed Tests
+## 7. Execute regression tests
 
-    npx playwright test --config=playwright.dashboard.config.js --last-failed
+```powershell
+npm run test:dashboard
+npm run test:suite-result-views:portal
+```
 
-## 10. Execute in UI Mode
+The dashboard configuration starts the local reporting portal automatically. Dedicated tests can also be executed directly:
 
-    npm run test:dashboard:ui
+```powershell
+npx playwright test --config=playwright.dashboard.config.js tests/reporting-portal/suite-result-views.spec.js
+```
 
-## 11. Execute in Headed Mode
+## 8. Target specific scenarios
 
-    npm run test:dashboard:headed
+```powershell
+npx playwright test --config=playwright.dashboard.config.js --grep "QA Dashboard - Availability"
+npx playwright test --config=playwright.dashboard.config.js --grep "SVP-"
+npx playwright test --config=playwright.dashboard.config.js tests/reporting-portal/multi-suite-dashboard.spec.js
+```
 
-## 12. Review Regression Reports
+## 9. Re-execute failed tests
 
-    npm run report:dashboard
+```powershell
+npx playwright test --config=playwright.dashboard.config.js --last-failed
+```
 
-The HTML report contains test results, failure details and available execution evidence.
+## 10. UI and headed execution
 
-## 13. CI/CD Execution
+```powershell
+npm run test:dashboard:ui
+npm run test:dashboard:headed
+```
 
-The QA Dashboard Validation workflow supports pull request validation, push validation and manual execution.
+## 11. Review regression reports
 
-The workflow installs dependencies, installs Chromium, executes the dashboard regression suite and publishes regression artifacts.
+```powershell
+npm run report:dashboard
+```
 
-## 14. Test Isolation
+Review the HTML test report, failure details, and any permitted diagnostic evidence. Official public reporting applies stricter evidence restrictions than regular validation.
 
-Reporting portal regression tests must be excluded from the primary application automation configuration.
+## 12. CI/CD execution
 
-Dashboard regression results must not be included in application execution analytics or release quality calculations.
+The QA Dashboard Validation workflow installs dependencies and Chromium, executes the independent portal suite and retains regression artifacts. Ensure the PR/push path filters include changes to portal source, test fixtures, configurations, and the public metadata catalog as appropriate.
 
-## 15. Completion Criteria
+Where the manual `suite-results` scope is implemented, it selects the dedicated regression spec. The full scope must discover all portal tests. Verify workflow run results rather than assuming a targeted scope or passing result from documentation alone.
 
-- All expected regression tests are discovered.
-- All 23 regression tests pass.
-- Reporting data recovery works correctly.
-- Failed refresh requests remove stale reporting data.
-- Release governance restrictions remain enforced.
-- Responsive layout validation passes.
-- GitHub Actions regression validation passes.
-- Test reports and failure evidence are available.
+The official Reporting Portal suite also discovers these browser tests using the dedicated configuration and official public-reporting restrictions. Only the trusted official reporting workflow may publish the resulting website.
 
-## Detailed report link regression
+## 13. Test isolation
 
-`tests/reporting-portal/detailed-reports.spec.js` verifies three distinct
-relative report links, published execution identity, missing catalog behavior,
-and rejection of unsafe catalog URLs. The tests identify their fixture-based
-data source. The source data is mocked; verify actual generated report
-navigation after a successful official deployment.
+Portal tests must be excluded from the primary application automation configuration and must never contribute to End-to-End application quality analytics, historical application metrics or release quality calculations. Controlled fixtures must not replace checked-in unavailable placeholders or official staged reporting evidence.
 
-## Multi-Suite Dashboard Regression Coverage
+## 14. Completion criteria
 
-The dedicated multi-suite-dashboard.spec.js suite
-validates official execution summary rendering,
-independent suite metrics, execution metadata,
-missing datasets, refresh behavior, and continued
-availability of existing application analytics.
+- [ ] Actual test discovery matches the expected implemented inventory.
+- [ ] All applicable browser regression tests pass.
+- [ ] Failed refreshes clear stale values and recovery restores valid data.
+- [ ] Independent filters, report links, unavailable states and accessibility work.
+- [ ] Application analytics and governance behavior remain unchanged.
+- [ ] GitHub Actions regression validation passes and artifacts are available.
+- [ ] Actual official publication and detailed navigation are verified separately from mocked tests.
 
-All controlled browser fixtures are identified
-using the FIXTURE data-source annotation.
+## Related documentation
 
-Test IDs: MSP-001 to MSP-012.
+- [Dedicated Test Suite Result Views](suite-result-views.md)
+- [Interactive Dashboard Guide](interactive-dashboard-guide.md)
+- [Reporting Integration Test Matrix](reporting-integration-test-matrix.md)
