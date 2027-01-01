@@ -394,3 +394,47 @@ The historical dataset regression suite is registered in the centralized approve
 ```bash
 npm run test:historical-execution-views
 ```
+
+### Historical Reporting Regression Test Architecture
+
+Historical execution and release reporting regression tests verify the presentation, filtering, navigation, availability handling, responsiveness, accessibility, and failure isolation of retained official reporting data.
+
+**Test implementation:**
+
+`tests/reporting-portal/historical-execution-views.spec.js`
+
+**Synthetic historical reporting fixture:**
+
+`tests/reporting-portal/fixtures/historical-executions.js`
+
+The historical regression suite covers HEP-001 through HEP-022, including parameterized malformed dataset and unsafe archive URL scenarios.
+
+Regression coverage includes:
+
+- Scheduled and release-tag execution history.
+- Execution type, release version, and test suite filtering.
+- Legacy execution records and unsupported metrics.
+- Measured zero values and unavailable metrics.
+- Exact archived report identity and navigation.
+- Empty, unavailable, missing, and malformed datasets.
+- Independent initialization of reporting sections.
+- Responsive mobile filters and horizontally scrollable tables.
+- Keyboard navigation and disabled filter handling.
+- Historical chart execution limits.
+- Rejection of unsafe, external, and mismatched archive URLs.
+
+All regression fixtures are synthetic and must not be published as official reporting evidence.
+
+Execute historical reporting portal regression tests:
+
+```bash
+npm run test:historical-execution-views:portal
+```
+
+Execute the complete Reporting Portal regression suite:
+
+```bash
+npm run test:dashboard
+```
+
+Historical reporting regression tests must remain independent of live GitHub Pages availability and previously published official reporting data.
