@@ -207,7 +207,7 @@ jobs:
             # ---------- Repository Preparation ----------
 
             - name: 📥 Checkout Execution Source
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
               with:
                 ref: ${{ github.sha }}
                 fetch-depth: 0
@@ -655,7 +655,7 @@ jobs:
             # ---------- Repository Preparation ----------
 
             - name: 📥 Checkout Official Source
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
               with:
                 ref: ${{ needs.validate-execution.outputs.commit_sha }}
                 persist-credentials: false
@@ -1056,7 +1056,7 @@ jobs:
         steps:
 
             - name: 📥 Checkout Official Execution Source
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
               with:
                 ref: ${{ needs.validate-execution.outputs.commit_sha }}
                 persist-credentials: false
@@ -1073,7 +1073,7 @@ jobs:
                 path: official-reporting-results
 
             - name: 📥 Checkout Durable History Branch
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
               with:
                 ref: qa-reporting-history
                 path: official-history-store
@@ -1346,7 +1346,7 @@ jobs:
 
         steps:
             - name: 📥 Checkout Official Source
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
               with:
                 ref: ${{ needs.validate-execution.outputs.commit_sha }}
                 fetch-depth: 0
@@ -1409,7 +1409,7 @@ jobs:
             # ---------- Historical Report Storage ----------
 
             - name: 📥 Checkout Persistent Allure History
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
               with:
                 ref: qa-allure-history
                 path: allure-history-store

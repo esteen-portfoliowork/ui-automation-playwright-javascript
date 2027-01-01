@@ -31,7 +31,7 @@ jobs:
             # ---------- Repository Preparation ----------
 
             - name: 📥 Checkout Official Source
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
               with:
                 ref: ${{ inputs.commit-sha }}
                 fetch-depth: 1
@@ -76,7 +76,7 @@ jobs:
 
             - name: 📥 Checkout Persistent Allure History
               if: ${{ inputs.suite-id != 'reporting-integration' }}
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
               with:
                 ref: qa-allure-history
                 path: allure-history-store
