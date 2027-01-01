@@ -149,6 +149,24 @@ function createFixture(
         );
     }
 
+    // ---------- Historical Execution Dataset Fixture ----------
+
+    write(
+
+        path.join(
+            stage,
+            'data/historical-executions.json'
+        ),
+
+        {
+            schemaVersion: '1.0.0',
+            available: false,
+            execution: null,
+            historyUpdatedAt: null,
+            executions: []
+        }
+    );
+
     write(
 
         path.join(
@@ -1507,6 +1525,139 @@ test(
             () => validatePagesPublication(fixture),
 
             /Unsafe publication entry/
+        );
+    }
+);
+
+// ==========================================
+// Historical Execution Publication Validation
+// ==========================================
+
+test(
+
+    'HPV-001: unified publication accepts a valid historical empty-state dataset',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        const result =
+            validatePagesPublication(fixture);
+
+        assert.equal(
+            result.valid,
+            true
+        );
+
+        assert.equal(
+            result.historicalExecutionDataAvailable,
+            false
+        );
+
+        assert.equal(
+            result.historicalExecutionCount,
+            0
+        );
+    }
+);
+
+test(
+
+    'HPV-002: unified publication rejects missing historical reporting files',
+
+    async t => {
+
+        const requiredFiles = [
+
+            'assets/js/dashboard/historical-execution-contract.js',
+
+            'assets/js/dashboard/historical-execution-views.js',
+
+            'data/historical-executions.json'
+        ];
+
+        for (const relativePath of requiredFiles) {
+
+            await t.test(
+
+                relativePath,
+
+                subtest => {
+
+                    const fixture =
+                        createFixture(subtest);
+
+                    fs.rmSync(
+
+                        path.join(
+                            fixture.stage,
+                            relativePath
+                        )
+                    );
+
+                    assert.throws(
+
+                        () =>
+                            validatePagesPublication(fixture),
+
+                        error => {
+
+                            assert.ok(
+
+                                error.message.includes(
+                                    'Required publication file missing'
+                                )
+                            );
+
+                            assert.ok(
+
+                                error.message.includes(
+                                    relativePath
+                                )
+                            );
+
+                            return true;
+                        }
+                    );
+                }
+            );
+        }
+    }
+);
+
+test(
+
+    'HPV-003: unified publication rejects an invalid historical execution dataset',
+
+    t => {
+
+        const fixture = createFixture(t);
+
+        write(
+
+            path.join(
+                fixture.stage,
+                'data/historical-executions.json'
+            ),
+
+            {
+                schemaVersion: '1.0.0',
+                available: false,
+                execution: null,
+                historyUpdatedAt: null,
+                executions: [
+                    {
+                        runId: '123'
+                    }
+                ]
+            }
+        );
+
+        assert.throws(
+
+            () => validatePagesPublication(fixture),
+
+            /Unavailable historical dataset contains execution records/
         );
     }
 );

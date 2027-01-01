@@ -582,3 +582,27 @@ node .github/scripts/reporting/generate-historical-execution-views.mjs --check
 Both structural publication validation and dedicated historical dataset verification must complete successfully.
 
 Structural publication regression coverage is maintained through HEV-016 to HEV-024.
+
+### Unified Historical Publication Regression Testing
+
+The unified publication regression suite verifies that historical execution dataset validation is enforced by the complete Pages publication validation process.
+
+| Test ID | Validation Scenario |
+|---|---|
+| HPV-001 | A valid historical empty-state dataset is accepted. |
+| HPV-002 | Missing historical reporting files block publication. |
+| HPV-003 | Invalid historical execution datasets block publication. |
+
+Test implementation:
+
+`.github/scripts/tests/validate-pages-publication.test.js`
+
+The shared publication test fixture includes a valid historical execution dataset to ensure existing publication regression tests remain compatible with the historical reporting contract.
+
+Execute all Pages publication regression tests:
+
+```bash
+npm run test:pages-publication
+```
+
+These tests complement the dedicated historical dataset regression tests HEV-001 through HEV-024 and workflow regression tests HEW-001 through HEW-012.
