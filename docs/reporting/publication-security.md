@@ -33,7 +33,7 @@ The publication security architecture is designed to:
 
 ## 3. Security Architecture
 
-The intended security validation sequence is:
+The required security validation sequence includes normalized result and public dataset verification:
 
 ```mermaid
 flowchart TD
@@ -43,13 +43,17 @@ flowchart TD
     C -->|Yes| D[Official QA Suite Execution]
     D --> E[Public Reporting Restrictions]
     E --> F[Allure Attachment Validation]
-    F --> G[Suite Artifact Security Validation]
+    F --> V[Individual result schema, identity and metric validation]
+    V --> G[Suite Artifact Security Validation]
     G --> H{Safe Reporting Evidence}
     H -->|No| Y[Block Artifact Upload]
     H -->|Yes| I[Upload Official Suite Artifacts]
     I --> J[Aggregate Official Results]
     J --> K[Historical Archive Protection]
-    K --> L[Final Publication Security Validation]
+    K --> S[Generate centralized and dedicated result datasets]
+    S --> T[Native evidence reconciliation and Pages validation]
+    T --> W[Read-only staged dataset verification]
+    W --> L[Final Publication Security Validation]
     L --> M{Publication Authorized}
     M -->|No| N[Preserve Last Valid Website]
     M -->|Yes| O[Deploy GitHub Pages]
@@ -373,6 +377,7 @@ suite_artifact_security
 Official suite artifact upload requires:
 
 - Successful detailed report generation
+- Successful normalized individual result validation (schema, identity, runner, status, duration and count reconciliation)
 - Successful artifact security validation
 - An eligible suite execution outcome
 - An execution that has not been cancelled
@@ -594,7 +599,7 @@ Authorized retention policies may remove eligible historical archives.
 
 Historical archive inventory and integrity validation must be completed before protected historical changes are persisted.
 
-Full workflow integration and repository-level enforcement are tracked as remaining implementation activities.
+The official workflow must enforce these protections. Confirm the actual workflow and repository-level rulesets before marking runtime verification complete.
 
 ## 15. Publication Failure Handling
 
@@ -614,14 +619,15 @@ The intended behavior is:
 | Cancelled execution | Prevent publication |
 | Failed final publication security validation | Preserve the last valid website |
 
-Final Pages publication security integration must be completed before the security capability is considered fully implemented.
+Final Pages publication security validation is mandatory; verify its enforcement in actual eligible executions before declaring the control verified.
 
 ### Final Publication Security Gate
 
 The official reporting workflow performs mandatory
 publication security validation after historical archive
 integrity, publication evidence, frontend contract,
-and unified Pages validation.
+unified Pages validation, and read-only verification of both the centralized
+and dedicated suite result datasets.
 
 Security validation must complete successfully before:
 
@@ -681,10 +687,15 @@ The suite uses the native Node.js test framework, synthetic security fixtures, t
 | PSC-029–037 | Allure attachment security | 9 |
 | PSC-038–040 | Official suite artifact security | 3 |
 | PSC-041–050 | Workflow permission security | 10 |
+| PSC-051–062 | Trusted execution and artifact isolation | 12 |
 | PSC-063–072 | Trusted release source and commit ancestry | 10 |
 | PSC-073–076 | Release source configuration enforcement | 4 |
 | PSC-077–090 | Historical archive security and integrity | 14 |
-| **Total planned through Step 12** | | **90** |
+| PSC-091–112 | Later existing publication safeguards (refer to test definitions for exact scenarios) | 22 |
+| PSC-113–118 | Dedicated result publication and normalized artifact security | 6 |
+| **Expected inventory through PSC-118** | | **118** |
+
+Confirm actual discovery and execution results; inventory does not establish that all tests passed.
 
 ### 17.2 Workflow Permission Regression Tests
 
@@ -848,27 +859,21 @@ Known limitations include:
 
 Manual security review remains necessary.
 
-## 19. Implementation Progress
+## 19. Implementation and verification status
 
-This document is maintained incrementally during implementation of the publication security capability.
+This document defines repository security requirements and regression coverage. Do not treat documented requirements or test inventories as proof that a GitHub Actions run completed successfully.
 
-| Security capability | Implementation phase |
-| --- | --- |
-| Publication security configuration | Steps 1–5 |
-| Public reporting restrictions | Steps 6–7 |
-| Allure attachment validation | Step 8 |
-| Official suite artifact security | Step 8 |
-| Minimum workflow permissions | Step 9 |
-| Permission regression testing | Step 9 |
-| Untrusted artifact prevention | Pending final integration |
-| Release source authorization | Step 11 — Implemented and verified |
-| Historical archive integrity enforcement | Pending final integration |
-| Final Pages security validation | Pending final integration |
-| Publication security diagnostics | Pending final integration |
-| Repository access controls | Pending verification |
-| GitHub Pages visibility verification | Pending verification |
+| Control | Verification requirement |
+|---|---|
+| Trusted execution, release ancestry and artifact isolation | Review workflow guards and validate authorized and rejected execution contexts |
+| Public reporting restrictions and artifact security | Verify runner evidence and mandatory upload guards |
+| Dedicated individual result evidence | Reconcile native evidence, validate normalized artifacts and check both staged datasets |
+| Archive integrity and final Pages security | Verify rejection of unsafe or tampered publication evidence |
+| Workflow permissions | Run structured workflow tests and review permission scopes |
+| Repository rulesets, Pages environment and visibility | Independently inspect live GitHub settings |
+| Notification authorization | Recheck credential availability, fork and Dependabot handling separately |
 
-Implementation and verification status must be updated after the corresponding security controls and automated tests have been completed successfully.
+Update verification status only after the relevant tests and live checks have completed.
 
 ## 20. Security Maintenance Guidelines
 
@@ -967,7 +972,10 @@ and reconciliation with official suite metrics.
 
 The authoritative publication workflow must generate
 and independently verify the dedicated suite result
-dataset before public security inspection.
+dataset before public security inspection. Normalized
+records are independently reconciled against native
+Playwright JSON or structured Node.js result evidence,
+including identities, counts, statuses and durations.
 
 Unsuccessful individual result validation, dedicated
 dataset generation or dedicated dataset verification
@@ -1005,8 +1013,15 @@ The dataset must not contain:
 - Private key content.
 - Other prohibited sensitive information.
 
-Only approved public test metadata should be included
-in dedicated result views.
+Only approved public test metadata may be projected into
+dedicated result views. The reviewed catalog is maintained
+in `.github/config/public-test-catalog.json`. Unknown tests
+use generic public-safe metadata; unapproved associated IDs
+must not be exposed. The public projection does not contain
+raw test errors, private titles or paths, assertion payloads,
+stack traces, environment secrets or unapproved attachments.
+The normalized artifacts are also scanned; review originals
+and complete detailed HTML report trees independently.
 
 ### Regression Coverage
 
@@ -1028,3 +1043,14 @@ validation.
 
 A failed mandatory security validation prevents the
 new publication from proceeding.
+## Notification eligibility and Dependabot
+
+Slack notification delivery must be restricted to authorized workflow executions with available credentials. Dependabot-triggered and external-fork workflows, cancelled runs and runs without required credentials should skip delivery. Skipping notification delivery must not bypass automation, reporting validation, Quality Gates or release governance.
+
+This policy is independent of dedicated suite result publication. Dependabot/Slack credential handling and notification delivery require separate verification; do not infer a bot fix from successful reporting tests.
+
+## Related documentation
+
+- [Dedicated Suite Result Views](suite-result-views.md)
+- [GitHub Pages Deployment](github-pages-deployment.md)
+- [Reporting Integration Test Matrix](reporting-integration-test-matrix.md)
