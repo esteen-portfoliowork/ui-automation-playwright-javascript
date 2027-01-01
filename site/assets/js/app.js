@@ -102,6 +102,12 @@ import {
 
 } from './dashboard/suite-result-views.js';
 
+import {
+
+    initializeHistoricalExecutionViews
+
+} from './dashboard/historical-execution-views.js';
+
 // ==================================================
 // 5. Dashboard Configuration
 // ==================================================
@@ -1386,4 +1392,91 @@ if (document.readyState === 'loading') {
 } else {
 
     initializeOfficialSuiteResults();
+}
+
+// ==================================================
+// 17. Initialize Historical Execution and Release
+//     Reporting Views
+// ==================================================
+
+// Historical execution reporting is independent of
+// application analytics, latest official suite results,
+// detailed report navigation and release archives.
+
+async function initializeHistoricalReporting() {
+
+    try {
+
+        await initializeHistoricalExecutionViews();
+
+    } catch (error) {
+
+        console.error(
+
+            'Historical execution views initialization failed:',
+
+            error
+        );
+
+        // ---------- Historical Reporting Error State ----------
+
+        const message =
+            $('history-message');
+
+        const controls =
+            $('history-controls');
+
+        const chart =
+            $('history-chart');
+
+        const table =
+            $('history-table');
+
+        // Display an explicit unavailable message.
+
+        if (message) {
+
+            message.textContent =
+                'Historical execution reporting data could not be loaded.';
+        }
+
+        // Prevent interaction with unavailable data.
+
+        if (controls) {
+
+            controls.hidden = true;
+        }
+
+        // Remove previously rendered historical charts.
+
+        if (chart) {
+
+            chart.replaceChildren();
+        }
+
+        // Remove previously rendered historical results.
+
+        if (table) {
+
+            table.replaceChildren();
+        }
+    }
+}
+
+// ---------- DOM Initialization ----------
+
+if (document.readyState === 'loading') {
+
+    document.addEventListener(
+
+        'DOMContentLoaded',
+
+        initializeHistoricalReporting,
+
+        { once: true }
+    );
+
+} else {
+
+    initializeHistoricalReporting();
 }
