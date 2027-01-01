@@ -57,13 +57,19 @@ const REQUIRED_WEBSITE_FILES = [
 
     'assets/js/dashboard/suite-result-views.js',
 
+    // ---------- Historical Execution and Release Reporting ----------
+
+    'assets/js/dashboard/historical-execution-contract.js',
+    'assets/js/dashboard/historical-execution-views.js',
+
     // ---------- Published Reporting Datasets ----------
 
     'data/dashboard.json',
     'data/release-archives.json',
     'data/detailed-reports.json',
     'data/multi-suite-dashboard.json',
-    'data/suite-result-views.json'
+    'data/suite-result-views.json',
+    'data/historical-executions.json'
 
 ];
 
@@ -641,6 +647,62 @@ function validateHistoricalArchives({
     return entries.length;
 }
 
+// ---------- Historical Execution Dataset Validation ----------
+
+function validateHistoricalExecutionDataset(stage) {
+
+    const dataset = readJson(
+
+        requireFile(
+
+            stage,
+
+            'data/historical-executions.json'
+
+        )
+    );
+
+    if (
+
+        !dataset ||
+
+        typeof dataset !== 'object' ||
+
+        Array.isArray(dataset) ||
+
+        dataset.schemaVersion !== '1.0.0' ||
+
+        typeof dataset.available !== 'boolean' ||
+
+        !Array.isArray(dataset.executions)
+
+    ) {
+
+        throw new Error(
+
+            'Invalid historical execution publication dataset.'
+
+        );
+    }
+
+    if (
+
+        dataset.available === false &&
+
+        dataset.executions.length !== 0
+
+    ) {
+
+        throw new Error(
+
+            'Unavailable historical dataset contains execution records.'
+
+        );
+    }
+
+    return dataset;
+}
+
 // ---------- Unified Publication Validation ----------
 
 function validatePagesPublication({
@@ -750,6 +812,11 @@ function validatePagesPublication({
         retentionConfig
     });
 
+    // ---------- Historical Execution Dataset ----------
+
+    const historicalExecutions =
+        validateHistoricalExecutionDataset(stage);
+
     return {
 
         valid: true,
@@ -772,7 +839,15 @@ function validatePagesPublication({
         detailedReports:
             detailedReports.reports.length,
 
-        historicalReports
+        historicalReports,
+
+        // ---------- Historical Execution Reporting ----------
+
+        historicalExecutionDataAvailable:
+            historicalExecutions.available,
+
+        historicalExecutionCount:
+            historicalExecutions.executions.length
     };
 }
 
@@ -869,5 +944,6 @@ module.exports = {
     validateDetailedReports,
     validateDashboardIdentity,
     validateHistoricalArchives,
+    validateHistoricalExecutionDataset,
     validatePagesPublication
 };
